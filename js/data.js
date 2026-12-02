@@ -220,8 +220,18 @@
       friendship:{kind:'boundSphere',power:600}},
     {id:'neo',name:'NEO',kana:'ネオ',shape:'neoRing',color:'#52bfe0',type:'反射 / 砲撃',hp:4400,atk:1180,speed:335,
       friendship:{kind:'reflectionRing',power:280}},
-    {id:'maestro',name:'MAESTRO',kana:'マエストロ',shape:'maestroBaton',color:'#debe4b',type:'貫通 / 砲撃',hp:4300,atk:1200,speed:340,
-      friendship:{kind:'markedPierce',power:420,count:5}}
+    {id:'chronos',name:'CHRONOS',kana:'クロノス',shape:'chronoDial',color:'#7c6fd0',type:'反射 / 砲撃',hp:4200,atk:1200,speed:320,
+      friendship:{kind:'chronoSphere',power:350}},
+    {id:'horizon',name:'HORIZON',kana:'ホライズン',shape:'horizonSun',color:'#4f8fe0',type:'貫通 / バランス',hp:4400,atk:1240,speed:340,
+      friendship:{kind:'sweepBeam',power:280}},
+    {id:'caliber',name:'CALIBER',kana:'キャリバー',shape:'caliberDrum',color:'#b5532f',type:'貫通 / パワー',hp:4300,atk:1420,speed:250,
+      friendship:{kind:'revolver',power:130}},
+    {id:'recurve',name:'RECURVE',kana:'リカーブ',shape:'recurveBoomerang',color:'#e3556b',type:'反射 / スピード',hp:4000,atk:1180,speed:405,
+      friendship:{kind:'boomerang',power:330,count:2}},
+    {id:'maestro',name:'MAESTRO',kana:'マエストロ',shape:'maestroNote',color:'#f579b3',type:'貫通 / 砲撃',hp:4300,atk:1200,speed:340,
+      friendship:{kind:'markedPierce',power:420,count:5}},
+    {id:'philosophia',name:'PHILOSOPHIA',kana:'フィロソフィア',shape:'diamond',color:'#ccc233',replacementImage:'images/philo_ball.png',type:'貫通 / バランス',hp:4600,atk:1250,speed:350,
+      friendship:{kind:'blazePillar',power:888}}
   ];
   // CHARACTERSと同じ順に並べる
   const SECONDARIES = {
@@ -320,7 +330,12 @@
     globus:{kind:'bubblyGift',power:0},
     aerion:{kind:'speedUp',power:0},
     neo:{kind:'explosion',power:420,radius:260,maxHits:4},
+    philosophia:{kind:'carpetBomb',power:485},
     maestro:{kind:'bomber',power:310,count:8},
+    chronos:{kind:'poisonSpread',power:130,ways:32,volleys:3},
+    horizon:{kind:'pierce',power:150,count:24},
+    caliber:{kind:'atkUp',power:0},
+    recurve:{kind:'bomber',power:360,count:4},
   };
   const BATTLE_STYLES = {
     balance: '被ダメージ20%軽減・直殴りダメージ20%アップ。',
@@ -329,6 +344,7 @@
     artillery: '自身の友情コンボの威力が2倍。'
   };
   const ABILITIES = {
+    afp:['アンチフレアピラー','フレアピラーによるダメージを無効化する。'],
     sadl:['超アンチダメージライン','ラインを無効化し、触れるたびにそのショット中の攻撃力＋50。最大6回（＋300）。'],
     adl:['アンチダメージライン','ダメージラインに触れてもダメージを受けない。'],
     asw:['アンチ減速壁','減速壁による減速を無効化。'],
@@ -370,7 +386,7 @@
     pkEL:['毒キラーEL','毒状態の敵に与ダメージ3倍。'],
     pa:['パワーオーラ','HP80%以上で与ダメージ1.5倍。'],
     paM:['パワーオーラM','HP80%以上で与ダメージ2倍。'],
-    sadw:['超アンチダメージウォール','ダメージウォール無効。接触で1ショット1回、攻撃力+200。'],
+    sadw:['超アンチダメージウォール','ダメージウォール無効。ダメージウォールに触れると、そのショット中は攻撃力＋200（重複加算なし）。'],
     sagb:['超アンチ重力バリア','重力バリア無効。接触で1ショット1回加速。'],
     saw:['超アンチワープ','ワープ無効。接触で1ショット1回HP1500回復。'],
     sms:['超マインスイーパー','地雷を安全に回収し、攻撃力相当の爆発を起こす。'],
@@ -398,11 +414,11 @@
   const bubblyRelax=(u,retention)=>isBubbly(u)?1-(1-retention)*(1-BUBBLY_RELIEF):retention;
   // CHARACTERSと同じ順に並べる
   const abilitySets = {
-    nova: ['adw', 'agb'],
+    nova: ['adw', 'agb', 'heal'],
     axis: ['agb', 'ms','fk'],
-    prism: ['adw', 'aw'],
+    prism: ['adw', 'aw','dash'],
     burst: ['agb','aw','regen'],
-    galaxy: ['sagb', 'aw'],
+    galaxy: ['sagb', 'aw', 'afp'],
     gold: ['ms','pm','double'],
     lumen: ['adw', 'agb','drain'],
     crux: ['aw', 'ms','wb'],
@@ -411,7 +427,7 @@
     lance: ['adw', 'ab','fb'],
     iris: ['agb', 'aw','gk'],
     ripple: ['agb','ab', 'regen'],
-    comet: ['adw', 'ms'],
+    comet: ['adw', 'ms','afp'],
     pyre: ['adw', 'ab','dash'],
     arc: ['agb', 'aw','adl'],
     echo: ['adw','sasw','pm'],
@@ -426,7 +442,7 @@
     kite:['adw','antiWind','pk'],
     suture:['adw','ab','heal'],
     lattice:['ms','asw','double'],
-    basalt:['agb','ms','pm','dash'],
+    basalt:['sagb','ms','afp','pm','dash'],
     sparrow:['adw','aw','wb'],
     kepler:['adw','ms','ab'],
     helix:['agb','antiWind','regen'],
@@ -436,7 +452,7 @@
     aster:['adw','antiWind','pm'],
     nimbus:['adw','sasw','wb'],
     seam:['aw','sasw','heal'],
-    mirage:['agb','asw'],
+    mirage:['agb','asw','afp'],
     tempest:['antiWind','asw','pm'],
     dynamo:['agb','asw','regen'],
     magma:['ms','asw','ab'],
@@ -452,7 +468,7 @@
     bolide:['antiWind','asw','regen'],
     ascent:['adw','antiWind','adl'],
     doppel:['asw','ab','fk','drain'],
-    spectra:['agb','ab','gk'],
+    spectra:['agb','ab','afp','gk'],
     carom:['antiWind','ab','wb'],
     vanguard:['agb','aw','fk'],
     seraph:['agb','ms','drain'],
@@ -493,7 +509,12 @@
     globus:['aw','sasw','ek','bubblyMode','dashL'],
     aerion:['sadw','saw','asw','regen','double'],
     neo:['sadw','ms','sadl','fb','akM','barrierM'],
-    maestro:['sadw','santiWind','sasw','fb','dashM','wbM']
+    chronos:['sagb','ab','adl','pk','barrier'],
+    horizon:['sms','antiWind','asw','drain'],
+    caliber:['sagb','santiWind','sadl','afp'],
+    recurve:['adw','ms','ab','adl'],
+    maestro:['sadw','santiWind','sasw','fb','dashM','wbM'],
+    philosophia:['sagb','sms','ab','afp','akM','pm']
   };
   for (const c of CHARACTERS) {
     c.shotType = c.type.startsWith('貫通') ? 'pierce' : 'reflect';
@@ -514,7 +535,13 @@
   const DEFAULT_TEAM = ['nova', 'axis', 'prism', 'burst'];
 
   const FRIENDSHIP_KINDS = {
+    chronoSphere:{name:'クロノスフィア',label:'CHRONO SPHERE',describe:()=> '発動キャラの位置に時計の文字盤が現れ、手番キャラが壁に触れるたびに針が進む（最大12回）。壁1回で短針30°・長針60°。手番キャラが止まると、短針と長針が12時から時計回りに回転して敵を薙ぎ払う（壁6回で短針は半周、長針は1周。最大で長針2周）。12回に達すると両針が12時で重なり、時報の演出とともに全ての敵の弱点へ大ダメージ（必ず弱点にヒット）。'},
+    boomerang:{name:'ブーメラン',label:'BOOMERANG',describe:f=> '手番キャラの進行方向へ大型ブーメランを'+(f.count??2)+'枚投げる（最大飛距離は約620px、壁が近ければ手前で折り返す）。弧を描いて飛び、発動キャラへは真っ直ぐ戻り、そこで止まらずそのまま直進して画面外へ抜ける。敵を貫通して往路・復路の両方で多段ヒットし、復路はダメージ1.5倍。'},
+    sweepBeam:{name:'スイープビーム',label:'SWEEP BEAM',describe:()=> '予告のあと、縦の巨大ビーム（左右へ掃引）と横の巨大ビーム（上下へ掃引）を同時に放つ。それぞれ発動キャラに近い壁から始まり、通過する間は敵に多段ヒット。'},
+    revolver:{name:'リボルバー',label:'REVOLVER',describe:()=> '発動キャラにリボルバーが現れ、手番キャラへ銃口を向けて一定間隔で弾丸を放つ。弾は敵を貫通。6発撃つたびに一回転してリロードし、リロードのたびに与えるダメージが+10%。'},
     reflectionRing:{name:'リフレクションリング',label:'REFLECTION RING',describe:()=> '手番キャラの現在位置を狙って小さな貫通リングを連射。壁で最大3回反射。'},
+    blazePillar:{name:'ブレイズピラー',label:'BLAZE PILLAR',describe:()=> 'ボス・中ボス優先でHP最多の敵とランダム2地点に予告円。触れた壁の種類ごとに範囲拡大・ダメージ＋30%（最大＋120%）。停止後に順番に噴出する。'},
+    carpetBomb:{name:'絨毯爆撃機',label:'CARPET BOMB',describe:()=> '手番の進行方向へ大型爆撃機が後方から飛来。予告された航路へ3列の連続爆撃を行う。'},
     bomber:{name:'爆撃弾',label:'BOMBER',describe:f=>'手番キャラの進行方向を基準に、周囲'+f.count+'方向へ爆撃弾を発進。直進しながら連続爆発を起こし、味方の友情も誘発する。'},
     boundSphere:{name:'バウンドスフィア',label:'BOUND SPHERE',describe:()=> '手番キャラの進行方向へ発動キャラの色のスフィアを発射。敵・構造物を貫通し、命中ごとに半径+8、威力+10％（加算）。壁で最大8回反射する。'},
     laserTurret:{name:'レーザータレット',label:'LASER TURRET',describe:f=>'周囲へ'+f.count+'個のタレットを射出して壁に設置。手番キャラが敵に触れるたび、接触位置へ一斉にレーザーを放つ。手番停止で撤去。'},
@@ -587,7 +614,7 @@
     poisonHole:{name:'ポイズンフィールド',label:'POISON FIELD',describe:()=> '壁に触れるたび毒の円が拡大し、範囲内に攻撃。'},
     poisonBomb:{name:'ポイズンドロップボム',label:'POISON BOMB',describe:()=> 'ランダムな位置へ毒の爆弾を2個投下する。'}
   };
-  const friendshipTitle=f=>{if(f.displayName)return f.displayName;const name=FRIENDSHIP_KINDS[f.kind].name;if(f.kind==='oathSwords'||f.kind==='markedPierce')return name+'（'+(f.count??3)+'）';if(f.kind==='poisonSpread')return name+'（'+f.ways+'×'+f.volleys+'）';if(f.kind==='poisonMeteor')return name+'（'+f.count+'）';if(f.kind==='wayLaser')return f.count+'方向レーザー';if(['reflectLaser','reflectCross','enhancedReflect'].includes(f.kind))return name+'（'+f.bounces+'）';if(['bomber','laserTurret','sniper','homing','meteor','pierce','dropBomb','splitShot','machinegun','drones','satellites','involute','crossBomb','counterRing','shockSplit','pierceHoming'].includes(f.kind))return name+'（'+(f.count??5)+'）';if(f.kind==='spread'||f.kind==='shotgun')return name+'（'+f.ways+'×'+f.volleys+'）';return name;};
+  const friendshipTitle=f=>{if(f.displayName)return f.displayName;const name=FRIENDSHIP_KINDS[f.kind].name;if(f.kind==='oathSwords'||f.kind==='markedPierce')return name+'（'+(f.count??3)+'）';if(f.kind==='poisonSpread')return name+'（'+f.ways+'×'+f.volleys+'）';if(f.kind==='poisonMeteor')return name+'（'+f.count+'）';if(f.kind==='wayLaser')return f.count+'方向レーザー';if(['reflectLaser','reflectCross','enhancedReflect'].includes(f.kind))return name+'（'+f.bounces+'）';if(['bomber','laserTurret','sniper','homing','meteor','pierce','dropBomb','splitShot','machinegun','drones','satellites','involute','crossBomb','counterRing','shockSplit','pierceHoming','boomerang'].includes(f.kind))return name+'（'+(f.count??5)+'）';if(f.kind==='spread'||f.kind==='shotgun')return name+'（'+f.ways+'×'+f.volleys+'）';return name;};
 
   // 敵の攻撃。mult は基本ダメージ（ウェーブごとに上昇）に対する倍率。
   // 敵データ側の attacks: [{ kind, ...上書き }] で個別に調整できます。

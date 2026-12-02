@@ -13,6 +13,7 @@
     SCREEN_NAMES.forEach(n => { const el = $(`screen-${n}`); if (el) el.hidden = n !== name; });
     document.body.dataset.screen = name;
     if (name === 'mycharacters') renderMyCharacters();
+    if (name === 'category') renderCategorySelect();
     if (name === 'formation') renderFormation();
     if (name === 'stage') renderStageSelect();
     if (name === 'battle') resize();
@@ -83,7 +84,7 @@
   const baseAbilityId=id=>Object.keys(SUPER_ANTI).find(base=>SUPER_ANTI[base]===id)||id.replace(/(EL|M|L)$/,suffix=>ABILITIES[id.slice(0,-suffix.length)]?'':suffix);
   const filterAbilityName=id=>SUPER_ANTI[id]?ABILITIES[id][0]+'/'+ABILITIES[SUPER_ANTI[id]][0]:[ABILITIES[id][0],...['M','L','EL'].filter(rank=>ABILITIES[id+rank])].join('/');
   const abilityIds=[...new Set(CHARACTERS.flatMap(c=>c.abilities).map(baseAbilityId))].sort((a,b)=>filterAbilityName(a).localeCompare(filterAbilityName(b),'ja')); 
-  const group=id=>SUPER_ANTI[id]||id==='ab'?'メインギミック':ABILITIES[id][0].includes('キラー')?'キラー':'その他';
+  const group=id=>SUPER_ANTI[id]||id==='ab'||id==='afp'?'メインギミック':ABILITIES[id][0].includes('キラー')?'キラー':'その他';
   const abilityOptions=['メインギミック','キラー','その他'].map(label=>'<optgroup label="'+label+'">'+abilityIds.filter(id=>group(id)===label).map(id=>'<option value="'+id+'">'+filterAbilityName(id)+'</option>').join('')+'</optgroup>').join('');
   for(const key of ['ability','ability2','ability3'])$('filter-'+key).innerHTML+=abilityOptions;
   $('filter-friendship').innerHTML+=[...new Set(CHARACTERS.flatMap(c=>[c.friendship.kind,c.secondary.kind]))].sort((a,b)=>FRIENDSHIP_KINDS[a].name.localeCompare(FRIENDSHIP_KINDS[b].name,'ja')).map(id=>'<option value="'+id+'">'+FRIENDSHIP_KINDS[id].name+'</option>').join('');
@@ -197,8 +198,8 @@
   const chapterSelections={};
   function selectChapter(chapter,focus=false){
     if (!isChapterUnlocked(chapter)) return;
-    chapterSelections[selectedStageId.split('-')[0]]=selectedStageId;
-    selectedStageId=chapterSelections[chapter]||STAGES.find(s=>s.id.split('-')[0]===chapter).id;
+    chapterSelections[STAGE_BY_ID[selectedStageId]?.category==='deep'?'D':selectedStageId.split('-')[0]]=selectedStageId;
+    selectedStageId=chapterSelections[chapter]||STAGES.find(s=>chapter==='D'?s.category==='deep':!s.category&&s.id.split('-')[0]===chapter||chapter==='S'&&s.category==='special').id;
     renderStageSelect();if(focus)$('chapter-tab-'+chapter).focus();
   }
   // ギミック名は赤（危険）→青（強化）→灰色（その他）の順に、色を付けて表示する。
@@ -210,27 +211,30 @@
   }
   function renderStageSelect() {
     if (!STAGE_BY_ID[selectedStageId]) selectedStageId = STAGES[0].id;
-    const chapter=selectedStageId.split('-')[0];
+    const category=STAGE_BY_ID[selectedStageId].category||'normal';
+    const deep=category==='deep';
+    const chapter=deep?'D':selectedStageId.split('-')[0];
     const special=STAGE_BY_ID[selectedStageId].category==='special';
-    const chapters=[...new Set(STAGES.filter(s=>special?s.category==='special':!s.category).map(s=>s.id.split('-')[0]))];
-    $('chapter-tabs').innerHTML=chapters.map(id=>'<button type="button" role="tab" id="chapter-tab-'+id+'" data-chapter="'+id+'" aria-controls="stage-panel" aria-selected="'+(id===chapter)+'" tabindex="'+(id===chapter?0:-1)+'"'+(isChapterUnlocked(id)?'':' disabled title="合計'+((Number(id)-1)*4)+'ステージクリアで解放"')+'>'+(id==='S'?'スペシャル':'第'+id+'章')+(isChapterUnlocked(id)?'':' 🔒')+'</button>').join('');
+    const chapters=deep?['D']:[...new Set(STAGES.filter(s=>(s.category||'normal')===category).map(s=>s.id.split('-')[0]))];
+    $('chapter-tabs').innerHTML=chapters.map(id=>'<button type="button" role="tab" id="chapter-tab-'+id+'" data-chapter="'+id+'" aria-controls="stage-panel" aria-selected="'+(id===chapter)+'" tabindex="'+(id===chapter?0:-1)+'"'+(isChapterUnlocked(id)?'':' disabled title="合計'+((Number(id)-1)*4)+'ステージクリアで解放"')+'>'+(id==='D'?'ディープ':id==='S'?'スペシャル':'第'+id+'章')+(isChapterUnlocked(id)?'':' 🔒')+'</button>').join('');
     setText('chapter-progress', `合計 ${totalClearCount()} ステージ CLEAR（EX含む） ｜ ${Number(chapter)<10 ? '合計'+(Number(chapter)*4)+'クリアで第'+(Number(chapter)+1)+'章解放 ｜ ' : ''}この章の通常ステージ ${chapterClearCount(chapter)} / ${chapterStages(chapter).length}：全てクリアでEX解放`);
+    if(deep)setText('chapter-progress','前の層をクリアすると、次の層へ進めます。');
     if(special)setText('chapter-progress','高難易度チャレンジ ｜ スペシャルステージ');
     $('stage-panel').setAttribute('aria-labelledby','chapter-tab-'+chapter);
-    $('stage-list').innerHTML = STAGES.filter(s=>s.id.split('-')[0]===chapter).map(stage => {
+    $('stage-list').innerHTML = STAGES.filter(s=>deep?s.category==='deep':(s.category||'normal')===category&&s.id.split('-')[0]===chapter).map(stage => {
       const selected = stage.id === selectedStageId;
       const bestScore = loadBest(stage.id);
       return `<button type="button" class="stage-card${selected ? ' is-selected' : ''}" role="listitem" data-stage="${stage.id}" aria-pressed="${selected}">
         <span class="stage-identity"><span class="stage-number">${stage.id}</span>${stageDifficultyHTML(stage)}</span>
-        <span class="stage-body"><strong>STAGE ${stage.id}</strong><span class="stage-name">${stage.name}</span>
-        <small>${stage.waves.length}ウェーブ ／ ${isStageCleared(stage.id) ? "CLEAR ✓" : isStageUnlocked(stage.id) ? "未クリア" : "🔒 通常ステージを全てクリアで解放"}</small></span>
+        <span class="stage-body"><strong>${deep?stage.name:'STAGE '+stage.id}</strong><span class="stage-name">${stage.name}</span>
+        <small>${stage.waves.length}ウェーブ ／ ${isStageCleared(stage.id) ? "CLEAR ✓" : isStageUnlocked(stage.id) ? "未クリア" : '🔒 '+stageUnlockText(stage)}</small></span>
         <span class="stage-best"><small>BEST</small>${String(bestScore).padStart(6, '0')}</span></button>`;
     }).join('');
 
     const stage = STAGE_BY_ID[selectedStageId];
     $('stage-start').disabled = !isStageUnlocked(stage.id);
-    $('stage-detail').innerHTML = `<div class="section-label"><h3>STAGE ${stage.id}</h3><span class="tag">${stage.waves.length} WAVES</span></div>
-      <p class="stage-detail-name">${stage.name}</p>${stageReward(stage.id) ? `<p class="stage-reward">${isStageCleared(stage.id) ? "獲得済み" : "初回クリア報酬"}：${escapeHTML(stageRewardText(stage.id))}</p>` : ""}${!isStageUnlocked(stage.id) ? "<p>🔒 この章の通常ステージを全てクリアすると挑戦できます。</p>" : ""}<p class="style-ability stage-gimmicks">${gimmickListHTML(stage)}</p>
+    $('stage-detail').innerHTML = `<div class="section-label"><h3>${deep?stage.name:'STAGE '+stage.id}</h3><span class="tag">${stage.waves.length} WAVES</span></div>
+      <p class="stage-detail-name">${stage.name}</p>${stageReward(stage.id) ? `<p class="stage-reward">${isStageCleared(stage.id) ? "獲得済み" : "初回クリア報酬"}：${escapeHTML(stageRewardText(stage.id))}</p>` : ""}${!isStageUnlocked(stage.id) ? '<p>🔒 '+stageUnlockText(stage)+'</p>' : ""}<p class="style-ability stage-gimmicks">${gimmickListHTML(stage)}</p>
       <ol class="stage-waves">${stage.waves.map((w, i) => `<li><span>${pad2(i + 1)}</span>${w.name}${w.bossPhase ? '<em>BOSS '+w.bossPhase+'/'+stage.waves.filter(w=>w.bossPhase).length+'</em>' : w.enemies.some(e => e.boss) ? '<em>BOSS</em>' : ''}</li>`).join('')}</ol>`;
 
     $('stage-team').innerHTML = team.map(id => { const c = CHAR_BY_ID[id]; return `<span class="stage-team-member" style="${colorVars(c.color)}" title="${escapeHTML(c.name)}"><span class="roster-avatar">${shapeHTML(c)}</span><span>${escapeHTML(c.name)}</span></span>`; }).join('');
@@ -241,6 +245,8 @@
     $('stage-setting-laser-generator').checked = settings.laserGenerator;
     $('stage-setting-cube').checked = settings.cube;
     $('stage-setting-heart-fruit').checked = settings.heartFruitDisabled;
+    $('stage-setting-images').checked = settings.imageReplacement;
+    $('stage-setting-background').value = settings.backgroundColor;
     setText('stage-settings-current', `${stage.id}：${stage.name}`);
   }
 
@@ -274,6 +280,7 @@
     ['stage-setting-laser-generator', 'laserGenerator'],
     ['stage-setting-cube', 'cube'],
     ['stage-setting-heart-fruit', 'heartFruitDisabled'],
+    ['stage-setting-images', 'imageReplacement'],
   ]) {
     const checkbox = $(id);
     if (checkbox) checkbox.addEventListener('change', event => {
@@ -282,6 +289,11 @@
       setText('stage-settings-status', saved ? '' : '設定を保存できませんでした。ブラウザーの保存領域を確認してください。');
     });
   }
+  $('stage-setting-background').addEventListener('change',event=>{
+    const saved=setStageSetting('backgroundColor',event.target.value);
+    if(!saved)event.target.value=getStageSettings().backgroundColor;
+    setText('stage-settings-status',saved?'':'設定を保存できませんでした。ブラウザーの保存領域を確認してください。');
+  });
   if ($('stage-score-reset')) $('stage-score-reset').addEventListener('click', () => {
     const stage = STAGE_BY_ID[selectedStageId];
     if (resetBestScore(stage.id)) {
@@ -297,8 +309,15 @@
   if ($('title-formation')) $('title-formation').addEventListener('click', () => { formationReturn = 'title'; showScreen('formation'); });
 
   $('category-back').addEventListener('click',()=>showScreen('title'));
-  document.querySelectorAll('[data-category]:not(:disabled)').forEach(button=>button.addEventListener('click',()=>{
-    const special=button.dataset.category==='special';
-    if((STAGE_BY_ID[selectedStageId]?.category==='special')!==special)selectedStageId=special?'S-1':'1-1';
+  function renderCategorySelect(){
+    document.querySelectorAll('[data-category]').forEach(button=>{
+      const category=button.dataset.category,unlocked=isCategoryUnlocked(category);
+      button.disabled=!unlocked;
+      button.querySelector('em').textContent=unlocked?'ステージを選ぶ →':category==='special'?'🔒 第9章解放で利用可能':'🔒 第6章解放で利用可能';
+    });
+  }
+  document.querySelectorAll('[data-category]').forEach(button=>button.addEventListener('click',()=>{
+    const category=button.dataset.category;if(!isCategoryUnlocked(category))return;
+    if((STAGE_BY_ID[selectedStageId]?.category||'normal')!==category)selectedStageId=STAGES.find(s=>(s.category||'normal')===category).id;
     showScreen('stage');
   }));

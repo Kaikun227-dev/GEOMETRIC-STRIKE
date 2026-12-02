@@ -90,6 +90,7 @@
       return;
     }
     const unit = state.units[state.activeUnit];
+    state.damageLinks=new Set();
     state.skillShot = state.skillArmed && state.skillCharge >= 100;
     if (state.skillShot) {
       state.skillCharge = 0;
@@ -160,6 +161,15 @@
     unit.vx = 0;
     unit.vy = 0;
     separateFromAllies(unit);
+    unit.superWallAttack=0;
+    if (!state.enemies.some(enemy => enemy.alive)) {
+      state.flarePillars=[];state.flareBursts=[];
+    } else tickFlarePillars();
+    if(state.flareBursts.some(p=>!p.hit)){state.phase='flare';return;}
+    finishShotAfterFlares();
+  }
+  function finishShotAfterFlares(){
+    if(state.phase==='gameover')return;
     chargeSkill(6);
     rememberBest();
     if (!state.enemies.some(enemy => enemy.alive)) {
@@ -186,6 +196,7 @@
   }
 
   function readyNextTurn() {
+    state.damageLinks=new Set();
     if(state.phase!=='wave'){tickAllyPoison();if(state.phase==='gameover')return;}
       for(const u of state.units){u.weakAttack=0;u.lineStacks=0;u.superWallAttack=0;}
     for(const e of state.enemies)if(e.transparent&&!e.stealthManaged){e.transparent=false;allowSpawnExit(e);}
@@ -212,6 +223,7 @@
   }
 
   function clearWave() {
+    state.flarePillars=[];state.flareBursts=[];
     if (!scoreDisabled()) state.score += 2000 + state.wave * 1000;
     rememberBest();
     chime();

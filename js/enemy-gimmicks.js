@@ -47,7 +47,7 @@ function allowSpawnExit(enemy){
 function reviveEnemies(targets,hpRatio=1,restoreRetreat=true,limit=Infinity){
   let revived=0;
   for(const e of selectEffectTargets(targets)){
-    if(e.alive||revived>=limit)continue;revived++;e.alive=true;e.poisonTurns=0;if(!restoreRetreat)e.retreatWhenAlone=false;e.hp=Math.max(1,Math.round(e.maxHp*clamp(hpRatio,.01,1)));e.flash=.3;e.hitAt=-100;
+    if(e.alive||e.cannotRevive||revived>=limit)continue;revived++;e.alive=true;e.poisonTurns=0;if(!restoreRetreat)e.retreatWhenAlone=false;e.hp=Math.max(1,Math.round(e.maxHp*clamp(hpRatio,.01,1)));e.flash=.3;e.hitAt=-100;
     for(const a of e.attacks)a.remaining=a.countdown??a.interval;e.countdown=e.attacks.length?Math.min(...e.attacks.map(a=>a.remaining)):0;
     allowSpawnExit(e);ring(e.x,e.y,'#68b9a3',e.r+38,.7);floatingText(e.x,e.y-e.r-25,'REVIVE','#449881',13);
   }
@@ -66,6 +66,9 @@ function applyEnemyEffect(effect,source){
     source.counterEffects=source.timedCounterEffects||[];
     source.counterExpiresAt=state.turn+(effect.durationTurns??1)+1;
     floatingText(source.x,source.y-source.r-30,'反撃モード','#548dbb',15);return;
+  }
+  if(effect.type==='retreat'){
+    for(const e of selectEffectTargets(effect.targets)){e.cannotRevive=true;if(!e.alive)continue;e.alive=false;e.hp=0;e.retreated=true;floatingText(e.x,e.y-45,'撤退','#7c92a8',17);ring(e.x,e.y,'#8da6c3',95,.6);resolveEnemyDefeat(e);}return;
   }
   if(effect.type==='reveal'){
     for(const e of selectEffectTargets(effect.targets)){e.transparent=false;e.startTransparent=false;e.stealthManaged=false;allowSpawnExit(e);}return;
@@ -221,6 +224,9 @@ function stageGimmickNamesRaw(stage){
   const addEffect=e=>{if(e.type==='transparent')names.add('透明化');if(e.type==='heartPanel')names.add('ハートパネル');if(e.type==='revive')names.add('蘇生');if(e.type==='photons')names.add('エナジーフォトン');if(e.type==='defenseDown')names.add('防御ダウン（'+(e.multiplier??2)+'倍）');if(e.type==='grantWeak'){names.add('弱点付与');if(e.internal)names.add('内部弱点');}if(e.type==='moveWeak')names.add('弱点移動');};
   for(const wave of stage.waves){
     if(stage.underwater)names.add('水中');
+    if(wave.allyTouchMultiplier??stage.allyTouchMultiplier)names.add('味方に触れると攻撃力アップ（'+(wave.allyTouchMultiplier??stage.allyTouchMultiplier)+'）');
+    if([...wave.enemies,...(wave.reserves||[])].some(e=>e.damageLink))names.add('ダメージリンク');
+    if([...wave.enemies,...(wave.reserves||[])].some(e=>e.attacks?.some(a=>a.kind==='flarePillar')))names.add('フレアピラー');
     if(wave.enemyTouchMultiplier??stage.enemyTouchMultiplier)names.add('敵に触れる度に攻撃力アップ（'+(wave.enemyTouchMultiplier??stage.enemyTouchMultiplier)+'）');
     if(wave.cube??stage.cube)names.add('キューブ状態');if(wave.touchPower??stage.touchPower)names.add('触れた味方の数に応じて攻撃力アップ');
     if(wave.laserMultipliers||stage.laserMultipliers)names.add('レーザージェネレーター');
@@ -248,7 +254,8 @@ function stageGimmickNamesRaw(stage){
   return [...names].filter(n=>!(stage.hideGimmicks||[]).includes(n));
 }
 // ステージ選択画面のギミック表示：赤（危険）→青（強化）→灰色（その他）の順に並べ、色分けする。
-const GIMMICK_TONE_RED=['ダメージライン','ダメージウォール','重力バリア','地雷','ウィンド','減速壁','反射制限','貫通制限'];
+const GIMMICK_TONE_RED=['ダメージウォール','重力バリア','地雷','ウィンド','減速壁','ダメージライン','フレアピラー','反射制限','貫通制限'];
+const GIMMICK_DEFAULT_RED_ORDER=['ダメージウォール','重力バリア','ワープ','地雷','ウィンド','ブロック','減速壁','ダメージライン','フレアピラー','反射制限','貫通制限'];
 const GIMMICK_TONE_GREEN=['直殴り倍率アップ','弱点倍率アップ','フォトン倍率アップ','防御ダウン'];
 const GIMMICK_TONE_BLUE=['透明パネル','フォトンコンテナ','剣持ち敵','エナジーフォトン','パワーエリア','パワースイッチ','剣パネル','結界','HP共有','レーザージェネレーター','キューブ状態','触れた味方の数に応じて攻撃力アップ'];
 const GIMMICK_RED_BLOCK_STAGES=['3-5','6-2','8-5','10-1','10-6','6-EX'];
@@ -265,7 +272,40 @@ function gimmickTone(name,stage){
 function stageGimmickEntries(stage){
   const order={red:0,blue:1,green:2,gray:3};
   const priority=name=>{const index=(stage.gimmickOrder||[]).indexOf(name);return index<0?Infinity:index;};
+  const defaultRedPriority=entry=>{if(entry.tone!=='red')return Infinity;const index=GIMMICK_DEFAULT_RED_ORDER.indexOf(entry.name);return index<0?Infinity:index;};
   const hidden=new Set('蘇生 召喚 雑魚敵に弱点 中ボス クロスドクロ ドクロ 敵移動 撤退 透明化 弱点付与'.split(' '));
-  return stageGimmickNamesRaw(stage).filter(name=>!hidden.has(name)).map((name,i)=>({name,tone:gimmickTone(name,stage),i})).sort((a,b)=>order[a.tone]-order[b.tone]||priority(a.name)-priority(b.name)||a.i-b.i).map(({name,tone})=>({name,tone}));
+  return stageGimmickNamesRaw(stage).filter(name=>!hidden.has(name)).map((name,i)=>({name,tone:gimmickTone(name,stage),i})).sort((a,b)=>order[a.tone]-order[b.tone]||priority(a.name)-priority(b.name)||defaultRedPriority(a)-defaultRedPriority(b)||a.i-b.i).map(({name,tone})=>({name,tone}));
 }
 function stageGimmickNames(stage){return stageGimmickEntries(stage).map(e=>e.name);}
+// 接触リンクは1ショット限り。透明・撤退・撃破済みの敵は分配先から除外。
+function damageLinkTargets(source){
+ if(!source.damageLink||!state.damageLinks?.has(source.id))return [];
+ return state.enemies.filter(e=>e.alive&&!e.transparent&&e.damageLink&&state.damageLinks.has(e.id));
+}
+// 同一位置への重複設置を避ける。範囲同士は重なり得るが、中心は離す。
+function spawnFlarePillars(spec={}){
+ state.flarePillars??=[];
+ const count=spec.count??(3+Math.floor(Math.random()*3)),r=spec.radius??125;
+ const units=[...state.units].sort(()=>Math.random()-.5),points=[];
+ const add=p=>{if([...state.flarePillars,...points].some(q=>distance(p,q)<28))return false;points.push({...p,r,remaining:spec.pillarCount??1,damage:spec.flareDamage??15000});return true;};
+ for(const u of units){if(points.length>=Math.min(2,count))break;add({x:u.x,y:u.y});}
+ for(let n=0;points.length<count&&n<200;n++)add({x:FIELD.left+30+Math.random()*(FIELD.right-FIELD.left-60),y:FIELD.top+30+Math.random()*(FIELD.bottom-FIELD.top-60)});
+ state.flarePillars.push(...points);
+}
+function tickFlarePillars(){
+ const due=(state.flarePillars||[]).filter(p=>--p.remaining<=0);
+ state.flarePillars=(state.flarePillars||[]).filter(p=>p.remaining>0);
+ state.flareBursts??=[];
+ due.forEach((p,i)=>state.flareBursts.push({...p,age:-i*.18,hit:false}));
+}
+function updateFlareBursts(dt){
+ for(const p of state.flareBursts||[]){
+  p.age+=dt;
+  if(!p.hit&&p.age>=.3){
+   p.hit=true;
+   for(const u of state.units)if(!hasAbility(u,'afp')&&Math.hypot((u.x-p.x)/(p.r+u.r),(u.y-p.y)/(p.r*.8+u.r))<=1){damageTeam(p.damage,u.x,u.y,u);if(state.phase==='gameover')return;}
+   state.shake=Math.max(state.shake,6);tone(85,.18,'sawtooth',.025,0,180);
+  }
+ }
+ state.flareBursts=(state.flareBursts||[]).filter(p=>p.age<1.5);
+}

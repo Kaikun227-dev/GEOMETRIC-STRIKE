@@ -220,8 +220,10 @@ function updateNewFriendship(e,dt){
       if(b.head>=b.total)continue;active=true;
       b.age=(b.age||0)+dt;const speed=Math.min(e.speed,ABSOLUTE_RAY_START_SPEED+ABSOLUTE_RAY_ACCEL*b.age*b.age),nextHead=Math.min(b.total,b.head+speed*dt),from=pointOnBeam(b,b.head),to=pointOnBeam(b,nextHead);
       for(const enemy of livingTargets()){
-        if(b.hitIds.has(enemy.id)||enemyGap(enemy,from,to)>e.width/2)continue;
-        b.hitIds.add(enemy.id);damageEnemy(enemy,e.damage,true,{charge:.4,hit:{from,to,radius:e.width/2}});
+        if(enemyGap(enemy,from,to)>e.width/2)continue;
+        const hit={from,to,radius:e.width/2};
+        if(b.hitIds.has(enemy.id)){weakFollowUp(b.hitIds,enemy,e.damage,hit);continue;}
+        b.hitIds.add(enemy.id);damageEnemy(enemy,e.damage,true,{charge:.4,hit});weakFollowMark(b.hitIds,enemy,hit);
       }
       b.head=nextHead;
     }
@@ -246,8 +248,10 @@ function updateNewFriendship(e,dt){
     for(const r of e.rings){
       r.px=r.x;r.py=r.y;r.x+=r.vx*dt;r.y+=r.vy*dt;r.life-=dt;
       for(const enemy of livingTargets()){
-        if(r.hitIds.has(enemy.id)||enemyGap(enemy,{x:r.px,y:r.py},r)>r.r*.8)continue;
-        r.hitIds.add(enemy.id);damageEnemy(enemy,e.damage,true,{charge:.5,hit:{from:{x:r.px,y:r.py},to:{x:r.x,y:r.y},radius:r.r*.8}});
+        if(enemyGap(enemy,{x:r.px,y:r.py},r)>r.r*.8)continue;
+        const hit={from:{x:r.px,y:r.py},to:{x:r.x,y:r.y},radius:r.r*.8};
+        if(r.hitIds.has(enemy.id)){weakFollowUp(r.hitIds,enemy,e.damage,hit);continue;}
+        r.hitIds.add(enemy.id);damageEnemy(enemy,e.damage,true,{charge:.5,hit});weakFollowMark(r.hitIds,enemy,hit);
       }
       const inside=r.x>FIELD.left-20&&r.x<FIELD.right+20&&r.y>FIELD.top-20&&r.y<FIELD.bottom+20;
       if(inside)r.entered=true;
@@ -334,8 +338,10 @@ function updateNewFriendship(e,dt){
       b.trail.push({x:b.x,y:b.y});if(b.trail.length>14)b.trail.shift();
       let done=false;
       for(const en of livingTargets()){
-        if(en.id===b.lastId||enemyGap(en,prev,b)>7)continue;
-        damageEnemy(en,e.damage,true,{charge:.6,hit:{from:prev,to:{x:b.x,y:b.y},radius:7}});
+        if(enemyGap(en,prev,b)>7)continue;
+        const hit={from:prev,to:{x:b.x,y:b.y},radius:7};
+        if(en.id===b.lastId){weakFollowUp(b,en,e.damage,hit);continue;}
+        damageEnemy(en,e.damage,true,{charge:.6,hit});weakFollowMark(b,en,hit);
         b.hits++;b.lastId=en.id;b.arc=PIERCE_HOMING_ARC;ring(b.x,b.y,e.color,30,.2);burst(b.x,b.y,e.color,5,100);tone(620+b.hits*80,.05,'triangle',.014);
         if(b.hits>=PIERCE_HOMING_HITS){done=true;break;}
         if(b.anchor==null)b.anchor=en.id; // 最初に当たった敵を以後も狙い続ける（倒れたら最寄りの敵に切り替え）
@@ -412,8 +418,10 @@ function updateNewFriendship(e,dt){
     for(const b of e.bullets){
       b.px=b.x;b.py=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
       for(const enemy of pool){
-        if(b.hitIds.has(enemy.id)||enemyGap(enemy,{x:b.px,y:b.py},b)>4)continue;
-        b.hitIds.add(enemy.id);damageEnemy(enemy,e.damage,true,{charge:.15,hit:{from:{x:b.px,y:b.py},to:{x:b.x,y:b.y},radius:4}});
+        if(enemyGap(enemy,{x:b.px,y:b.py},b)>4)continue;
+        const hit={from:{x:b.px,y:b.py},to:{x:b.x,y:b.y},radius:4};
+        if(b.hitIds.has(enemy.id)){weakFollowUp(b.hitIds,enemy,e.damage,hit);continue;}
+        b.hitIds.add(enemy.id);damageEnemy(enemy,e.damage,true,{charge:.15,hit});weakFollowMark(b.hitIds,enemy,hit);
       }
       if(b.life>0&&b.x>=FIELD.left&&b.x<=FIELD.right&&b.y>=FIELD.top&&b.y<=FIELD.bottom)keep.push(b);
     }
@@ -885,7 +893,7 @@ function updateOrbFriendship(e,dt){
   if(e.phase==='wait'){if(state.phase==='moving'&&!state.unitStopped)return true;e.phase='fire';}
   e.wait-=dt;
   while(e.volley<3&&e.wait<=0){for(const target of e.marks.values()){const a=Math.atan2(target.y-e.y,target.x-e.x);for(let i=0;i<e.count;i++){const angle=a+(i-(e.count-1)/2)*.09;e.balls.push({x:e.x,y:e.y,dx:Math.cos(angle),dy:Math.sin(angle),travel:0,hits:new Set()});}}e.volley++;e.flashAt=e.age;e.wait+=.22;}
-  e.balls=e.balls.filter(b=>{const from={x:b.x,y:b.y};b.travel=(b.travel||0)+2200*dt;b.x+=b.dx*2200*dt;b.y+=b.dy*2200*dt;for(const en of livingTargets())if(!b.hits.has(en.id)&&enemyGap(en,from,b)<=7){b.hits.add(en.id);damageEnemy(en,e.damage,true,{owner:e.owner,hit:{from,to:b,radius:7}});}return b.travel<Math.hypot(FIELD.right-FIELD.left,FIELD.bottom-FIELD.top)+600;});return e.volley<3||e.balls.length>0;
+  e.balls=e.balls.filter(b=>{const from={x:b.x,y:b.y};b.travel=(b.travel||0)+2200*dt;b.x+=b.dx*2200*dt;b.y+=b.dy*2200*dt;for(const en of livingTargets())if(enemyGap(en,from,b)<=7){const hit={from,to:b,radius:7};if(b.hits.has(en.id)){weakFollowUp(b.hits,en,e.damage,hit,{owner:e.owner});continue;}b.hits.add(en.id);damageEnemy(en,e.damage,true,{owner:e.owner,hit});weakFollowMark(b.hits,en,hit);}return b.travel<Math.hypot(FIELD.right-FIELD.left,FIELD.bottom-FIELD.top)+600;});return e.volley<3||e.balls.length>0;
  }
  if(e.phase==='end'){e.endAge+=dt;return e.endAge<.4;}
  if(e.phase==='wait'){const d=distance(e,e.target),step=620*dt;if(d>step){e.x+=(e.target.x-e.x)/d*step;e.y+=(e.target.y-e.y)/d*step;return true;}e.x=e.target.x;e.y=e.target.y;e.phase='grow';}
@@ -932,7 +940,7 @@ drawNewFriendship=function(e){if(e.type==='shockKiller'){drawShockKiller(e);retu
 NEW_COMBOS.push('javelinOrbit','javelinFollow');
 const previousJavelinSpawn=spawnNewFriendship;
 spawnNewFriendship=function(ally,f,carrier,damage){if(!['javelinOrbit','javelinFollow'].includes(f.kind))return previousJavelinSpawn(ally,f,carrier,damage);queueEffect({type:f.kind,side:'ally',ownerId:ally.id,owner:ally,carrier,x:ally.x,y:ally.y,color:ally.color,damage,age:0,phase:'orbit',count:4,blades:[],wait:0});return true;};
-function javelinHit(e,b,from,mult){for(const en of livingTargets()){if(e.phase==='orbit'){if(e.age-(b.ticks.get(en.id)??-99)<.12)continue;}else if(b.hits.has(en.id))continue;if(enemyGap(en,from,b)>10)continue;b.hits.add(en.id);b.ticks.set(en.id,e.age);damageEnemy(en,e.damage*mult,true,{owner:e.owner,hit:{from,to:b,radius:10}});}}
+function javelinHit(e,b,from,mult){for(const en of livingTargets()){if(enemyGap(en,from,b)>10)continue;const hit={from,to:b,radius:10};if(e.phase==='orbit'?e.age-(b.ticks.get(en.id)??-99)<.12:b.hits.has(en.id)){weakFollowUp(b.hits,en,e.damage*mult,hit,{owner:e.owner});continue;}b.hits.add(en.id);b.ticks.set(en.id,e.age);damageEnemy(en,e.damage*mult,true,{owner:e.owner,hit});weakFollowMark(b.hits,en,hit);}}
 const previousJavelinUpdate=updateNewFriendship;
 updateNewFriendship=function(e,dt){
  if(!['javelinOrbit','javelinFollow'].includes(e.type))return previousJavelinUpdate(e,dt);
@@ -1026,9 +1034,11 @@ function arsenalBomb(e,p){
 }
 function sphereSegment(e,from){
   for(const enemy of livingTargets()){
-    if(!e.contacts.has(enemy.id)&&enemyGap(enemy,from,e)<=e.r){
+    if(enemyGap(enemy,from,e)<=e.r){
+      const hit={from,to:{x:e.x,y:e.y},radius:e.r};
+      if(e.contacts.has(enemy.id)){weakFollowUp(e.contacts,enemy,e.damage*(1+e.hits*.1),hit,{owner:e.owner});continue;}
       e.contacts.add(enemy.id);e.hits++;
-      damageEnemy(enemy,e.damage*(1+e.hits*.1),true,{owner:e.owner,hit:{from,to:{x:e.x,y:e.y},radius:e.r}});
+      damageEnemy(enemy,e.damage*(1+e.hits*.1),true,{owner:e.owner,hit});weakFollowMark(e.contacts,enemy,hit);
       e.r+=8;
     }
   }
@@ -1074,7 +1084,7 @@ updateNewFriendship=function(e,dt){
   }
   e.bullets=e.bullets.filter(b=>{
     const from={x:b.x,y:b.y};b.x+=b.dx*1200*dt;b.y+=b.dy*1200*dt;
-    for(const enemy of livingTargets())if(!b.hits.has(enemy.id)&&enemyGap(enemy,from,b)<=3){b.hits.add(enemy.id);damageEnemy(enemy,e.damage,true,{owner:e.owner,hit:{from,to:b,radius:3}});}
+    for(const enemy of livingTargets())if(enemyGap(enemy,from,b)<=3){const hit={from,to:b,radius:3};if(b.hits.has(enemy.id)){weakFollowUp(b.hits,enemy,e.damage,hit,{owner:e.owner});continue;}b.hits.add(enemy.id);damageEnemy(enemy,e.damage,true,{owner:e.owner,hit});weakFollowMark(b.hits,enemy,hit);}
     return b.x>=FIELD.left-40&&b.x<=FIELD.right+40&&b.y>=FIELD.top-40&&b.y<=FIELD.bottom+40;
   });return e.emitted<100||e.bullets.length>0;
 };
@@ -1140,7 +1150,7 @@ spawnNewFriendship=function(owner,f,carrier,damage){
   queueEffect(e);return true;
 };
 function cosmicRingSegment(e,b,from){
-  for(const enemy of livingTargets())if(!b.contacts.has(enemy.id)&&enemyGap(enemy,from,b)<=12){b.contacts.add(enemy.id);damageEnemy(enemy,e.damage,true,{owner:e.owner,hit:{from,to:{x:b.x,y:b.y},radius:12}});}
+  for(const enemy of livingTargets())if(enemyGap(enemy,from,b)<=12){const hit={from,to:{x:b.x,y:b.y},radius:12};if(b.contacts.has(enemy.id)){weakFollowUp(b.contacts,enemy,e.damage,hit,{owner:e.owner});continue;}b.contacts.add(enemy.id);damageEnemy(enemy,e.damage,true,{owner:e.owner,hit});weakFollowMark(b.contacts,enemy,hit);}
   for(const id of b.contacts){const enemy=state.enemies.find(n=>n.id===id);if(!enemy||!targetable(enemy)||enemyGap(enemy,b,b)>14)b.contacts.delete(id);}
 }
 function moveCosmicRing(e,b,dt){
@@ -1187,4 +1197,74 @@ drawNewFriendship=function(e){
     }ctx.restore();return;
   }
   ctx.restore();
+};
+// Philosophia: wall-grown pillars and a single, three-lane bombing run.
+const CARPET_BOMB={scale:2.4,radius:135,laneSpacing:120,clearance:260};
+const BLAZE_PILLAR_HITS=8,BLAZE_PILLAR_HIT_INTERVAL=.12;
+NEW_COMBOS.push('blazePillar','carpetBomb');
+const philoSpawnPrevious=spawnNewFriendship;
+spawnNewFriendship=function(owner,f,carrier,damage){
+ if(!['blazePillar','carpetBomb'].includes(f.kind))return philoSpawnPrevious(owner,f,carrier,damage);
+ const e={type:f.kind,side:'ally',owner,ownerId:owner.id,carrier,color:owner.color,damage,age:0};
+ if(f.kind==='blazePillar'){
+  const targets=livingTargets().sort((a,b)=>Number(!!(b.boss||b.midBoss))-Number(!!(a.boss||a.midBoss))||b.hp-a.hp);
+  if(!targets.length)return true;
+  e.points=[{x:targets[0].x,y:targets[0].y,base:95},...Array.from({length:2},()=>({x:FIELD.left+70+Math.random()*(FIELD.right-FIELD.left-140),y:FIELD.top+70+Math.random()*(FIELD.bottom-FIELD.top-140),base:70}))];
+  e.points.forEach(p=>p.r=p.base);e.phase='wait';
+ }else{
+  const direction=Math.hypot(carrier.vx,carrier.vy)>.01?carrier:state.shotDirection||{vx:0,vy:-1};
+  const len=Math.hypot(direction.vx,direction.vy)||1;e.dx=direction.vx/len;e.dy=direction.vy/len;
+  e.start=rayEnd(carrier.x,carrier.y,-e.dx,-e.dy);e.end=rayEnd(carrier.x,carrier.y,e.dx,e.dy);
+  e.length=distance(e.start,e.end);e.travel=-CARPET_BOMB.clearance;e.bombAt=0;e.delay=.12;e.x=e.start.x-e.dx*CARPET_BOMB.clearance;e.y=e.start.y-e.dy*CARPET_BOMB.clearance;
+ }
+ queueEffect(e);return true;
+};
+const philoUpdatePrevious=updateNewFriendship;
+updateNewFriendship=function(e,dt){
+ if(e.type==='blazePillar'){
+  if(e.phase==='wait'){
+   const walls=Math.min(4,state.wallSides?.size||0),growth=1+walls*.25;e.damageMultiplier=1+walls*.3;e.points.forEach(p=>p.r=p.base*growth);
+   if(!state.unitStopped&&state.phase==='moving')return true;
+   e.phase='erupt';e.points.forEach((p,i)=>{p.age=-i*.22;p.hit=false;p.hitCount=0;});
+  }
+  for(const p of e.points){p.age+=dt;while(p.hitCount<BLAZE_PILLAR_HITS&&p.age>=.3+p.hitCount*BLAZE_PILLAR_HIT_INTERVAL){
+   p.hit=true;p.hitCount++;
+   for(const enemy of livingTargets())if(Math.hypot((enemy.x-p.x)/(p.r+enemyCollisionRadius(enemy)),(enemy.y-p.y)/(p.r*.8+enemyCollisionRadius(enemy)))<=1)
+    damageEnemy(enemy,e.damage*e.damageMultiplier,true,{owner:e.owner,hit:{from:p,to:p,radius:p.r}});
+   state.shake=Math.max(state.shake,5);
+  }}
+  return e.points.some(p=>p.age<FLARE_ERUPT_TIME+.3);
+ }
+ if(e.type!=='carpetBomb')return philoUpdatePrevious(e,dt);
+ if(e.delay>0){e.delay-=dt;return true;}
+ e.travel+=540*dt;e.x=e.start.x+e.dx*e.travel;e.y=e.start.y+e.dy*e.travel;
+ while(e.bombAt<=Math.min(e.travel,e.length)){
+  for(const offset of [-CARPET_BOMB.laneSpacing,0,CARPET_BOMB.laneSpacing]){
+   const p={x:e.start.x+e.dx*e.bombAt-e.dy*offset,y:e.start.y+e.dy*e.bombAt+e.dx*offset};
+   if(p.x<FIELD.left||p.x>FIELD.right||p.y<FIELD.top||p.y>FIELD.bottom)continue;
+   withDamageOwner(e.owner,()=>spawnExplosion('ally',p,livingTargets(),{radius:CARPET_BOMB.radius,maxHits:1,damage:e.damage,color:e.color}));
+  }
+  e.bombAt+=48;
+ }
+ return e.travel<e.length+CARPET_BOMB.clearance;
+};
+const philoDrawPrevious=drawNewFriendship;
+drawNewFriendship=function(e){
+ if(e.type==='blazePillar'){drawFlarePillars(e.points,e.color,{hideCount:true,redOnEruption:true});if(e.phase==='erupt')drawFlareBursts(e.points,e.color);return;}
+ if(e.type!=='carpetBomb')return philoDrawPrevious(e);
+ ctx.save();ctx.strokeStyle=e.color;ctx.fillStyle=e.color;
+ ctx.globalAlpha=e.delay>0?.55:.25;ctx.lineWidth=2;ctx.setLineDash([12,8]);
+ for(const offset of [-(CARPET_BOMB.laneSpacing+CARPET_BOMB.radius),CARPET_BOMB.laneSpacing+CARPET_BOMB.radius]){ctx.beginPath();ctx.moveTo(e.start.x-e.dy*offset,e.start.y+e.dx*offset);ctx.lineTo(e.end.x-e.dy*offset,e.end.y+e.dx*offset);ctx.stroke();}
+ ctx.setLineDash([]);
+ if(e.delay<=0){
+  ctx.translate(e.x,e.y);ctx.rotate(Math.atan2(e.dy,e.dx));ctx.scale(CARPET_BOMB.scale,CARPET_BOMB.scale);ctx.globalAlpha=.25;
+  for(const y of [-23,23]){ctx.fillRect(-130,y-4,90,8);}ctx.globalAlpha=1;
+  // Swept wings, long fuselage, cockpit, tailplane and four engine pods.
+  ctx.beginPath();ctx.moveTo(76,0);ctx.lineTo(40,-12);ctx.lineTo(8,-15);ctx.lineTo(-30,-94);ctx.lineTo(-53,-94);ctx.lineTo(-26,-13);ctx.lineTo(-57,-10);ctx.lineTo(-77,-34);ctx.lineTo(-91,-34);ctx.lineTo(-78,0);ctx.lineTo(-91,34);ctx.lineTo(-77,34);ctx.lineTo(-57,10);ctx.lineTo(-26,13);ctx.lineTo(-53,94);ctx.lineTo(-30,94);ctx.lineTo(8,15);ctx.lineTo(40,12);ctx.closePath();
+  ctx.fill();ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='#365366';for(const y of [-57,-29,29,57])ctx.fillRect(-23,y-5,29,10);
+  ctx.fillStyle='#e6fcff';ctx.beginPath();ctx.ellipse(36,0,17,7,0,0,TAU);ctx.fill();
+  ctx.strokeStyle='#ffffff80';ctx.beginPath();ctx.moveTo(-67,0);ctx.lineTo(12,0);ctx.stroke();
+ }
+ ctx.restore();
 };

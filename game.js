@@ -4,6 +4,7 @@
   // ---------------------------------------------------------------------------
   // BOOT
   // ---------------------------------------------------------------------------
+  initializeStageEnemyImages();
   initializeFriendshipContacts();
   resetGame();
   showScreen('title', { focus: false, scroll: false });

@@ -19,16 +19,18 @@
         laserGenerator: saved?.laserGenerator === true,
         cube: saved?.cube === true,
         heartFruitDisabled: saved?.heartFruitDisabled === true,
+        imageReplacement: saved?.imageReplacement === true,
+        backgroundColor: saved?.backgroundColor === 'black' ? 'black' : 'white',
       };
     } catch (error) {
       console.error('ステージ設定を読み込めませんでした。', error);
-      return { invincible: false, powerBonus: false, laserGenerator: false, cube: false, heartFruitDisabled: false };
+      return { invincible: false, powerBonus: false, laserGenerator: false, cube: false, heartFruitDisabled: false, imageReplacement: false, backgroundColor: 'white' };
     }
   }
   const stageSettings = loadStageSettings();
   function getStageSettings() { return { ...stageSettings }; }
   function setStageSetting(key, enabled) {
-    if (!['invincible', 'powerBonus', 'laserGenerator', 'cube', 'heartFruitDisabled'].includes(key) || typeof enabled !== 'boolean') return false;
+    if (key==='backgroundColor' ? !['white','black'].includes(enabled) : !['invincible', 'powerBonus', 'laserGenerator', 'cube', 'heartFruitDisabled', 'imageReplacement'].includes(key) || typeof enabled !== 'boolean') return false;
     const previous = stageSettings[key];
     stageSettings[key] = enabled;
     try {
@@ -169,7 +171,7 @@
     $('maker-return').hidden = !state.stage.maker;
     const tip = document.querySelector('.tip-panel div p:last-child');
     if(tip) tip.textContent = state.stage.hint || '味方の上を通り抜けると友情コンボが発動。ひとつの軌道が、連鎖になる。';
-    setText('stage-label', state.stage.maker ? state.stage.name : `STAGE ${state.stage.id}`);
+    setText('stage-label', state.stage.maker||state.stage.category==='deep' ? state.stage.name : `STAGE ${state.stage.id}`);
     setText('wave-count-badge', `${state.waves.length} WAVES`);
     setText('team-count-tag', `${state.units.length} UNITS`);
     setText('progress-range', `01 — ${pad2(state.waves.length)}`);
@@ -216,7 +218,7 @@
       const skillCaption = skillButton.querySelector('.skill-text small');
       if (skillCaption) skillCaption.textContent = state.skillArmed ? '発動準備完了。狙って、はなそう。' : state.skillCharge >= 100 ? 'タップして、次のショットを強化。' : '連鎖を重ねて、必殺の一撃。';
     }
-    const status = state.paused ? 'PAUSED' : state.phase === 'moving' ? 'ショット中' : state.phase === 'enemy' ? '敵のターン' : state.phase === 'wave' ? '次のウェーブへ' : state.phase === 'victory' ? 'ALL CLEAR' : state.phase === 'gameover' ? 'GAME OVER' : state.skillArmed ? 'ストライクバースト準備完了' : state.phase === 'aiming' ? 'はなしてショット' : 'ひっぱって、はなす';
+    const status = state.paused ? 'PAUSED' : state.phase === 'moving' ? 'ショット中' : state.phase === 'flare' ? 'フレアピラー噴出中' : state.phase === 'enemy' ? '敵のターン' : state.phase === 'wave' ? '次のウェーブへ' : state.phase === 'victory' ? 'ALL CLEAR' : state.phase === 'gameover' ? 'GAME OVER' : state.skillArmed ? 'ストライクバースト準備完了' : state.phase === 'aiming' ? 'はなしてショット' : 'ひっぱって、はなす';
     setText('shot-status', status);
     document.querySelectorAll('.unit-card[data-unit]').forEach(card => {
       const index = Number(card.dataset.unit);
@@ -338,6 +340,7 @@
   }
   function weakPositions(enemy){
     if(!enemy.weakPoint)return [];
+    if(enemy.convergenceWeak?.internal)return enemy.convergenceGone?.has(0)?[]:[{x:enemy.x,y:enemy.y,r:15,convergenceIndex:0}];
     if(enemy.convergenceWeak)return enemy.convergenceWeak.angles.flatMap((angle,i)=>enemy.convergenceGone?.has(i)?[]:[{...weakPosition({...enemy,convergenceWeak:null,weakPoint:{angle,radius:15}}),convergenceIndex:i}]);
     if(!enemy.weakPoint)return [];
     const angles=enemy.weakPoint.angles;
@@ -352,6 +355,16 @@
   function hitsWeak(enemy, hit) {
     if(!hit)return false;
     return weakPositions(enemy).some(weak=>weakHitOverlaps(weak,hit));
+  }
+  // 貫通する攻撃の弱点判定。最初の接触（damageEnemy）の瞬間に弱点に重なっていなくても、その後同じ敵の弱点に重なったら
+  // 一度だけ弱点ぶんの追加ダメージ（weakBonusOnly）を与える。rec は弾・ビームごとの「ヒット済み」記録（Set/Map/オブジェクト）をそのまま渡す。
+  // 最初の接触の直後に weakFollowMark、その後の接触中は毎回 weakFollowUp を呼ぶ。
+  const weakFollowRecords=new WeakMap();
+  function weakFollowMark(rec,enemy,hit){let m=weakFollowRecords.get(rec);if(!m){m=new Map();weakFollowRecords.set(rec,m);}m.set(enemy.id,hitsWeak(enemy,hit));}
+  function weakFollowUp(rec,enemy,damage,hit,options={}){
+    const m=weakFollowRecords.get(rec);
+    if(!m||m.get(enemy.id)!==false||!enemy.alive||!hitsWeak(enemy,hit))return;
+    m.set(enemy.id,true);damageEnemy(enemy,damage,true,{...options,hit,weakBonusOnly:true,charge:0});
   }
   function withDamageOwner(owner, action) {
     const previous=state.damageOwner;
@@ -410,6 +423,7 @@
     if (!enemy.alive||(enemy.transparent&&!options.poisonTick)) return;
     // HP共有で他の敵から反映されたダメージ（sharedFrom）：倍率・弱点・キラーは再計算せず、受けたダメージ量をそのまま受ける。
     const shared=!!options.sharedFrom||!!options.poisonTick;
+    if(!shared&&!friendship&&state.touchedAllies?.size)amount*=state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier??1;
     const owner=options.owner||state.damageOwner||(!friendship?state.units[state.activeUnit]:null);
     const weak=!shared&&hitsWeak(enemy,options.hit)&&(!enemy.weakPoint?.internal||friendship||owner&&isPiercing(owner));
     const multiplier=enemyWeakMultiplier(enemy);
@@ -418,8 +432,10 @@
       amount*=powerUpWallMultiplier(owner);
       owner.powerUpWalls.clear();
     }
-    const resolvedDamage=shared?Math.max(0,Math.round(amount)):Math.round(amount*(friendship?1:enemyTouchMultiplier(owner))*powerAuraMultiplier(owner)*killer.mult*powerAreaMultiplier(owner)*touchPowerMultiplier(owner)*(state.swordBoost||1)*(friendship?powerSwitchMultiplier():1)*(weak?(options.weakBonusOnly?multiplier-1:multiplier):1)*(enemy.defenseMultiplier||1)*(enemy.switchArmor&&!state.powerSwitchActive?enemy.switchArmor:1)*(options.laserGenerator?1:enemyRestrictionMultiplier(enemy,owner,friendship))*(friendship?1:enemy.armor??1));
-    const damage = !options.poisonTick && resolvedDamage > 0 && resolvedDamage <= enemy.hardenThreshold ? 1 : resolvedDamage;
+    const resolvedDamage=shared?Math.max(0,Math.round(amount)):Math.round(amount*(friendship?1:enemyTouchMultiplier(owner))*powerAuraMultiplier(owner)*killer.mult*powerAreaMultiplier(owner)*(friendship?1:touchPowerMultiplier(owner))*(state.swordBoost||1)*(friendship?powerSwitchMultiplier():1)*(weak?(options.weakBonusOnly?multiplier-1:multiplier):1)*(enemy.defenseMultiplier||1)*(enemy.switchArmor&&!state.powerSwitchActive?enemy.switchArmor:1)*(options.laserGenerator?1:enemyRestrictionMultiplier(enemy,owner,friendship))*(friendship?1:enemy.armor??1));
+    const preLinkDamage = !options.poisonTick && !options.linkShared && resolvedDamage > 0 && resolvedDamage <= enemy.hardenThreshold ? 1 : resolvedDamage;
+    const linked = !options.linkShared&&!options.sharedFrom ? damageLinkTargets(enemy) : [];
+    const damage = linked.length>1 ? Math.floor(preLinkDamage/linked.length)+(preLinkDamage%linked.length) : preLinkDamage;
     if (weak) { floatingText(enemy.x, enemy.y - enemy.r - 38, 'WEAK ×'+multiplier, '#c79816', 15); const point=weakPositions(enemy).find(w=>weakHitOverlaps(w,options.hit));ring(point.x,point.y,enemy.convergenceWeak?CONVERGENCE_COLORS[enemy.convergenceLevel??enemy.convergenceWeak.startLevel??0]:'#e1b327',36,.3); }
     if(killer.mult>1)killerEffect(enemy,killer,friendship);
     else if(!friendship&&!shared&&options.shockKiller)floatingText(enemy.x,enemy.y-enemy.r-58,'KILLER','#348fe5',15);
@@ -440,6 +456,7 @@
       burst(enemy.x, enemy.y, friendship ? '#65c6ae' : '#ee9187', 7, 95);
       tone(250 + Math.min(state.combo, 12) * 36, 0.085, 'triangle', 0.025, 0, 170);
     }
+    if(linked.length>1)for(const other of linked)if(other!==enemy&&other.alive)damageEnemy(other,Math.floor(preLinkDamage/linked.length),friendship,{sharedFrom:enemy.id,linkShared:true,charge:0});
     // HP共有：この敵が受けたダメージを、hpShare に指定した敵にも反映する（一方向。相手側が共有を持たなければ反映されない）。
     if(!options.poisonTick&&damage>0&&enemy.hpShare?.length){
       const visited=options.shareVisited||new Set();visited.add(enemy.id);

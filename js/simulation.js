@@ -29,6 +29,7 @@ function touchPowerUpWalls(unit,sides){
   });
 }
   function setupArea(){
+    state.damageLinks=new Set();state.flarePillars=[];state.flareBursts=[];
     for(const u of state.units){u.barrierHp=hasAbility(u,'barrierM')?5000:hasAbility(u,'barrier')?2000:(u.chipBarrier||0);u.weakAttack=0;u.lineStacks=0;u.superWallAttack=0;u.superUsed=new Set();}
     const g=state.waves[state.wave].gimmicks||{};
     state.heartPanels=(g.hearts||[]).map((p,i)=>({...p,id:p.id||'heart-'+i}));
@@ -529,6 +530,7 @@ function touchPowerUpWalls(unit,sides){
   };
   // 敵への接触時：ファーストキラー用の「最初に触れた敵」の記録、ドレインの回復。
   function onEnemyTouch(unit,enemy){
+    if(enemy.damageLink&&!enemy.transparent){state.damageLinks??=new Set();if(!state.damageLinks.has(enemy.id)){state.damageLinks.add(enemy.id);ring(enemy.x,enemy.y,'#6edbea',enemy.r+15,.3);}}
     const touchMultiplier=state.waves[state.wave].enemyTouchMultiplier??state.stage.enemyTouchMultiplier??0;
     if(touchMultiplier>0){
       unit.enemyPowerContacts??=new Set();
@@ -568,6 +570,8 @@ function touchPowerUpWalls(unit,sides){
     state.touchedAllies??=new Set();
     if(state.touchedAllies.has(ally.id))return;
     state.touchedAllies.add(ally.id);
+    const allyBoost=state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier;
+    if(allyBoost&&state.touchedAllies.size===1){floatingText(unit.x,unit.y-55,'ATK ×'+allyBoost,'#368fc6',18);ring(unit.x,unit.y,'#6edbea',70,.5);}
     if(touchPowerActive()){const m=touchPowerMultiplier();floatingText(unit.x,unit.y-52,'TOUCH ×'+m,'#2f6fd1',16);ring(unit.x,unit.y,'#5b8fe0',62,.45);}
   }
   // 反対側へ同じ座標・速度で抜ける。進入方向を検査し、出口での即時再転送を防ぐ。
@@ -698,6 +702,8 @@ function touchPowerUpWalls(unit,sides){
   function update(dt) {
     if (state.paused) return;
     state.clock += dt;
+    updateFlareBursts(dt);
+    if(state.phase==='gameover')return;
     if(state.retreatGhost){state.retreatGhost.age+=dt;if(state.retreatGhost.age>=1.1)state.retreatGhost=null;}
     state.shake = Math.max(0, state.shake - dt * 22);
     state.skillFlash = Math.max(0, state.skillFlash - dt);
@@ -727,10 +733,12 @@ function touchPowerUpWalls(unit,sides){
       if (!state.unitStopped) updatePhysics(dt);
       updateEffects(dt);
       // 友情コンボの演出（レーザー・ホーミング・爆発）が終わるまで次へ進まない
-      if (state.unitStopped && (!state.effects.length || (state.moveTime > 12 && !state.effects.some(e=>e.type==='sonicCannon')))) {
+      if (state.unitStopped && (!state.effects.length || (state.moveTime > 12 && !state.effects.some(e=>['sonicCannon','blazePillar','carpetBomb'].includes(e.type))))) {
         state.effects = [];
         finishShot();
       } else if (state.unitStopped) state.moveTime += dt;
+    } else if(state.phase==='flare'){
+      if(!(state.flareBursts||[]).some(p=>!p.hit))finishShotAfterFlares();
     } else if (state.phase === 'enemy') {
       updateEffects(dt);
       if (!state.effects.length && state.phase === 'enemy') {

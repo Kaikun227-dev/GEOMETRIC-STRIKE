@@ -120,7 +120,7 @@
     return effect.left>0;
   }
   function spawnSpread(side, source, o) {
-    queueEffect({type:'spread',side,x:source.x,y:source.y,ways:o.ways,volleys:o.volleys,emitted:0,wait:0,bullets:[],poison:!!o.poison,damage:o.damage,color:o.color,age:0});
+    queueEffect({type:'spread',side,x:source.x,y:source.y,ways:side==='enemy'?(source.boss||source.midBoss?32:16):o.ways,volleys:side==='enemy'?3:o.volleys,emitted:0,wait:0,bullets:[],poison:!!o.poison,damage:o.damage,color:o.color,age:0});
   }
   function segmentCircleHit(a,b,center,radius) {
     const dx=b.x-a.x,dy=b.y-a.y,fx=a.x-center.x,fy=a.y-center.y;
@@ -244,8 +244,11 @@
   function expansionBallHit(e,b,from,to,now){
     const radius=e.type==='satellites'||e.type==='involute'?EXPANSION_BALL_RADIUS:9;
     for(const enemy of state.enemies){
-      if(!targetable(enemy)||now-(b.hits.get(enemy.id)??-100)<.18||enemyGap(enemy,from,to)>radius)continue;
-      b.hits.set(enemy.id,now);damageEnemy(enemy,e.damage,true,{charge:.45,hit:{from,to,radius}});
+      if(!targetable(enemy)||enemyGap(enemy,from,to)>radius)continue;
+      const hit={from,to,radius};
+      // 多段ヒットの間隔中でも、弱点に重なったら一度だけ弱点ぶんを追加（弱点に当たっても判定が出ない不具合の修正）
+      if(now-(b.hits.get(enemy.id)??-100)<.18){weakFollowUp(b.hits,enemy,e.damage,hit);continue;}
+      b.hits.set(enemy.id,now);damageEnemy(enemy,e.damage,true,{charge:.45,hit});weakFollowMark(b.hits,enemy,hit);
     }
   }
   function updateExpansionFriendship(e,dt){
@@ -329,7 +332,7 @@
       for(let i=0;i<steps;i++){
         const from={x:bullet.x,y:bullet.y},tx=bullet.vx>0?(FIELD.right-bullet.x)/bullet.vx:bullet.vx<0?(FIELD.left-bullet.x)/bullet.vx:Infinity,ty=bullet.vy>0?(FIELD.bottom-bullet.y)/bullet.vy:bullet.vy<0?(FIELD.top-bullet.y)/bullet.vy:Infinity;
         const travel=Math.max(0,Math.min(dt/steps,tx,ty));bullet.x+=bullet.vx*travel;bullet.y+=bullet.vy*travel;
-        for(const enemy of state.enemies){if(!targetable(enemy)||bullet.hitIds.has(enemy.id))continue;if(enemyGap(enemy,from,bullet)<=6){bullet.hitIds.add(enemy.id);damageEnemy(enemy,effect.damage,true,{charge:.25,hit:{from,to:bullet,radius:6}});}}
+        for(const enemy of state.enemies){if(!targetable(enemy))continue;if(enemyGap(enemy,from,bullet)<=6){const hit={from,to:bullet,radius:6};if(bullet.hitIds.has(enemy.id)){weakFollowUp(bullet.hitIds,enemy,effect.damage,hit);continue;}bullet.hitIds.add(enemy.id);damageEnemy(enemy,effect.damage,true,{charge:.25,hit});weakFollowMark(bullet.hitIds,enemy,hit);}}
         if(tx<=dt/steps||ty<=dt/steps){
           if(effect.type==='trident'){spawnExplosion('ally',bullet,state.enemies.filter(e=>targetable(e)),{radius:effect.radius,maxHits:effect.maxHits,damage:effect.damage*2,color:effect.color});burst(bullet.x,bullet.y,effect.color,24,220);ended=true;break;}
           if(bullet.generation>=3){ended=true;break;}
@@ -411,7 +414,7 @@
       if(state.phase!=='moving'||state.unitStopped||!e.route.length)return false;
       let remaining=1100*dt,coincident=0;
       while(remaining>0){const dest=e.route[e.index],d=distance(e,dest);if(d<.001){e.index=(e.index+1)%e.route.length;e.hitIds.clear();if(++coincident>=e.route.length)break;continue;}coincident=0;const from={x:e.x,y:e.y},travel=Math.min(d,remaining);e.x+=(dest.x-e.x)/d*travel;e.y+=(dest.y-e.y)/d*travel;remaining-=travel;
-        for(const target of state.enemies)if(targetable(target)&&!e.hitIds.has(target.id)&&enemyGap(target,from,e)<=20){e.hitIds.add(target.id);damageEnemy(target,e.damage,true,{charge:.7,hit:{from,to:e,radius:20}});}
+        for(const target of state.enemies)if(targetable(target)&&enemyGap(target,from,e)<=20){const hit={from,to:e,radius:20};if(e.hitIds.has(target.id)){weakFollowUp(e.hitIds,target,e.damage,hit);continue;}e.hitIds.add(target.id);damageEnemy(target,e.damage,true,{charge:.7,hit});weakFollowMark(e.hitIds,target,hit);}
         e.trail.push({x:e.x,y:e.y});if(e.trail.length>15)e.trail.shift();if(travel>=d){e.index=(e.index+1)%e.route.length;e.hitIds.clear();}
       }
       return true;
@@ -659,9 +662,10 @@
     const target = state.units[state.activeUnit];
     const color = '#e88478';
     logAttack('enemy', attack.kind);
-    floatingText(enemy.x, enemy.y - enemy.r - 26, FRIENDSHIP_KINDS[attack.kind].label, '#c65e55', 12);
+    floatingText(enemy.x, enemy.y - enemy.r - 26, attack.kind==='flarePillar'?'FLARE PILLAR':FRIENDSHIP_KINDS[attack.kind].label, '#c65e55', 12);
     state.shake = Math.max(state.shake, enemy.boss ? 8 : 3);
     if(['poisonSpread','poisonMeteor','poisonBomb'].includes(attack.kind))spawnPoisonAttack('enemy',enemy,spec,damage);
+    else if(attack.kind==='flarePillar')spawnFlarePillars(spec);
     else if(attack.kind==='move')moveEnemy(enemy,attack);
     else if(attack.kind==='summon'){
       applyEnemyEffect({type:'summon',keys:spec.keys,freshOnly:true},enemy);

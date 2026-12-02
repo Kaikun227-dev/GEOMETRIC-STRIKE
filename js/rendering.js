@@ -444,20 +444,22 @@ function drawCannonContainer({x,y,r}) {
   }
   function drawBackground() {
     if(state.stage.underwater){drawUnderwater();return;}
-    ctx.fillStyle = '#f7f9fb';
+    const special=stageSettings.backgroundColor==='black';
+    const gray=22,grayColor=v=>'rgb('+[v,v,v].join(',')+')';
+    ctx.fillStyle = special?grayColor(gray):'#f7f9fb';
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     const wash = ctx.createRadialGradient(310, 320, 20, 310, 340, 460);
-    wash.addColorStop(0, '#ffffff');
-    wash.addColorStop(1, '#f4f7fa');
+    wash.addColorStop(0, special?grayColor(Math.min(255,gray+10)):'#ffffff');
+    wash.addColorStop(1, special?grayColor(gray):'#f4f7fa');
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    ctx.fillStyle = '#dfe6eb';
+    ctx.fillStyle = special?'rgba(128,128,128,.28)':'#dfe6eb';
     for (let x = 28; x <= WIDTH; x += 24) {
       for (let y = 28; y <= HEIGHT; y += 24) {
         ctx.beginPath(); ctx.arc(x, y, 0.8, 0, TAU); ctx.fill();
       }
     }
-    ctx.strokeStyle = '#e8edf1';
+    ctx.strokeStyle = special?'rgba(128,128,128,.23)':'#e8edf1';
     ctx.lineWidth = 1;
     [104, 190, 268].forEach(radius => {
       ctx.beginPath(); ctx.arc(310, 352, radius, 0, TAU); ctx.stroke();
@@ -497,6 +499,18 @@ function drawCannonContainer({x,y,r}) {
     }else    if(enemy.shape==='circle'){ctx.beginPath();ctx.arc(0,0,radius,0,TAU);}
     else polygon(0,0,radius,enemy.sides,rotation);
   }
+  // Both enemy and ally definitions support replacementImage; collision geometry is unchanged.
+  const replacementImages = new Map();
+  function drawReplacementImage(entity, size) {
+    if (!stageSettings.imageReplacement || !entity.replacementImage) return false;
+    const path = entity.replacementImage;
+    let img = replacementImages.get(path);
+    if (!img) { img = new Image(); replacementImages.set(path, img); img.src = path; }
+    if (!img.complete || !img.naturalWidth) return false;
+    const scale = size / Math.max(img.naturalWidth, img.naturalHeight);
+    ctx.drawImage(img, -img.naturalWidth*scale/2, -img.naturalHeight*scale/2, img.naturalWidth*scale, img.naturalHeight*scale);
+    return true;
+  }
   function drawEnemy(enemy) {
     if (!enemy.alive) return;
     const { x, y, r } = enemy;
@@ -516,6 +530,7 @@ function drawCannonContainer({x,y,r}) {
       ctx.fillStyle = '#ca7c71';
       ctx.fillText(((state.waves[state.wave].noWeakPoints??state.stage.noWeakPoints)||enemy.noWeak)?'BOSS / 弱点なし':!enemy.weakPoint&&enemy.routeWeak?'BOSS / 弱点は順番に移動':!enemy.weakPoint&&enemy.weakEnabled===false?'BOSS / 弱点は条件を満たすと出現':enemy.internalWeak&&!enemy.weakPoint?'BOSS / 弱点は他の敵へ':'BOSS / '+(enemy.weakPoint?.internal?'内部弱点':'WEAK')+' ×'+enemyWeakMultiplier(enemy),0,r+40);
     }
+    if (!drawReplacementImage(enemy, r * 2.4)) {
     ctx.shadowColor = 'rgba(213, 118, 105, 0.17)';
     ctx.shadowBlur = 15;
     ctx.shadowOffsetY = 6;
@@ -538,6 +553,7 @@ function drawCannonContainer({x,y,r}) {
     polygon(0, 0, enemy.boss ? 18 : 8, enemy.boss ? 4 : (enemy.shape === 'circle' ? 6 : enemy.sides), -Math.PI / 2);
     ctx.fillStyle = enemy.flash ? '#f1aaa0' : '#fbdcd5';
     ctx.fill();
+    }
     if(enemy.restriction){
       if(enemy.restriction==='reflect'){ctx.fillStyle='#ffffff90';ctx.beginPath();ctx.ellipse(-r*.28,-r*.32,r*.3,r*.13,-.6,0,TAU);ctx.fill();ctx.strokeStyle='#e5fcff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,r*.8,.2,2.2);ctx.stroke();}
       else{ctx.strokeStyle='#e9edf2';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-r*.55,-r*.55);ctx.lineTo(r*.55,r*.55);ctx.moveTo(r*.55,-r*.55);ctx.lineTo(-r*.55,r*.55);ctx.stroke();for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){ctx.fillStyle='#536476';ctx.beginPath();ctx.arc(Math.cos(a)*r*.78,Math.sin(a)*r*.78,3,0,TAU);ctx.fill();}}
@@ -568,7 +584,7 @@ function drawCannonContainer({x,y,r}) {
       ctx.fillStyle = attack.remaining <= 1 ? '#fff' : '#b3584d';
       ctx.fillText(String(Math.max(0, attack.remaining)), bx, by);
       ctx.font = '9px Arial'; ctx.fillStyle = '#a9675c';
-      ctx.fillText(({ sniper: '狙撃', laser: '光線', homing: '追尾', explosion: '爆発', meteor: '隕石', spread: '拡散', mines:'地雷', photons:'光子',vibration:'振動',reflectLaser:'反射(2)',pierce:'貫通(3)',revive:'蘇生',move:'移動',effect:attack.effects?.some(e=>e.type==='enableCounter')?'反撃':'効果',plusLaser:'十字',crossLaser:'クロス',wayLaser:attack.count?attack.count+'方向':'多方向',scramble:'スクランブル',reflectCross:'反射クロス',dropBomb:'ボム',poisonSpread:'毒拡散',poisonMeteor:'毒隕石',poisonBomb:'毒ボム' })[attack.kind] || FRIENDSHIP_KINDS[attack.kind]?.name || '攻撃', bx, by-20, 40);
+      ctx.fillText(({ sniper: '狙撃', laser: '光線', homing: '追尾', explosion: '爆発', meteor: '隕石', spread: '拡散', flarePillar:'フレア',mines:'地雷', photons:'光子',vibration:'振動',reflectLaser:'反射(2)',pierce:'貫通(3)',revive:'蘇生',move:'移動',effect:attack.effects?.some(e=>e.type==='enableCounter')?'反撃':'効果',plusLaser:'十字',crossLaser:'クロス',wayLaser:attack.count?attack.count+'方向':'多方向',scramble:'スクランブル',reflectCross:'反射クロス',dropBomb:'ボム',poisonSpread:'毒拡散',poisonMeteor:'毒隕石',poisonBomb:'毒ボム' })[attack.kind] || FRIENDSHIP_KINDS[attack.kind]?.name || '攻撃', bx, by-20, 40);
     });
     for (const w of weakPositions(enemy)) {
       const wx=w.x-x, wy=w.y-y;
@@ -598,7 +614,11 @@ function drawCannonContainer({x,y,r}) {
   globusGlobe:[[0,-1],[.45,-.9],[.8,-.65],[.98,-.25],[.98,.2],[.8,.58],[.45,.78],[.22,.8],[.22,.9],[.52,.9],[.62,1],[-.62,1],[-.52,.9],[-.22,.9],[-.22,.8],[-.45,.78],[-.8,.58],[-.98,.2],[-.98,-.25],[-.8,-.65],[-.45,-.9]],
   aerionWings:[[0,-.8],[-.2,-.25],[-1,-1],[-.75,-.08],[-.42,.08],[-.16,.16],[-.08,.95],[.08,.95],[.16,.16],[.42,.08],[.75,-.08],[1,-1],[.2,-.25]],
   neoRing:[[0,-1],[.55,-.82],[.85,-.35],[.75,.15],[.45,.42],[.15,.42],[.05,.2],[.4,.15],[.58,-.15],[.45,-.48],[.08,-.65],[-.32,-.55],[-.58,-.2],[-.58,.22],[-.3,.52],[.1,.62],[.45,.5],[.65,.72],[.25,.98],[-.28,.9],[-.78,.56],[-1,.05],[-.82,-.55],[-.4,-.92]],
-  maestroBaton:[[-.95,.45],[-.65,.18],[-.45,.38],[.28,-.35],[.08,-.72],[.4,-1],[.75,-.82],[.95,-.5],[.72,-.18],[.43,-.1],[.2,.08],[.52,.38],[.38,.68],[.1,.78],[-.2,.52],[-.08,.34],[-.38,.05],[-.72,.68]],
+  maestroNote:[[0.02,-1],[0.26,-1],[0.44,-0.9],[0.64,-0.72],[0.82,-0.5],[0.9,-0.22],[0.84,0.08],[0.68,0.3],[0.74,-0.02],[0.7,-0.25],[0.58,-0.42],[0.42,-0.52],[0.26,-0.58],[0.26,0.3],[0.27,0.31],[0.29,0.35],[0.31,0.4],[0.31,0.45],[0.31,0.5],[0.3,0.56],[0.28,0.61],[0.25,0.66],[0.21,0.72],[0.17,0.77],[0.12,0.81],[0.06,0.86],[0,0.89],[-0.07,0.93],[-0.13,0.95],[-0.2,0.97],[-0.27,0.99],[-0.34,0.99],[-0.41,0.99],[-0.47,0.99],[-0.53,0.97],[-0.59,0.95],[-0.63,0.92],[-0.67,0.89],[-0.71,0.85],[-0.73,0.81],[-0.75,0.76],[-0.75,0.71],[-0.75,0.66],[-0.74,0.6],[-0.72,0.55],[-0.69,0.5],[-0.65,0.44],[-0.61,0.39],[-0.56,0.35],[-0.5,0.3],[-0.44,0.27],[-0.37,0.23],[-0.31,0.21],[-0.24,0.19],[-0.17,0.17],[-0.1,0.17],[-0.03,0.17],[0.02,0.17]],
+  chronoDial:[[-0.12,-0.99],[0.12,-0.99],[0.15,-0.79],[0.26,-0.76],[0.39,-0.92],[0.6,-0.8],[0.52,-0.6],[0.6,-0.52],[0.8,-0.6],[0.92,-0.39],[0.76,-0.26],[0.79,-0.15],[0.99,-0.12],[0.99,0.12],[0.79,0.15],[0.76,0.26],[0.92,0.39],[0.8,0.6],[0.6,0.52],[0.52,0.6],[0.6,0.8],[0.39,0.92],[0.26,0.76],[0.15,0.79],[0.12,0.99],[-0.12,0.99],[-0.15,0.79],[-0.26,0.76],[-0.39,0.92],[-0.6,0.8],[-0.52,0.6],[-0.6,0.52],[-0.8,0.6],[-0.92,0.39],[-0.76,0.26],[-0.79,0.15],[-0.99,0.12],[-0.99,-0.12],[-0.79,-0.15],[-0.76,-0.26],[-0.92,-0.39],[-0.8,-0.6],[-0.6,-0.52],[-0.52,-0.6],[-0.6,-0.8],[-0.39,-0.92],[-0.26,-0.76],[-0.15,-0.79]],
+  horizonSun:[[-1,0.55],[-1.02,0.55],[-0.75,0.35],[-0.88,0.04],[-0.55,-0],[-0.51,-0.33],[-0.2,-0.2],[-0,-0.47],[0.2,-0.2],[0.51,-0.33],[0.55,-0],[0.88,0.04],[0.75,0.35],[1.02,0.55],[1,0.55],[0.82,0.95],[-0.82,0.95]],
+  caliberDrum:[[0,-1],[0.09,-0.98],[0.16,-0.94],[0.23,-0.87],[0.29,-0.8],[0.34,-0.74],[0.4,-0.69],[0.47,-0.67],[0.55,-0.65],[0.64,-0.64],[0.73,-0.61],[0.81,-0.57],[0.87,-0.5],[0.89,-0.42],[0.89,-0.32],[0.87,-0.23],[0.84,-0.15],[0.81,-0.07],[0.8,0],[0.81,0.07],[0.84,0.15],[0.87,0.23],[0.89,0.32],[0.89,0.42],[0.87,0.5],[0.81,0.57],[0.73,0.61],[0.64,0.64],[0.55,0.65],[0.47,0.67],[0.4,0.69],[0.34,0.74],[0.29,0.8],[0.23,0.87],[0.16,0.94],[0.09,0.98],[0,1],[-0.09,0.98],[-0.16,0.94],[-0.23,0.87],[-0.29,0.8],[-0.34,0.74],[-0.4,0.69],[-0.47,0.67],[-0.55,0.65],[-0.64,0.64],[-0.73,0.61],[-0.81,0.57],[-0.87,0.5],[-0.89,0.42],[-0.89,0.32],[-0.87,0.23],[-0.84,0.15],[-0.81,0.07],[-0.8,0],[-0.81,-0.07],[-0.84,-0.15],[-0.87,-0.23],[-0.89,-0.32],[-0.89,-0.42],[-0.87,-0.5],[-0.81,-0.57],[-0.73,-0.61],[-0.64,-0.64],[-0.55,-0.65],[-0.47,-0.67],[-0.4,-0.69],[-0.34,-0.74],[-0.29,-0.8],[-0.23,-0.87],[-0.16,-0.94],[-0.09,-0.98]],
+  recurveBoomerang:[[-0.91,-0.81],[0.14,0.02],[-0.91,0.83],[-0.79,1.01],[0.86,0.02],[-0.79,-0.99]],
 riftSigil:[[-0.65,-1],[0.3,-1],[0.05,-0.35],[0.75,-0.55],[0.35,0.1],[0.65,1],[-0.3,1],[-0.05,0.35],[-0.75,0.55],[-0.35,-0.1]],
 atlasPillar:[[-1,-0.85],[1,-0.85],[1,-0.5],[0.4,-0.5],[0.4,0.55],[0.8,0.55],[0.8,0.95],[-0.8,0.95],[-0.8,0.55],[-0.4,0.55],[-0.4,-0.5],[-1,-0.5]],
 vesperComet:[[1,-1],[0.65,0.25],[0.2,0.85],[-0.45,1],[-1,0.45],[-0.85,-0.2],[-0.25,-0.65],[0.1,-0.95],[-0.05,-0.25],[0.35,-0.45],[0.15,0.15],[0.55,-0.1]],
@@ -712,6 +732,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
     }
     if(inPowerArea(unit)){ctx.strokeStyle='#d2a335';ctx.lineWidth=3;polygon(0,0,33,6,state.clock*.25);ctx.stroke();ctx.fillStyle='#98701f';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('POWER ×'+powerAreaMultiplier(unit),0,-42);}
     if(unit.barrierHp>0)drawAbilityBarrier(unit);
+    if(isActive&&state.phase==='moving'&&state.touchedAllies?.size&&(state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier)){ctx.fillStyle='#2587b0';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('ATK ×'+(state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier),0,-56);}
     if(isActive&&state.phase==='moving'&&touchPowerActive()&&(state.touchedAllies?.size||0)>0){ctx.fillStyle='#2f6fd1';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('TOUCH ×'+touchPowerMultiplier(),0,-56);}
     if(isActive&&state.phase==='moving'&&(state.atkUp||1)>1){ctx.fillStyle='#2a9a56';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('ATK ×'+(Math.round(state.atkUp*100)/100),0,-70);}
     if(isBubbly(unit)){ // バブリー状態：ユニットの周りを漂う泡
@@ -741,6 +762,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
         polygon(0, 0, 46, 6); ctx.strokeStyle = `${unit.color}90`; ctx.lineWidth = 1.3; ctx.stroke(); ctx.restore();
       }
     }
+    if (!drawReplacementImage(unit, 54)) {
     ctx.shadowColor = `${unit.color}30`;
     ctx.shadowBlur = isActive ? 17 : 9;
     ctx.shadowOffsetY = 4;
@@ -767,6 +789,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
     else if (unit.shape === 'triangle') { polygon(0, 1, 10, 3); ctx.stroke(); }
     else if (unit.shape === 'square') { polygon(0, 0, 10, 4, -Math.PI / 4); ctx.stroke(); }
     else { polygon(0, 0, 10, unit.shape === 'hexagon' ? 6 : unit.shape === 'octagon' ? 8 : 4); ctx.stroke(); }
+    }
     ctx.beginPath(); ctx.arc(20, 19, 8, 0, TAU);
     ctx.fillStyle = isActive ? unit.color : '#fff'; ctx.fill();
     ctx.strokeStyle = isActive ? '#fff' : `${unit.color}65`; ctx.lineWidth = 1.5; ctx.stroke();
@@ -1076,6 +1099,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawBackground();
     drawGimmicks();
+    drawFlarePillars();drawDamageLinks();
     drawLaserGens();
     ctx.save();
     if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
@@ -1087,6 +1111,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
     drawEffects();
     state.units.filter(unit => unit.id !== state.activeUnit).forEach(drawUnit);
     drawUnit(state.units[state.activeUnit]);
+    drawFlareBursts();
     drawFloatingLabels();
     ctx.restore();
     if (state.skillFlash > 0) { ctx.fillStyle = `rgba(204,245,247,${state.skillFlash * 0.23})`; ctx.fillRect(0, 0, WIDTH, HEIGHT); }
@@ -1163,4 +1188,144 @@ function drawThunderWave(e){
  ctx.strokeStyle='#ffffff';ctx.globalAlpha=fade*.9;ctx.lineWidth=1.5;ctx.stroke();
  // Short origin flash fades before the advancing bolts dominate.
  ctx.globalAlpha=fade*clamp(1-progress*3,0,1);ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(0,0,5+Math.sin(progress*Math.PI)*8,0,TAU);ctx.fill();ctx.restore();
+}
+
+function drawDamageLinks(){
+ const nodes=state.enemies.filter(e=>e.alive&&!e.transparent&&e.damageLink),linked=nodes.filter(e=>state.damageLinks?.has(e.id));
+ ctx.save();ctx.strokeStyle='#6ddce6';ctx.lineWidth=1.5;ctx.globalAlpha=.48;
+ for(let i=1;i<linked.length;i++){ctx.beginPath();ctx.moveTo(linked[i-1].x,linked[i-1].y);ctx.lineTo(linked[i].x,linked[i].y);ctx.stroke();}
+ for(const e of nodes){
+  ctx.save();ctx.translate(e.x,e.y);const active=linked.includes(e);ctx.globalAlpha=active?.95:.6;ctx.lineWidth=active?3:1.5;
+  enemyPath(e,e.r+7,-Math.PI/2+Math.sin(state.clock*1.4+e.rotation)*.035+(e.sides===4?Math.PI/4:0));ctx.stroke();
+  if(active){ctx.fillStyle='#31a8b9';ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.beginPath();ctx.arc(e.r*.8,e.r*.72,9,0,TAU);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(linked.length,e.r*.8,e.r*.72+3);}
+  ctx.restore();
+ }ctx.restore();
+}
+// ---------------------------------------------------------------------------
+// フレアピラー：回転する魔法陣風の円（重力バリアと同じ意匠）＋蒸気機関車の煙のように勢いよく噴き出す青い火柱
+// 判定・カウント・ダメージの処理は enemy-gimmicks.js。ここは見た目だけ。
+// ---------------------------------------------------------------------------
+const FLARE_IDLE=[68,197,236],FLARE_IDLE_LIGHT=[196,246,255],FLARE_RED=[240,85,42],FLARE_RED_LIGHT=[255,216,176];
+const FLARE_ERUPT_TIME=1.2; // 噴出の見た目の長さ（age .3 から 1.5 まで）
+function flareRand(seed,i){const x=Math.sin(seed*12.9898+i*78.233)*43758.5453;return x-Math.floor(x);}
+function flareRgba(c,a){return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')';}
+function drawFlarePillars(points=[...(state.flarePillars||[]),...(state.flareBursts||[])],color=null,{hideCount=false,redOnEruption=false}={}){
+ const t=state.clock;
+ for(const p of points){
+  const triggered=p.age!==undefined,red=triggered&&p.age>=(redOnEruption?.3:0),charge=red?clamp(p.age/.3,0,1):0;
+  const custom=color&&!(redOnEruption&&red),c=custom?color.match(/\w\w/g).map(v=>parseInt(v,16)):(red?FLARE_RED:FLARE_IDLE),light=custom?c.map(v=>Math.round(v+(255-v)*.55)):(red?FLARE_RED_LIGHT:FLARE_IDLE_LIGHT),seed=p.x*.013+p.y*.007,r=p.r;
+  const spin=t*(.35+(red?1.2+charge*5:0)),life=triggered&&p.age>1.05?1-clamp((p.age-1.05)/.45,0,1):1;
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(1,.8);ctx.globalAlpha=life;ctx.lineCap='round';
+  // 面：縁へ向かって濃くなるグラデーション
+  const field=ctx.createRadialGradient(0,0,0,0,0,r);
+  field.addColorStop(0,flareRgba(c,red?.2+.32*charge:.05));field.addColorStop(.7,flareRgba(c,.08));field.addColorStop(.94,flareRgba(c,.26));field.addColorStop(1,flareRgba(c,.5));
+  ctx.fillStyle=field;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
+  // 波紋：中心から外へ広がる
+  for(let k=0;k<2;k++){const u=(t*(red?1.4:.45)+seed+k*.5)%1;ctx.strokeStyle=flareRgba(c,(1-u)*.3);ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,r*(.15+.8*u),0,TAU);ctx.stroke();}
+  // 外周：二重リング
+  ctx.strokeStyle=flareRgba(c,.95);ctx.lineWidth=red?4.5:2.6;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.stroke();
+  ctx.strokeStyle=flareRgba(c,.45);ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(0,0,r-9,0,TAU);ctx.stroke();
+  // 回転する弧と菱形（重力バリアと同じ意匠）
+  ctx.save();ctx.rotate(spin);
+  for(let i=0;i<6;i++){
+   ctx.rotate(TAU/6);ctx.strokeStyle=flareRgba(light,.9);ctx.lineWidth=red?5:3.4;
+   ctx.beginPath();ctx.arc(0,0,Math.max(1,r-5),0,.62);ctx.stroke();
+   ctx.fillStyle=flareRgba(light,.95);polygon(r-5,0,3.6,4);ctx.fill();
+  }
+  ctx.restore();
+  // 内側の逆回転リング：4分割の弧と目盛
+  ctx.save();ctx.rotate(-spin*1.4);ctx.strokeStyle=flareRgba(c,.8);ctx.lineWidth=2.2;
+  for(let i=0;i<4;i++){ctx.rotate(TAU/4);ctx.beginPath();ctx.arc(0,0,r*.64,.12,1.18);ctx.stroke();}
+  ctx.lineWidth=1.4;
+  for(let i=0;i<24;i++){ctx.rotate(TAU/24);ctx.beginPath();ctx.moveTo(r*.52,0);ctx.lineTo(r*.52+(i%6?4:8),0);ctx.stroke();}
+  ctx.restore();
+  // 中心：回転する開いた輪と、カウントを示す札
+  ctx.save();ctx.rotate(spin*2.2);ctx.strokeStyle=flareRgba(light,.95);ctx.lineWidth=4;
+  ctx.beginPath();ctx.arc(0,0,23,.5,TAU-.35);ctx.stroke();ctx.restore();
+  ctx.scale(1,1.25);
+  if(!hideCount){
+  ctx.fillStyle='rgba(10,25,50,.72)';ctx.strokeStyle=flareRgba(light,.95);ctx.lineWidth=2;
+  ctx.beginPath();ctx.rect(5,3,20,20);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#fff';ctx.font='bold 14px Arial';ctx.textAlign='center';ctx.fillText(triggered?0:(p.remaining??'待'),15,18);
+  }
+  ctx.restore();
+ }
+}
+function drawFlareBursts(bursts=state.flareBursts||[],color=null){
+ const tint=hex=>{if(!color)return hex;const rgb=color.match(/\w\w/g).map(v=>parseInt(v,16)),src=hex.slice(1,7).match(/../g).map(v=>parseInt(v,16)),white=Math.min(...src)/255;return "#"+rgb.map(v=>Math.round(v*(1-white)+255*white).toString(16).padStart(2,"0")).join("")+hex.slice(7);};
+ const charging=bursts.filter(p=>p.age>=0&&p.age<.3),active=bursts.filter(p=>p.age>=.3);
+ if(!charging.length&&!active.length)return;
+ // 小さなスプライトをキャッシュして、複数の噴出でも軽く描く（背景が明るいので加算合成は使わず、色の付いた炎で見せる）
+ const glowSprite=(key,stops)=>cinematicBitmap(key,96,96,1,g=>{const grad=g.createRadialGradient(48,48,1,48,48,47);stops.forEach(([o,col])=>grad.addColorStop(o,col));g.fillStyle=grad;g.fillRect(0,0,96,96);});
+ const glow=glowSprite('flare-glow'+(color||''),[[0,tint('#ffffffff')],[.3,tint('#b8f2ffcc')],[.65,tint('#4fc8f090')],[1,tint('#2a9ee000')]]);
+ const warm=glowSprite('flare-glow-warm'+(color||''),[[0,tint('#fff2d8ff')],[.35,tint('#ffb878c0')],[.7,tint('#f06a3070')],[1,tint('#f0552a00')]]);
+ // 炎の舌：下が白く熱く、上へ向かって青く細くなる雫形（内側にさらに明るい芯）
+ const tongue=cinematicBitmap('flare-tongue'+(color||''),64,160,1,g=>{
+  const flame=(sx,sy)=>{g.save();g.translate(32,158);g.scale(sx,sy);g.translate(-32,-158);g.beginPath();g.moveTo(32,158);g.bezierCurveTo(4,122,12,82,29,42);g.bezierCurveTo(32,26,35,12,32,1);g.bezierCurveTo(41,18,52,60,58,110);g.bezierCurveTo(60,142,47,158,32,158);g.closePath();};
+  let gr=g.createLinearGradient(0,158,0,0);gr.addColorStop(0,tint('#eafcffff'));gr.addColorStop(.35,tint('#6fd2f8f0'));gr.addColorStop(.75,tint('#2f8fe0c8'));gr.addColorStop(1,tint('#2a7fe000'));
+  flame(1,1);g.fillStyle=gr;g.fill();g.restore();
+  gr=g.createLinearGradient(0,158,0,30);gr.addColorStop(0,tint('#ffffffff'));gr.addColorStop(.6,tint('#d4f7ffe6'));gr.addColorStop(1,tint('#a0e8fb00'));
+  flame(.46,.7);g.fillStyle=gr;g.fill();g.restore();
+ });
+ // 溜め：円が赤く染まり、橙色の光の柱と火の粉が立ち上がる
+ for(const p of charging){
+  const k=p.age/.3,seed=p.x*.013+p.y*.007,h=140+180*k;
+  ctx.save();ctx.translate(p.x,p.y);
+  ctx.globalAlpha=.75*k;ctx.drawImage(warm,-p.r*.55*k,-h*1.05,p.r*1.1*k,h*1.15);
+  ctx.fillStyle=tint('#ff9a50');
+  for(let i=0;i<12;i++){ctx.globalAlpha=.85*k;ctx.fillRect((flareRand(seed,i+20)-.5)*p.r*1.4,-((p.age*2.2+flareRand(seed,i))%1)*h,2.5,6);}
+  ctx.restore();
+ }
+ for(const p of active){
+  const t=p.age-.3,seed=p.x*.013+p.y*.007,fade=clamp((FLARE_ERUPT_TIME-t)/.4,0,1);
+  const rise=1-Math.pow(1-clamp(t/.11,0,1),3),H=(560+p.r*1.2)*rise,flick=1+.06*Math.sin(t*47+seed);
+  ctx.save();ctx.translate(p.x,p.y);
+  // 噴き出した瞬間の閃光
+  if(t<.2){ctx.globalAlpha=.24*(1-t/.2);ctx.fillStyle=tint('#bfeaff');ctx.fillRect(-p.x,-p.y,WIDTH,HEIGHT);}
+  // 足元の光と衝撃波
+  ctx.save();ctx.scale(1,.8);
+  const b=1.15+t*.45;ctx.globalAlpha=fade*clamp(1.1-t*1.3,0,1);ctx.drawImage(glow,-p.r*b,-p.r*b,p.r*b*2,p.r*b*2);
+  for(const k of [0,.1]){const u=clamp((t-k)/.5,0,1);if(u<=0||u>=1)continue;ctx.globalAlpha=(1-u)*.9;ctx.strokeStyle=k?tint('#ff9a60'):tint('#48c4ee');ctx.lineWidth=7*(1-u)+1.5;ctx.beginPath();ctx.arc(0,0,p.r*(1+u*1.5),0,TAU);ctx.stroke();}
+  ctx.restore();
+  // 火柱の本体：円の幅のまま真っ直ぐ天へ伸びる、縁が激しく揺らぐ炎の柱。幅違いを重ねて青→水色→白の温度差を出す
+  const edge=(side,f,wBase)=>{const w=wBase*(1-.3*f)*(1+.1*Math.sin(f*13-t*34+side*2)+.06*Math.sin(f*29-t*52));return side*w+Math.sin(f*8-t*21)*p.r*.05;};
+  const column=(wScale,top,colors,alpha)=>{
+   const hh=H*top,grad=ctx.createLinearGradient(0,0,0,-Math.max(1,hh));colors.forEach(([o,col])=>grad.addColorStop(o,col));
+   ctx.globalAlpha=alpha*fade;ctx.fillStyle=grad;ctx.beginPath();
+   for(let i=0;i<=24;i++){const f=i/24,x=edge(-1,f,p.r*.62*wScale*flick),y=-hh*f;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);}
+   for(let i=24;i>=0;i--){const f=i/24;ctx.lineTo(edge(1,f,p.r*.62*wScale*flick),-hh*f);}
+   ctx.closePath();ctx.fill();
+  };
+  column(1.12,.96,[[0,tint('#2f8fe0')],[.5,tint('#3c9ee8c0')],[1,tint('#3c9ee800')]],.5);
+  column(.86,1,[[0,tint('#7fdcf8')],[.55,tint('#58c4f2b0')],[1,tint('#58c4f200')]],.62);
+  column(.58,.92,[[0,tint('#d8f8ff')],[.5,tint('#9fe6fbc0')],[1,tint('#9fe6fb00')]],.8);
+  column(.3,.78,[[0,tint('#ffffff')],[.5,tint('#f0fdffd0')],[1,tint('#f0fdff00')]],.95);
+  // 柱の根元：円の面から立ち上がるように、楕円の光で底を丸く塞ぐ
+  ctx.save();ctx.scale(1,.3);
+  const cap=ctx.createRadialGradient(0,0,0,0,0,p.r*.72*flick);cap.addColorStop(0,tint('#ffffff'));cap.addColorStop(.55,tint('#9fe6fb'));cap.addColorStop(1,tint('#3c9ee800'));
+  ctx.globalAlpha=fade*.95;ctx.fillStyle=cap;ctx.beginPath();ctx.arc(0,0,p.r*.72*flick,0,TAU);ctx.fill();ctx.restore();
+  // 炎の舌：次々と根元から湧き上がり、激しく揺れながら天へ駆け上がる
+  for(let i=0;i<44;i++){
+   const rnd=flareRand(seed,i),rnd2=flareRand(seed,i+100),rnd3=flareRand(seed,i+200),life=.5+rnd2*.35,age=((t-rnd*.2)%life+life)%life/life;
+   if(t<rnd*.2||t>FLARE_ERUPT_TIME-.25+rnd*.1)continue;
+   const reach=H*(.45+.55*rnd3),y=-age*reach,w=p.r*(.3+.22*rnd)*(1-age*.5),l=p.r*(1.5+1.5*rnd2)*(1-age*.35);
+   const x=(rnd-.5)*p.r*1.0*(1-age*.2)+Math.sin(t*14+i)*p.r*.05;
+   ctx.globalAlpha=Math.min(1,age*10)*(1-Math.pow(age,2.2))*.9*fade;
+   ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(t*11+i*1.9)*.1+(x/p.r)*.06);if(tongue)ctx.drawImage(tongue,-w,-l,w*2,l);ctx.restore();
+  }
+  // 柱の根元と頂点の光
+  for(let i=0;i<3;i++){const R=p.r*(.7-i*.12);ctx.globalAlpha=fade*.55*(1-i/4);ctx.drawImage(glow,-R,-R*.45,R*2,R*.9);}
+  // 立ち上る熱気（ごくわずかな煙）
+  for(let i=0;i<10;i++){
+   const a=t-.12-i*.05,rnd=flareRand(seed,i+600);if(a<0||a>.6)continue;
+   const u=a/.6,R=p.r*(.3+.35*u);ctx.globalAlpha=(1-u)*.25*fade;ctx.drawImage(glow,(rnd-.5)*p.r*.6-R,-H*(.3+.6*u)-R,R*2,R*2);
+  }
+  // 火の粉：柱に沿って噴き上がる
+  for(let i=0;i<60;i++){
+   const a=t-flareRand(seed,i+300)*.5,sp=700+flareRand(seed,i+400)*700;if(a<0||a>.8)continue;
+   ctx.globalAlpha=(1-a/.8)*fade;ctx.fillStyle=i%3?tint('#38b8e8'):tint('#ffffff');
+   ctx.fillRect((flareRand(seed,i+500)-.5)*p.r*1.25*(1+a*.4),-sp*a,2.4,4+sp*.012);
+  }
+  ctx.restore();
+ }
 }
