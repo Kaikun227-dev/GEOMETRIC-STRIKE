@@ -434,7 +434,7 @@
     }
     const resolvedDamage=shared?Math.max(0,Math.round(amount)):Math.round(amount*(friendship?1:enemyTouchMultiplier(owner))*powerAuraMultiplier(owner)*killer.mult*powerAreaMultiplier(owner)*(friendship?1:touchPowerMultiplier(owner))*(state.swordBoost||1)*(friendship?powerSwitchMultiplier():1)*(weak?(options.weakBonusOnly?multiplier-1:multiplier):1)*(enemy.defenseMultiplier||1)*(enemy.switchArmor&&!state.powerSwitchActive?enemy.switchArmor:1)*(options.laserGenerator?1:enemyRestrictionMultiplier(enemy,owner,friendship))*(friendship?1:enemy.armor??1));
     const preLinkDamage = !options.poisonTick && !options.linkShared && resolvedDamage > 0 && resolvedDamage <= enemy.hardenThreshold ? 1 : resolvedDamage;
-    const linked = !options.linkShared&&!options.sharedFrom ? damageLinkTargets(enemy) : [];
+    const linked = !options.poisonTick&&!options.linkShared&&!options.sharedFrom ? damageLinkTargets(enemy) : [];
     const damage = linked.length>1 ? Math.floor(preLinkDamage/linked.length)+(preLinkDamage%linked.length) : preLinkDamage;
     if (weak) { floatingText(enemy.x, enemy.y - enemy.r - 38, 'WEAK ×'+multiplier, '#c79816', 15); const point=weakPositions(enemy).find(w=>weakHitOverlaps(w,options.hit));ring(point.x,point.y,enemy.convergenceWeak?CONVERGENCE_COLORS[enemy.convergenceLevel??enemy.convergenceWeak.startLevel??0]:'#e1b327',36,.3); }
     if(killer.mult>1)killerEffect(enemy,killer,friendship);

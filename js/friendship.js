@@ -1078,15 +1078,16 @@ updateNewFriendship=function(e,dt){
     return true;
   }
   e.wait-=dt;
-  while(e.emitted<100&&e.wait<=0){
+  while(e.emitted<(e.count??100)&&e.wait<=0){
     const angle=Math.floor(Math.random()*64)*TAU/64;
     e.bullets.push({x:e.x,y:e.y,dx:Math.cos(angle),dy:Math.sin(angle),angle,hits:new Set()});e.emitted++;e.wait+=.012;
   }
+  const targets=e.side==='enemy'?state.units:livingTargets();
   e.bullets=e.bullets.filter(b=>{
     const from={x:b.x,y:b.y};b.x+=b.dx*1200*dt;b.y+=b.dy*1200*dt;
-    for(const enemy of livingTargets())if(enemyGap(enemy,from,b)<=3){const hit={from,to:b,radius:3};if(b.hits.has(enemy.id)){weakFollowUp(b.hits,enemy,e.damage,hit,{owner:e.owner});continue;}b.hits.add(enemy.id);damageEnemy(enemy,e.damage,true,{owner:e.owner,hit});weakFollowMark(b.hits,enemy,hit);}
+    for(const target of targets)if(enemyGap(target,from,b)<=3){if(b.hits.has(target.id)){if(e.side!=='enemy'){const hit={from,to:b,radius:3};weakFollowUp(b.hits,target,e.damage,hit,{owner:e.owner});}continue;}b.hits.add(target.id);if(e.side==='enemy')damageTeam(e.damage,target.x,target.y,target);else{const hit={from,to:b,radius:3};damageEnemy(target,e.damage,true,{owner:e.owner,hit});weakFollowMark(b.hits,target,hit);}}
     return b.x>=FIELD.left-40&&b.x<=FIELD.right+40&&b.y>=FIELD.top-40&&b.y<=FIELD.bottom+40;
-  });return e.emitted<100||e.bullets.length>0;
+  });return e.emitted<(e.count??100)||e.bullets.length>0;
 };
 
 // Installed at boot after simulation has installed its own contact hook.

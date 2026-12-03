@@ -671,6 +671,7 @@
       applyEnemyEffect({type:'summon',keys:spec.keys,freshOnly:true},enemy);
       if(spec.retreat){enemy.alive=false;enemy.hp=0;enemy.retreated=true;floatingText(enemy.x,enemy.y,'撤退','#7c92a8',16);resolveRetreats();}
     }
+    else if(attack.kind==='allRangeBullet')queueEffect({type:'allRangeBullet',side:'enemy',x:enemy.x,y:enemy.y,color,damage,count:spec.count??100,age:0,bullets:[],emitted:0,wait:0});
     else if(attack.kind==='revive')applyEnemyEffect({type:'revive',targets:spec.targets,hpRatio:spec.hpRatio,limit:spec.limit,skipRestricted:spec.skipRestricted},enemy);
     else if(attack.kind==='effect')for(const effect of spec.effects||[])applyEnemyEffect(effect,enemy);
     else if(attack.kind==='mines'||attack.kind==='photons')scatterPickups(attack.kind==='mines'?'mine':'photon',spec.count,spec.wall);

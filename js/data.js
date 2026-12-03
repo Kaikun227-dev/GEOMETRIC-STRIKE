@@ -387,11 +387,11 @@
     pa:['パワーオーラ','HP80%以上で与ダメージ1.5倍。'],
     paM:['パワーオーラM','HP80%以上で与ダメージ2倍。'],
     sadw:['超アンチダメージウォール','ダメージウォール無効。ダメージウォールに触れると、そのショット中は攻撃力＋200（重複加算なし）。'],
-    sagb:['超アンチ重力バリア','重力バリア無効。接触で1ショット1回加速。'],
+    sagb:['超アンチ重力バリア','重力バリア無効。接触で1回加速。'],
     saw:['超アンチワープ','ワープ無効。接触で1ショット1回HP1500回復。'],
     sms:['超マインスイーパー','地雷を安全に回収し、攻撃力相当の爆発を起こす。'],
     santiWind:['超アンチウィンド','風の移動を無効化。風を受けると自身のショット終了までスピード1.5倍。'],
-    sasw:['超アンチ減速壁','減速壁無効。接触で1ショット1回加速。'],
+    sasw:['超アンチ減速壁','減速壁無効。接触で1回加速。'],
     ek:['感電キラー','感電状態の敵に与ダメージ1.5倍'],
     ekM:['感電キラーM','感電状態の敵に与ダメージ2倍'],
     ekL:['感電キラーL','感電状態の敵に与ダメージ2.5倍'],
@@ -514,7 +514,7 @@
     caliber:['sagb','santiWind','sadl','afp'],
     recurve:['adw','ms','ab','adl'],
     maestro:['sadw','santiWind','sasw','fb','dashM','wbM'],
-    philosophia:['sagb','sms','ab','afp','akM','pm']
+    philosophia:['sagb','sms','ab','sasw','akM','pm']
   };
   for (const c of CHARACTERS) {
     c.shotType = c.type.startsWith('貫通') ? 'pierce' : 'reflect';
@@ -626,8 +626,8 @@
     dropBomb:{mult:.22,count:3,radius:95,maxHits:2},
     summon:{mult:0},revive:{mult:0},effect:{mult:0},
     vibration:{mult:.65,radius:190,push:95},
-    reflectLaser:{mult:.22,bounces:2},pierce:{mult:.3,count:3},
-    mines:{mult:0,count:4},photons:{mult:0,count:4},
+    reflectLaser:{mult:.22,bounces:2},pierce:{mult:.3,count:6},
+    mines:{mult:0,count:4},photons:{mult:0,count:4},allRangeBullet:{damage:48},
     meteor: { mult: 0.32, count: 3 },
     spread: { mult: 0.22, ways: 12, volleys: 2 },
     sniper: { mult: 1 },

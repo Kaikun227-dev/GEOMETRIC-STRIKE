@@ -8,7 +8,7 @@
 if(state.phase!=='moving'||state.unitStopped||unit!==state.units[state.activeUnit]||!hasAbility(unit,id))return;
 unit.superUsed??=new Set();if(unit.superUsed.has(id))return;unit.superUsed.add(id);action();
 }
-function superAccelerate(unit){unit.vx*=1.5;unit.vy*=1.5;ring(unit.x,unit.y,'#56e8bb',85,.45);floatingText(unit.x,unit.y-45,'SUPER SPEED','#36ab89',13);}
+function superAccelerate(unit){unit.vx*=2.0;unit.vy*=2.0;ring(unit.x,unit.y,'#56e8bb',85,.45);floatingText(unit.x,unit.y-45,'SUPER SPEED','#36ab89',13);}
 function powerUpWallMultiplier(unit){
   const count=unit?.powerUpWalls?.size||0;
   const multipliers=state.waves[state.wave].powerUpWallMultipliers??state.stage.powerUpWallMultipliers??[5,20,50];

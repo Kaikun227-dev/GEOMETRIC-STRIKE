@@ -79,18 +79,18 @@ const stageS2={id:'S-2',category:'special',name:'蒼炎に繋がれた星炉',al
   const dark=(p,j)=>mob('dark-'+j,p,1e12,{r:30,shape:'square',sides:4,tint:'#7935a2',damageLink:true,cannotBeDefeated:true,retreatWhenAlone:true,attacks:[c7Attack('poisonSpread',{mult:.12,countdown:1,interval:2})]});
   enemies.push(...a.dark.map(dark));reserves.push(...(a.reserveDark||[]).map(dark));
   enemies.push(...a.purple.map((p,j)=>mob(purpleKeys[j],p,1700000+i*180000,{shape:'circle',sides:0,tint:'#b28adc',attacks:[{kind:'revive',targets:'others',limit:2,countdown:1,interval:1},c7Attack('spread',{mult:.11,countdown:2,interval:3})]})));
-  enemies.push(...a.gold.map((p,j)=>mob('gold-'+j,p,4000000+i*400000,{r:76,shape:'starBattery',sides:8,tint:'#dfbd31',hardenThreshold:200000,attacks:[c8Mines(3,1,3),c7Attack('reflectLaser',{bounces:2,mult:.15,countdown:2,interval:3})]})));
-  enemies.push(...a.gray.map((p,j)=>mob('gray-'+j,p,12500000+i*300000,{r:54,tint:'#888a98',weakEnabled:true,internalWeak:true,attacks:[{kind:'revive',targets:purpleKeys,countdown:2,interval:2},c7Attack('meteor',{count:4,mult:.18,countdown:1,interval:3})]})));
+  enemies.push(...a.gold.map((p,j)=>mob('gold-'+j,p,4200000+i*400000,{r:76,shape:'starBattery',sides:8,tint:'#dfbd31',hardenThreshold:200000,attacks:[c8Mines(3,1,3),c7Attack('reflectCross',{bounces:2,mult:.15,countdown:2,interval:3})]})));
+  enemies.push(...a.gray.map((p,j)=>mob('gray-'+j,p,12500000+i*300000,{r:54,tint:'#888a98',weakEnabled:true,internalWeak:true,attacks:[{kind:'revive',targets:purpleKeys,countdown:2,interval:2},c7Attack('homing',{count:8,mult:.18,countdown:1,interval:3})]})));
   if(a.mid||a.boss){
    const point=a.mid||a.boss,patterns=[
     [c7Attack('homing',{count:8,mult:.17,countdown:1,interval:2}),c7Attack('reflectCross',{mult:.16,countdown:2,interval:3})],
     [c7Attack('dropBomb',{count:4,mult:.2,countdown:1,interval:3}),c7Attack('wayLaser',{count:12,mult:.15,countdown:2,interval:3})],
     [c7Attack('poisonSpread',{mult:.1,countdown:1,interval:2}),c7Attack('meteor',{count:6,mult:.18,countdown:2,interval:3})],
-    [c7Attack('pierce',{count:8,mult:.16,countdown:1,interval:2}),c7Attack('reflectCross',{mult:.16,countdown:2,interval:3})]
+    [c7Attack('pierce',{count:8,mult:.16,countdown:1,interval:2}),c7Attack('reflectCross',{bounces:4,mult:.16,countdown:2,interval:3})]
    ][a.mid?0:i-4];
    const extra={r:a.boss?90:77,shape:a.boss?'polygon':'circle',sides:a.boss?8:0,weakEnabled:false,damageLink:true,...(point[2]?{gravity:point[2]*.94}:{}),...(i>=6?{startTransparent:true,stealthManaged:true}:{})};
-   const attacks=[...patterns,c8Mines(4,1,3)];
-   enemies.push(a.mid?c7Mid('mid',...special1Point(point),34000000,[],attacks,extra):c7Boss('蒼炎王',...special1Point(point),[54000000,76000000,84000000][i-5],'#d2b663',attacks,extra));
+   const attacks=[...patterns,c7Attack('allRangeBullet',{count:a.mid?100:200,countdown:4,interval:3}),c8Mines(8,1,3)];
+   enemies.push(a.mid?c7Mid('mid',...special1Point(point),34000000,[],attacks,extra):c7Boss('蒼炎王',...special1Point(point),[54000000,76000000,84600000][i-5],'#d2b663',attacks,extra));
   }
   const crossSkulls=i>=6?[{id:'reveal',members:enemies.filter(e=>e.key.startsWith(i===6?'gold-':'gray-')).map(e=>e.key),effects:[{type:'retreat',targets:purpleKeys},{type:'reveal',targets:['boss']},{type:'summon',keys:reserves.map(e=>e.key)}]}]:[];
   return {name:a.name,step:'SPECIAL / '+(i+1),...(a.boss?{bossPhase:i-4}:{}),enemies,reserves,crossSkulls,gimmicks:{}};
