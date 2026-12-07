@@ -1,9 +1,5 @@
 'use strict';
-// ステージ：第1〜3章（旧 data.js）・第4章・第4章後半・第5章。ステージを増やすときはここに追加する。
-// 敵のビルダー関数は enemies.js、ギミックの処理は enemy-gimmicks.js。data.js・enemies.js の後に読み込む。
-
-  // ステージを増やすときは、この配列に { id, name, waves } を追加するだけです。
-  // wave: { name, step, enemies: [{ x, y, r, hp, countdown, sides, boss?, attacks }] }
+// ノーマルタイヤステージのコード。ディープやスペシャルステージは別ファイル参照。
   const STAGES = [
     {
       id: '1-1', name: 'はじまりの幾何',
@@ -1624,18 +1620,18 @@ const stage10EX={
     warps:c7Warps([[180,287],[434,58]],[[180,58],[434,287]]),swords:c7Swords([[95,446],[515,446],[306,547]])}},
   {name:'結界の剣守',step:'MEDLEY 2',enemies:[
     ...ex10Restrictions([[220,134],[399,134],[317,586]],ex10MobHp.area2.restriction),c8Sword('blade-a',112,245,30),c8Sword('blade-b',510,520,30),
-    ex10Mid(310,370,5,86,34000000,[],
+    ex10Mid(310,370,5,86,54000000,[],
       c7Attack('reflectLaser',{bounces:3,mult:.21,countdown:2,interval:3}))],crossSkulls:c7WeakGrant('mid',0,ex10Internal),
    gimmicks:{barriers:[{x:209,y:279,w:202,h:181,n:2}],boosts:c7Boosts([[109,505],[509,245]])}},
   {name:'光子の双門',step:'MEDLEY 3',enemies:[
     ...[[72,114],[72,613]].map(([x,y],i)=>ex10Mob('rev-'+i,i,x,y,ex10MobHp.area3.reviver,{weakPoint:null,weakEnabled:false,crossSkull:'weak',tint:'#b78be6',
       attacks:[{kind:'revive',targets:['rev-'+(1-i)],countdown:3,interval:3},c7Attack('laser',{mult:.2})]})),
-    ex10Mid(513,360,6,80,22000000,[-C7H,C7H],
+    ex10Mid(513,360,6,80,32000000,[-C7H,C7H],
       c7Attack('scramble',{mult:.17,countdown:2,interval:3}))],crossSkulls:c7WeakGrant('mid',-C7H),
    gimmicks:{containers:c8Containers([[61,240,1],[61,482,1]])}},
   {name:'巡る四つの弱点',step:'MEDLEY / 1',bossPhase:1,enemies:[
     ...[[488,339],[313,459],[132,588]].map(([x,y],i)=>ex10Mob('relay-'+i,i,x,y,ex10MobHp.boss1.relay,{weakPoint:null,weakEnabled:false,routeWeak:true})),
-    c7Boss('メドレー',309,144,24000000,'#c95762',[
+    c7Boss('メドレー',309,144,45000000,'#c95762',[
       c7Vibe({countdown:1,interval:3}),
       c7Attack('crossLaser',{mult:.2,countdown:2,interval:3}),
       c7Attack('reflectLaser',{bounces:3,mult:.22,countdown:3,interval:3}),
@@ -1646,7 +1642,7 @@ const stage10EX={
   {name:'幻影の剣王',step:'MEDLEY / 2',bossPhase:2,enemies:[
     ex10Mob('upper',0,503,111,ex10MobHp.boss2.normal),ex10Mob('lower',1,97,624,ex10MobHp.boss2.normal),...ex10Restrictions([[83,339],[540,384]],ex10MobHp.boss2.restriction,true),
     c8Sword('blade-a',414,182,30,{startTransparent:true}),c8Sword('blade-b',185,560,30,{startTransparent:true}),
-    c7Boss('メドレー',137,176,54000000,'#c95762',[
+    c7Boss('メドレー',137,176,94000000,'#c95762',[
       c7Attack('homing',{count:8,mult:.18,countdown:1,interval:3}),
       c7Attack('wayLaser',{count:8,mult:.19,countdown:2,interval:3}),
       c7Attack('scramble',{mult:.17,countdown:3,interval:3}),
@@ -1664,6 +1660,7 @@ for(const [id,tint] of Object.entries(normalBossColors))for(const wave of STAGE_
 // Cosmetic images only: the authored shape, radius and weak points stay unchanged.
 const STAGE_ENEMY_IMAGES={
  'S-2':['philo1','philo2'],'S-1':['setuna1','setuna2'],'10-1':[null,'suta'],
+ 'S-3':['reku1','reku2'],
  '10-2':['idea1','idea2'],'10-3':['korlo1','korlo2'],
  '10-4':['dijen1','dijen2'],'10-5':['fogi1','fogi2'],
  '10-6':['buta1','buta2'],'10-EX':[null,'naraku4'],
@@ -1674,6 +1671,7 @@ for(const [id,[mid,boss]] of Object.entries(STAGE_ENEMY_IMAGES)){
  STAGE_BY_ID[id].waves.forEach((wave,index)=>{
   for(const enemy of [...wave.enemies,...(wave.reserves||[])]){
    let image=enemy.boss?boss:enemy.midBoss?mid:null;
+   if(enemy.midBoss&&id==='S-1'&&index===0)image=null;
    if(enemy.midBoss&&id==='10-5'&&index!==2)image=null;
    if(enemy.midBoss&&id==='10-EX'&&index<3)image='naraku'+(index+1);
    if(image)enemy.replacementImage='images/'+image+'.png';

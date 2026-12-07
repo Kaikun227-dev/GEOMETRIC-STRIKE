@@ -81,7 +81,7 @@
     const maxTick = Math.max(1, ...entries.map(entry => entry.hits));
     queueEffect({
       type: 'explosion', side, poison:!!o.poison, x: center.x, y: center.y, radius: o.radius, damage: o.damage, color: o.color,
-      entries, tick: 0, maxTick, wait: 0.14, interval: 0.13, pulse: 0, age: 0,
+      entries, tick: 0, maxTick, wait: 0.14, interval: 0.13, pulse: 0, age: 0, soundGap: o.soundGap || 0,
     });
   }
 
@@ -211,6 +211,11 @@
     if(state.phase!=='moving'||state.unitStopped)return false;
     effect.wait-=dt;
     if(effect.wait<=0){effect.wait+=.12;damageAlongSegment(effect.source,effect.carrier,effect.width,effect.damage,.45);}
+    // 残影：一定間隔で線の位置を記録し、少しずつ薄れて消える（見た目のみ・ダメージなし）
+    effect.ghosts??=[];effect.ghostWait=(effect.ghostWait??0)-dt;
+    for(const g of effect.ghosts)g.life-=dt;
+    effect.ghosts=effect.ghosts.filter(g=>g.life>0);
+    if(effect.ghostWait<=0){effect.ghostWait=PLASMA_FX.ghostInterval;effect.ghosts.push({a:{x:effect.source.x,y:effect.source.y},b:{x:effect.carrier.x,y:effect.carrier.y},life:PLASMA_FX.ghostLife,seed:Math.random()*1000});if(effect.ghosts.length>PLASMA_FX.ghostMax)effect.ghosts.shift();}
     return true;
   }
   function updateEnergyBall(effect,dt){
@@ -434,7 +439,7 @@
       effect.age += dt;
       state.damageKind=effect.type;
       withDamageOwner(effect.side==='ally'?state.units[effect.ownerId]:null,()=>{
-      if(effect.type==='friendshipActivation'||effect.type==='killerFx')alive=effect.age<effect.life;
+      if(effect.type==='friendshipActivation'||effect.type==='killerFx'||effect.type==='photonGift')alive=effect.age<effect.life;
       else if(effect.type==='cannonOrb'){
         const from={x:effect.x,y:effect.y};effect.x+=effect.vx*dt;effect.y+=effect.vy*dt;
         let first=null,nearest=Infinity;
@@ -458,6 +463,8 @@
       else if (effect.type === 'spread') alive = updateSpread(effect, dt);
       else if (effect.type === 'laserGen') alive = updateLaserGen(effect, dt);
       else if (effect.type === 'laser') alive = updateLaser(effect, dt);
+      else if (effect.type === 'rampage') alive = updateRampage(effect, dt);
+      else if (effect.type === 'poisonFog') alive = updatePoisonFog(effect, dt);
       else if (effect.type === 'homing') alive = updateHoming(effect, dt);
       else if (effect.type === 'explosion') alive = updateExplosion(effect, dt);
       });
@@ -495,6 +502,41 @@
       }
     }
     return true;
+  }
+  // ランページ：interval ごとに1本ずつ、反射しない極太レーザー（盤面の端で止まる）を発射する
+  // 毒霧：霧が届いた（0.22秒後）範囲内のキャラを猛毒にし、0.75秒かけて強く吹き飛ばす（mode:'pull' なら敵へ引き寄せる）。
+  // ウィンドと同じ扱い：アンチウィンド（超含む）は吹き飛ばしも猛毒も無効、超アンチウィンドは次のショットのスピード1.5倍。
+  const POISON_FOG={reach:.22,push:.75,life:1.6};
+  function updatePoisonFog(e,dt){
+    if(!e.targets&&e.age>=POISON_FOG.reach){
+      ring(e.x,e.y,'#3346b0',e.radius,.7);
+      e.targets=state.units.filter(u=>distance(u,e)<=e.radius+u.r).map(u=>{
+        if(hasAbility(u,'santiWind')){u.superWind=true;ring(u.x,u.y,'#65e8ce',65,.5);floatingText(u.x,u.y-58,'SPEED ×1.5','#36ab89',13);}
+        if(hasAbility(u,'antiWind')){floatingText(u.x,u.y-42,'ANTI WIND','#438f99',11);return null;}
+        applySeverePoison(u,e.poisonDamage,e.turns);
+        const dx=u.x-e.x,dy=u.y-e.y,d=Math.hypot(dx,dy),sign=e.mode==='pull'?-1:1;
+        return {u,dx:(d>.001?dx/d:0)*sign,dy:(d>.001?dy/d:1)*sign,limit:e.mode==='pull'?Math.min(e.force,Math.max(0,d-30)):e.force,moved:0,stopped:false};
+      }).filter(Boolean);
+    }
+    if(e.targets){
+      const elapsed=e.age-POISON_FOG.reach;
+      for(const t of e.targets){
+        if(t.stopped)continue;let step=Math.min(t.limit-t.moved,t.limit*dt/POISON_FOG.push);
+        while(step>.00001){const d=Math.min(4,step);t.stopped=moveByWind(t.u,t.dx*d,t.dy*d);t.moved+=d;step-=d;if(t.stopped||state.phase==='gameover')break;}
+        if(state.phase==='gameover')return false;
+      }
+      if(elapsed>=POISON_FOG.push&&e.age>=POISON_FOG.life)return false;
+    }
+    return true;
+  }
+  function updateRampage(e,dt){
+    e.wait-=dt;
+    while(e.wait<=0&&e.emitted<e.count){
+      e.wait+=e.interval;const a=e.order[e.emitted++]*TAU/64;
+      spawnLaser('enemy',e,{x:e.x+Math.cos(a),y:e.y+Math.sin(a)},{hits:1,damage:e.damage,color:e.color,width:e.width});
+      state.shake=Math.max(state.shake,6);
+    }
+    return e.emitted<e.count;
   }
   function updateLaser(effect, dt) {
     effect.flash = Math.max(0, effect.flash - dt * 5);
@@ -566,7 +608,8 @@
     ring(effect.x, effect.y, effect.color, effect.radius, 0.5);
     burst(effect.x, effect.y, effect.color, 10, 190);
     state.shake = Math.max(state.shake, 3.5);
-    tone(120 - effect.tick * 12, 0.2, 'sawtooth', 0.04, 0, 40);
+    // soundGap：連続で大量に爆発する友情（絨毯爆撃機）は、爆発音を間引いて負荷を下げる（v16）
+    if(!effect.soundGap||state.clock-(state.lastExplosionTone??-9)>=effect.soundGap){state.lastExplosionTone=state.clock;tone(120 - effect.tick * 12, 0.2, 'sawtooth', 0.04, 0, 40);}
     effect.entries.forEach(entry => {
       if (effect.tick > entry.hits) return;
       if (effect.side === 'ally') {
@@ -602,6 +645,16 @@
         state.atkUp=(state.atkUp||1)*ATK_UP_MULTIPLIER;
         ring(trigger.x,trigger.y,ally.color,80,.5);burst(trigger.x,trigger.y,'#2a9a56',14,160);
         floatingText(trigger.x,trigger.y-54,'ATK ×'+(Math.round(state.atkUp*100)/100),'#2a9a56',16);
+      }
+      return;
+    }
+    if(f.kind==='photonGift'){ // フォトンギフト：手番のキャラにフォトンを1つ付与する（最大4つ）
+      const target=state.units[state.activeUnit];
+      if(target&&state.phase==='moving'){
+        if((target.photons||0)<4){target.photons=(target.photons||0)+1;floatingText(target.x,target.y-54,'PHOTON '+target.photons+'/4','#b88a16',15);}
+        else floatingText(target.x,target.y-54,'PHOTON MAX','#b88a16',13);
+        ring(target.x,target.y,'#e2b53a',80,.5);burst(target.x,target.y,'#f5c84f',14,160);tone(880,.06,'sine',.02,0,1180);
+        queueEffect({type:'photonGift',side:'ally',x:ally.x,y:ally.y,target,color:ally.color,age:0,life:.45});
       }
       return;
     }
@@ -662,10 +715,23 @@
     const target = state.units[state.activeUnit];
     const color = '#e88478';
     logAttack('enemy', attack.kind);
-    floatingText(enemy.x, enemy.y - enemy.r - 26, attack.kind==='flarePillar'?'FLARE PILLAR':FRIENDSHIP_KINDS[attack.kind].label, '#c65e55', 12);
+    floatingText(enemy.x, enemy.y - enemy.r - 26, ENEMY_ONLY_ATTACK_LABELS[attack.kind]??(FRIENDSHIP_KINDS[attack.kind].enemyLabel??FRIENDSHIP_KINDS[attack.kind].label), '#c65e55', 12);
     state.shake = Math.max(state.shake, enemy.boss ? 8 : 3);
     if(['poisonSpread','poisonMeteor','poisonBomb'].includes(attack.kind))spawnPoisonAttack('enemy',enemy,spec,damage);
     else if(attack.kind==='flarePillar')spawnFlarePillars(spec);
+    else if(attack.kind==='rampage'){
+      // 64方向から重複なしにランダムに選んだ順番で、極太レーザーを1本ずつ放つ
+      const order=Array.from({length:64},(_,i)=>i);for(let i=63;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+      queueEffect({type:'rampage',side:'enemy',x:enemy.x,y:enemy.y,color:'#d9473d',damage,count:Math.min(64,spec.count),width:spec.width,interval:spec.gap??.16,order,emitted:0,wait:0,age:0});
+    }
+    else if(attack.kind==='poisonFog'){
+      // 毒霧：敵から群青色の霧が広がる。霧の粒（puffs）は見た目用で、判定は radius の円。
+      // 範囲が広いほど粒を多く・大きく（盤面全体なら約60個）。盤面の外に出る粒は描画で切り取られる。
+      const n=Math.round(clamp(spec.radius/14,26,64)),scale=clamp(spec.radius/300,1,1.6);
+      const puffs=Array.from({length:n},(_,i)=>{const a=i*TAU/n+Math.random()*.5,d=spec.radius*.8*(.12+.88*Math.sqrt(Math.random()));return {a,d,size:(46+Math.random()*44)*scale,spin:Math.random()*TAU,delay:Math.random()*.22};});
+      queueEffect({type:'poisonFog',side:'enemy',x:enemy.x,y:enemy.y,radius:spec.radius,force:spec.force,mode:spec.mode??'push',poisonDamage:spec.poisonDamage,turns:spec.turns,puffs,targets:null,age:0});
+      tone(180,.35,'sawtooth',.018,0,90);
+    }
     else if(attack.kind==='move')moveEnemy(enemy,attack);
     else if(attack.kind==='summon'){
       applyEnemyEffect({type:'summon',keys:spec.keys,freshOnly:true},enemy);

@@ -4,7 +4,7 @@
   // ---------------------------------------------------------------------------
   // SCREENS: title / formation / stage select / battle
   // ---------------------------------------------------------------------------
-  const SCREEN_NAMES = ['title', 'mycharacters', 'category', 'formation', 'stage', 'battle', 'maker'];
+  const SCREEN_NAMES = ['title', 'mycharacters', 'gacha', 'chipforge', 'category', 'formation', 'stage', 'battle', 'maker'];
 
   function showScreen(name, options = {}) {
     if (!SCREEN_NAMES.includes(name)) return;
@@ -13,12 +13,14 @@
     SCREEN_NAMES.forEach(n => { const el = $(`screen-${n}`); if (el) el.hidden = n !== name; });
     document.body.dataset.screen = name;
     if (name === 'mycharacters') renderMyCharacters();
+    if (name === 'gacha') renderGacha();
+    if (name === 'chipforge') renderChipForge();
     if (name === 'category') renderCategorySelect();
     if (name === 'formation') renderFormation();
     if (name === 'stage') renderStageSelect();
     if (name === 'battle') resize();
     if (options.focus !== false) {
-      const target = { mycharacters: $('mycharacters-heading'), title: $('title-start'), category: $('category-heading'), formation: $('formation-heading'), stage: $('stage-heading'), battle: canvas, maker: $('maker-heading') }[name];
+      const target = { mycharacters: $('mycharacters-heading'), gacha: $('gacha-heading'), chipforge: $('chipforge-heading'), title: $('title-start'), category: $('category-heading'), formation: $('formation-heading'), stage: $('stage-heading'), battle: canvas, maker: $('maker-heading') }[name];
       if (target) target.focus({ preventScroll: true });
     }
     if (options.scroll !== false) window.scrollTo(0, 0);
@@ -71,6 +73,13 @@
 
   const teamHp = ids => ids.reduce((sum, id) => sum + chipCharacter(CHAR_BY_ID[id],ids).hp, 0);
 
+  function formationCharacterAvatarHTML(character, extra = '') {
+    if (getStageSettings().imageReplacement && character.replacementImage) {
+      return `<span class="replacement-avatar"><span class="replacement-avatar-fallback">${shapeHTML(character, extra)}</span><img class="replacement-avatar-image" src="${escapeHTML(character.replacementImage)}" alt=""></span>`;
+    }
+    return shapeHTML(character, extra);
+  }
+
   function statRow(label, value, max) {
     return `<div class="stat-row"><dt>${label}</dt><dd><span class="stat-value">${fmt(value)}</span><span class="stat-bar"><i style="width:${Math.min(100, Math.round(value / max * 100))}%"></i></span></dd></div>`;
   }
@@ -80,7 +89,9 @@
   }
 
   const rosterFilters={shot:'',style:'',ability:'',ability2:'',ability3:'',friendship:''};
-  function filteredCharacters(){return CHARACTERS.filter(c=>(!rosterFilters.shot||c.shotType===rosterFilters.shot)&&(!rosterFilters.style||c.battleStyle===rosterFilters.style)&&['ability','ability2','ability3'].every(key=>!rosterFilters[key]||c.abilities.some(id=>baseAbilityId(id)===rosterFilters[key]))&&(!rosterFilters.friendship||[c.friendship,c.secondary].some(f=>f?.kind===rosterFilters.friendship)));}
+  function filteredCharacters(){return CHARACTERS.filter(c=>(!rosterFilters.shot||c.shotType===rosterFilters.shot)&&(!rosterFilters.style||c.battleStyle===rosterFilters.style)&&['ability','ability2','ability3'].every(key=>!rosterFilters[key]||c.abilities.some(id=>baseAbilityId(id)===rosterFilters[key]))&&(!rosterFilters.friendship||[c.friendship,c.secondary].some(f=>f?.kind===rosterFilters.friendship))).map((c,i)=>({c,i,g:rosterGroup(c)})).sort((a,b)=>a.g-b.g||a.i-b.i).map(x=>x.c);}
+  // 編成画面のキャラ一覧の並び：通常 → ガチャ → アルティメット → マイキャラ（各グループ内は元の順番）。v16 / v18
+  function rosterGroup(c){return MY_CHARACTER_IDS.includes(c.id)?3:isUltimateCharacter(c.id)?2:isGachaCharacter(c.id)?1:0;}
   const baseAbilityId=id=>Object.keys(SUPER_ANTI).find(base=>SUPER_ANTI[base]===id)||id.replace(/(EL|M|L)$/,suffix=>ABILITIES[id.slice(0,-suffix.length)]?'':suffix);
   const filterAbilityName=id=>SUPER_ANTI[id]?ABILITIES[id][0]+'/'+ABILITIES[SUPER_ANTI[id]][0]:[ABILITIES[id][0],...['M','L','EL'].filter(rank=>ABILITIES[id+rank])].join('/');
   const abilityIds=[...new Set(CHARACTERS.flatMap(c=>c.abilities).map(baseAbilityId))].sort((a,b)=>filterAbilityName(a).localeCompare(filterAbilityName(b),'ja')); 
@@ -106,7 +117,7 @@
       const c = CHAR_BY_ID[id];
       return `<li class="team-slot${id === selectedCharId ? ' is-selected' : ''}" style="${colorVars(c.color)}">
         <button type="button" class="slot-body" data-inspect="${id}" aria-label="${escapeHTML(c.name)}のステータスを見る（${i + 1}番手）">
-          <span class="slot-order">${i + 1}</span><span class="slot-avatar">${shapeHTML(c)}</span>
+          <span class="slot-order">${i + 1}</span><span class="slot-avatar">${formationCharacterAvatarHTML(c)}</span>
           <span class="slot-name">${escapeHTML(c.name)}<small>${escapeHTML(c.kana)}</small></span>
         </button>
         <span class="slot-tools">
@@ -122,13 +133,13 @@
       const full = !inTeam && team.length >= MAX_TEAM;
       return `<div class="roster-card${inTeam ? ' in-team' : ''}${c.id === selectedCharId ? ' is-selected' : ''}" style="${colorVars(c.color)}">
         <button type="button" class="roster-main" data-inspect="${c.id}" aria-label="${escapeHTML(c.name)}のステータスを見る">
-          <span class="roster-avatar">${shapeHTML(c)}</span>
-          <span class="roster-name">${escapeHTML(c.name)}<small>${escapeHTML(c.kana)}</small></span>
+          <span class="roster-avatar">${formationCharacterAvatarHTML(c)}</span>
+          <span class="roster-name">${escapeHTML(c.name)}${isUltimateCharacter(c.id)?'<b class="ult-badge">ULT</b>':''}${isGachaCharacter(c.id)?'<b class="gacha-badge">GACHA</b>':''}<small>${escapeHTML(c.kana)}</small></span>
           <span class="roster-meta">${c.type}</span>
           <span class="roster-abilities">${abilityNames(c)}</span>
           <span class="roster-friend"><span>主：${friendshipTitle(c.friendship)}</span><span>副：${friendshipTitle(c.secondary)}</span></span>
         </button>
-        <button type="button" class="roster-toggle" data-toggle="${c.id}"${full || !isCharacterUnlocked(c.id) ? ' disabled' : ''}>${!isCharacterUnlocked(c.id) ? CHARACTER_UNLOCKS[c.id]+'クリアで解放' : inTeam ? '外す' : full ? '満員' : '加える'}</button>
+        <button type="button" class="roster-toggle" data-toggle="${c.id}"${full || !isCharacterUnlocked(c.id) ? ' disabled' : ''}>${!isCharacterUnlocked(c.id) ? characterUnlockText(c.id) : inTeam ? '外す' : full ? '満員' : '加える'}</button>
       </div>`;
     }).join('');
 
@@ -140,17 +151,30 @@
     const detail = $('char-detail');
     detail.setAttribute('style', colorVars(c.color));
     detail.innerHTML = `
-      <div class="detail-head"><span class="detail-avatar">${shapeHTML(c, 'big')}</span>
-        <div><p class="eyebrow">STATUS</p><h3>${escapeHTML(c.name)}<small>${escapeHTML(c.kana)}</small></h3><div class="detail-type">${c.type}<details class="type-help"><summary aria-label="撃種と戦型の説明">？</summary><p>${BATTLE_STYLES[c.battleStyle]}<br>${isPiercing(c)?"敵を貫通して移動。":"敵に当たると反射。"} 敵接触後の速度：${Math.round(enemyHitRetention(c)*100)}%。</p></details></div></div></div>
+      <div class="detail-head"><span class="detail-avatar">${formationCharacterAvatarHTML(c, 'big')}</span>
+        <div><p class="eyebrow">STATUS</p><h3>${escapeHTML(c.name)}${isUltimateCharacter(c.id)?'<b class="ult-badge">ULTIMATE</b>':''}${isGachaCharacter(c.id)?'<b class="gacha-badge">GACHA</b>':''}<small>${escapeHTML(c.kana)}</small></h3><div class="detail-type">${c.type}<details class="type-help"><summary aria-label="撃種と戦型の説明">？</summary><p>${BATTLE_STYLES[c.battleStyle]}<br>${isPiercing(c)?"敵を貫通して移動。":"敵に当たると反射。"} 敵接触後の速度：${Math.round(enemyHitRetention(c)*100)}%。</p></details></div></div></div>
       <div class="ability-box">${c.abilities.map(id=>'<p><strong>'+ABILITIES[id][0]+'</strong><br>'+ABILITIES[id][1]+'</p>').join('')}</div>
-      ${isCharacterUnlocked(c.id) ? chipEditor(c) : ""}<dl class="stat-list">${statRow('HP', c.hp, 6000)}${statRow('攻撃', c.atk, 2000)}${statRow('スピード', c.speed, 400)}</dl>
+      ${isCharacterUnlocked(c.id) ? chipEditor(c) + ultimateEditor(c) : ""}<dl class="stat-list">${statRow('HP', c.hp, 6000)}${statRow('攻撃', c.atk, 2000)}${statRow('スピード', c.speed, 400)}</dl>
       <div class="friend-box"><p class="friend-label">友情コンボ</p><p class="friend-name">${friendshipTitle(f)} <span class="friend-power">基礎威力 ${Math.round(f.power*(c.chipFriendMultiplier||1)*friendBoost(c))}</span></p><p class="friend-desc">${FRIENDSHIP_KINDS[f.kind].describe(f)}</p></div>
       <div class="friend-box"><p class="friend-label">副友情コンボ</p><p class="friend-name">${friendshipTitle(c.secondary)} <span class="friend-power">基礎威力 ${Math.round(c.secondary.power*(c.chipFriendMultiplier||1)*friendBoost(c))}</span></p><p class="friend-desc">${FRIENDSHIP_KINDS[c.secondary.kind].describe(c.secondary)}</p></div>
-      <button type="button" class="${inTeam ? 'outline-button' : 'primary-button'} wide-button" data-detail-toggle="${c.id}"${full || !isCharacterUnlocked(c.id) ? ' disabled' : ''}>${!isCharacterUnlocked(c.id) ? CHARACTER_UNLOCKS[c.id]+'クリアで解放' : inTeam ? '編成から外す' : full ? '編成がいっぱいです' : '編成に加える'}</button>`;
+      <button type="button" class="${inTeam ? 'outline-button' : 'primary-button'} wide-button" data-detail-toggle="${c.id}"${full || !isCharacterUnlocked(c.id) ? ' disabled' : ''}>${!isCharacterUnlocked(c.id) ? characterUnlockText(c.id) : inTeam ? '編成から外す' : full ? '編成がいっぱいです' : '編成に加える'}</button>`;
+
+    document.querySelectorAll('.replacement-avatar-image').forEach(image => {
+      const fallback = image.previousElementSibling;
+      const hideFallback = () => { fallback.hidden = true; };
+      const removeBrokenImage = () => { image.remove(); };
+      if (image.complete) {
+        if (image.naturalWidth) hideFallback();
+        else removeBrokenImage();
+      } else {
+        image.addEventListener('load', hideFallback, { once: true });
+        image.addEventListener('error', removeBrokenImage, { once: true });
+      }
+    });
   }
 
   function toggleMember(id) {
-    if (!isCharacterUnlocked(id)) { setFormationNote(CHARACTER_UNLOCKS[id] + "クリアで解放されます。"); return; }
+    if (!isCharacterUnlocked(id)) { setFormationNote(isGachaCharacter(id) ? "ガチャで入手すると編成できます。" : CHARACTER_UNLOCKS[id] + "クリアで解放されます。"); return; }
     const index = team.indexOf(id);
     if (index >= 0) {
       team.splice(index, 1);
@@ -196,14 +220,51 @@
   if ($('formation-confirm')) $('formation-confirm').addEventListener('click', confirmFormation);
 
   const chapterSelections={};
+  // ディープは10層ごとのタブ（D1＝第1〜10層「1~10」、D2＝第11〜20層「11~20」…）
+  const deepGroup=stage=>'D'+Math.ceil(stage.floor/10);
+  const deepGroupLabel=id=>{const g=Number(id.slice(1));return ((g-1)*10+1)+'~'+(g*10);};
   function selectChapter(chapter,focus=false){
     if (!isChapterUnlocked(chapter)) return;
-    chapterSelections[STAGE_BY_ID[selectedStageId]?.category==='deep'?'D':selectedStageId.split('-')[0]]=selectedStageId;
-    selectedStageId=chapterSelections[chapter]||STAGES.find(s=>chapter==='D'?s.category==='deep':!s.category&&s.id.split('-')[0]===chapter||chapter==='S'&&s.category==='special').id;
+    chapterSelections[STAGE_BY_ID[selectedStageId]?.category==='deep'?deepGroup(STAGE_BY_ID[selectedStageId]):selectedStageId.split('-')[0]]=selectedStageId;
+    selectedStageId=chapterSelections[chapter]||STAGES.find(s=>chapter.startsWith('D')?s.category==='deep'&&deepGroup(s)===chapter:!s.category&&s.id.split('-')[0]===chapter||chapter==='S'&&s.category==='special').id;
     renderStageSelect();if(focus)$('chapter-tab-'+chapter).focus();
   }
   // ギミック名は赤（危険）→青（強化）→灰色（その他）の順に、色を付けて表示する。
   const gimmickListHTML=stage=>{const entries=stageGimmickEntries(stage);return entries.length?entries.map(e=>'<span class="gimmick-'+e.tone+'">'+e.name+'</span>').join('<span class="gimmick-sep">・</span>'):'ギミックなし';};
+  const GIMMICK_ANTI_ABILITIES=[
+    ['ダメージウォール','adw'],['重力バリア','agb'],['地雷','ms'],['ウィンド','antiWind'],
+    ['減速壁','asw'],['ダメージライン','adl'],['減速床','asf'],['フレアピラー','afp'],['ブロック','ab'],['ワープ','aw'],
+  ];
+  function recommendedCharacters(stage){
+    const redGimmicks=stageGimmickEntries(stage).filter(entry=>entry.tone==='red');
+    const requirements=redGimmicks.map(entry=>{
+      const match=GIMMICK_ANTI_ABILITIES.find(([name])=>entry.name.startsWith(name));
+      if(match)return {ability:match[1]};
+      if(entry.name.startsWith('反射制限'))return {shotType:'pierce'};
+      if(entry.name.startsWith('貫通制限'))return {shotType:'reflect'};
+      return null;
+    });
+    if(!requirements.length||requirements.some(requirement=>!requirement))return [];
+    const requiredAbilities=requirements.filter(requirement=>requirement.ability).map(requirement=>requirement.ability);
+    const requiredShotTypes=new Set(requirements.filter(requirement=>requirement.shotType).map(requirement=>requirement.shotType));
+    return CHARACTERS.filter(character=>{
+      const abilities=new Set(character.abilities.map(baseAbilityId));
+      return requiredAbilities.every(ability=>abilities.has(ability))&&
+        (!requiredShotTypes.size||requiredShotTypes.size>1||requiredShotTypes.has(character.shotType));
+    });
+  }
+  const stageRecommendationsHTML=stage=>{
+    const characters=recommendedCharacters(stage);
+    const groupHTML=(shotType,label)=> {
+      const members=characters.filter(character=>character.shotType===shotType);
+      return members.length?`<section class="stage-recommendation-group" data-shot-type="${shotType}"><strong>${label}</strong>
+        <div class="stage-recommendation-list">${members.map(c=>`<span class="stage-recommendation" data-character="${c.id}" title="${escapeHTML(c.name)}（${label}）"><span class="roster-avatar" style="${colorVars(c.color)}">${shapeHTML(c)}</span><span>${escapeHTML(c.kana)}</span></span>`).join('')}</div></section>`:'';
+    };
+    return `<div class="stage-recommendations"><button type="button" class="stage-recommendation-toggle" aria-expanded="false" aria-controls="stage-recommendation-panel">適正キャラ</button>
+      <div class="stage-recommendation-panel" id="stage-recommendation-panel" hidden>${characters.length?
+      `${groupHTML('reflect','反射')}${groupHTML('pierce','貫通')}`:
+      '<span class="stage-recommendation-empty">全ギミック対応キャラなし</span>'}</div></div>`;
+  };
   function stageDifficultyHTML(stage){
     const level=STAGE_DIFFICULTIES[stage.id];
     if(!Number.isInteger(level)||level<1||level>6)return '<span class="stage-difficulty is-unset">難易度未設定</span>';
@@ -213,15 +274,15 @@
     if (!STAGE_BY_ID[selectedStageId]) selectedStageId = STAGES[0].id;
     const category=STAGE_BY_ID[selectedStageId].category||'normal';
     const deep=category==='deep';
-    const chapter=deep?'D':selectedStageId.split('-')[0];
+    const chapter=deep?deepGroup(STAGE_BY_ID[selectedStageId]):selectedStageId.split('-')[0];
     const special=STAGE_BY_ID[selectedStageId].category==='special';
-    const chapters=deep?['D']:[...new Set(STAGES.filter(s=>(s.category||'normal')===category).map(s=>s.id.split('-')[0]))];
-    $('chapter-tabs').innerHTML=chapters.map(id=>'<button type="button" role="tab" id="chapter-tab-'+id+'" data-chapter="'+id+'" aria-controls="stage-panel" aria-selected="'+(id===chapter)+'" tabindex="'+(id===chapter?0:-1)+'"'+(isChapterUnlocked(id)?'':' disabled title="合計'+((Number(id)-1)*4)+'ステージクリアで解放"')+'>'+(id==='D'?'ディープ':id==='S'?'スペシャル':'第'+id+'章')+(isChapterUnlocked(id)?'':' 🔒')+'</button>').join('');
+    const chapters=deep?[...new Set(STAGES.filter(s=>s.category==='deep').map(deepGroup))]:[...new Set(STAGES.filter(s=>(s.category||'normal')===category).map(s=>s.id.split('-')[0]))];
+    $('chapter-tabs').innerHTML=chapters.map(id=>'<button type="button" role="tab" id="chapter-tab-'+id+'" data-chapter="'+id+'" aria-controls="stage-panel" aria-selected="'+(id===chapter)+'" tabindex="'+(id===chapter?0:-1)+'"'+(isChapterUnlocked(id)?'':' disabled title="'+(id.startsWith('D')?'第'+((Number(id.slice(1))-1)*10)+'層クリアで解放':'合計'+((Number(id)-1)*4)+'ステージクリアで解放')+'"')+'>'+(id.startsWith('D')?deepGroupLabel(id):id==='S'?'スペシャル':'第'+id+'章')+(isChapterUnlocked(id)?'':' 🔒')+'</button>').join('');
     setText('chapter-progress', `合計 ${totalClearCount()} ステージ CLEAR（EX含む） ｜ ${Number(chapter)<10 ? '合計'+(Number(chapter)*4)+'クリアで第'+(Number(chapter)+1)+'章解放 ｜ ' : ''}この章の通常ステージ ${chapterClearCount(chapter)} / ${chapterStages(chapter).length}：全てクリアでEX解放`);
     if(deep)setText('chapter-progress','前の層をクリアすると、次の層へ進めます。');
     if(special)setText('chapter-progress','高難易度チャレンジ ｜ スペシャルステージ');
     $('stage-panel').setAttribute('aria-labelledby','chapter-tab-'+chapter);
-    $('stage-list').innerHTML = STAGES.filter(s=>deep?s.category==='deep':(s.category||'normal')===category&&s.id.split('-')[0]===chapter).map(stage => {
+    $('stage-list').innerHTML = STAGES.filter(s=>deep?s.category==='deep'&&deepGroup(s)===chapter:(s.category||'normal')===category&&s.id.split('-')[0]===chapter).map(stage => {
       const selected = stage.id === selectedStageId;
       const bestScore = loadBest(stage.id);
       return `<button type="button" class="stage-card${selected ? ' is-selected' : ''}" role="listitem" data-stage="${stage.id}" aria-pressed="${selected}">
@@ -233,8 +294,8 @@
 
     const stage = STAGE_BY_ID[selectedStageId];
     $('stage-start').disabled = !isStageUnlocked(stage.id);
-    $('stage-detail').innerHTML = `<div class="section-label"><h3>${deep?stage.name:'STAGE '+stage.id}</h3><span class="tag">${stage.waves.length} WAVES</span></div>
-      <p class="stage-detail-name">${stage.name}</p>${stageReward(stage.id) ? `<p class="stage-reward">${isStageCleared(stage.id) ? "獲得済み" : "初回クリア報酬"}：${escapeHTML(stageRewardText(stage.id))}</p>` : ""}${!isStageUnlocked(stage.id) ? '<p>🔒 '+stageUnlockText(stage)+'</p>' : ""}<p class="style-ability stage-gimmicks">${gimmickListHTML(stage)}</p>
+    $('stage-detail').innerHTML = `<div class="stage-detail-top"><div><div class="section-label"><h3>${deep?stage.name:'STAGE '+stage.id}</h3><span class="tag">${stage.waves.length} WAVES</span></div>
+      <p class="stage-detail-name">${stage.name}</p></div>${stageRecommendationsHTML(stage)}</div>${stageReward(stage.id) ? `<p class="stage-reward">${isStageCleared(stage.id) ? "獲得済み" : "初回クリア報酬"}：${escapeHTML(stageRewardText(stage.id))}</p>` : ""}<p class="stage-reward">ストーン：初クリア ×${STONE_FIRST_CLEAR}（${chipSave.gacha.firstStones.includes(stage.id) ? "獲得済み" : isStageCleared(stage.id) ? "ガチャ画面で一括習得" : "未獲得"}）${stageClearStones(stage) ? " ／ クリアごと ×"+stageClearStones(stage) : ""}</p>${!isStageUnlocked(stage.id) ? '<p>🔒 '+stageUnlockText(stage)+'</p>' : ""}<p class="style-ability stage-gimmicks">${gimmickListHTML(stage)}</p>
       <ol class="stage-waves">${stage.waves.map((w, i) => `<li><span>${pad2(i + 1)}</span>${w.name}${w.bossPhase ? '<em>BOSS '+w.bossPhase+'/'+stage.waves.filter(w=>w.bossPhase).length+'</em>' : w.enemies.some(e => e.boss) ? '<em>BOSS</em>' : ''}</li>`).join('')}</ol>`;
 
     $('stage-team').innerHTML = team.map(id => { const c = CHAR_BY_ID[id]; return `<span class="stage-team-member" style="${colorVars(c.color)}" title="${escapeHTML(c.name)}"><span class="roster-avatar">${shapeHTML(c)}</span><span>${escapeHTML(c.name)}</span></span>`; }).join('');
@@ -260,6 +321,14 @@
       rerenderKeepingFocus(stageList, () => { selectedStageId = card.dataset.stage; renderStageSelect(); });
     });
   }
+  $('stage-detail').addEventListener('click',event=>{
+    const button=event.target.closest('.stage-recommendation-toggle');
+    if(!button)return;
+    const panel=$('stage-recommendation-panel');
+    const expanded=button.getAttribute('aria-expanded')!=='true';
+    button.setAttribute('aria-expanded',String(expanded));
+    panel.hidden=!expanded;
+  });
   if ($('stage-start')) $('stage-start').addEventListener('click', () => { unlockAudio(); startBattle(selectedStageId); });
   if ($('stage-settings-open')) $('stage-settings-open').addEventListener('click', () => {
     setText('stage-settings-status', '');

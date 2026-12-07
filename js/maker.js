@@ -12,6 +12,7 @@
     walls: ['ダメージウォール', '#cb443d'],
     slowWalls: ['減速壁', '#526ca7'],
     damageLines: ['ダメージライン', '#788998', { damage: 1000, color: 'silver' }],
+    slowFloors: ['減速床', '#c9a412', { r: 30 }, '減'],
     winds: ['ウィンド', '#48899d', { r: 20, mode: 'push', radius: 250, force: 120, countdown: 1, interval: 2 }, '風'],
     photons: ['エナジーフォトン', '#aa7918', { r: 16 }, '◆'],
     hearts: ['ハートパネル', '#b95580', { r: 26 }, '♥'],
@@ -22,8 +23,17 @@
     transPanels: ['透明パネル', '#716ab3', { r: 25 }, '透'],
     containers: ['フォトンコンテナ', '#927222', { r: 30, n: 4 }, '光'],
     barriers: ['結界', '#8c5aa7', { w: 92, h: 62, n: 4 }, '結'],
+    powerUpWalls: ['パワーアップウォール', '#d08a2c'],
+    throughWalls: ['スルーウォール', '#5fa7b8'],
+    cannonContainers: ['キャノンコンテナ', '#7a5bb0', { r: 33 }, '砲'],
+    typeBoosts: ['撃種加速パネル', '#c0504a', { r: 26, color: 'red' }, '速'],
+    launchers: ['ランチャーパネル', '#d564c4', { r: 27 }, '発'],
   };
-  const attackKinds = Object.keys(ENEMY_ATTACKS).filter(kind => FRIENDSHIP_KINDS[kind]);
+  // 敵の攻撃のうち ENEMY_ATTACKS に定義のないもの（メーカー用の初期値）
+  const extraAttacks = { flarePillar: { name: 'フレアピラー', defaults: { count: 4, radius: 125, flareDamage: 1500, pillarCount: 1 } }, rampage: { name: 'ランページ', defaults: { count: 10, width: 96 } }, poisonFog: { name: '毒霧', defaults: { radius: 900, force: 420, poisonDamage: 1500 } } };
+  const wallBehavior = { walls: { damage: 500 }, slowWalls: { retention: .35 }, powerUpWalls: {}, throughWalls: {} };
+  const attackKinds = [...Object.keys(ENEMY_ATTACKS).filter(kind => FRIENDSHIP_KINDS[kind]), ...Object.keys(extraAttacks)];
+  const attackName = kind => extraAttacks[kind]?.name ?? FRIENDSHIP_KINDS[kind]?.enemyName ?? FRIENDSHIP_KINDS[kind]?.name ?? kind;
   const shapes = { 3: '三角形', 4: '四角形', 5: '五角形', 6: '六角形', 7: '七角形', 8: '八角形', circle: '円', cruciform: '十字', starBattery: '星形' };
   const sides = { left: '左', right: '右', top: '上', bottom: '下' };
   const maxWaves = 10;
@@ -45,7 +55,7 @@
   const pieces = () => draft.areas[area];
   const option = (value, label) => new Option(label, value);
   const isEnemy = p => p.type === 'enemy' || p.type === 'boss';
-  const isWall = p => p.type === 'walls' || p.type === 'slowWalls';
+  const isWall = p => Object.hasOwn(wallBehavior, p.type);
   const isPair = p => p.type === 'warps' || p.type === 'damageLines';
   const isRect = p => ['blocks', 'powerAreas', 'barriers'].includes(p.type);
   const enemyShape = p => ({
@@ -94,7 +104,7 @@
     pieces().forEach((p, i) => {
       const [, color, , label] = parts[p.type];
       const r = radius(p);
-      const group = svg('g', { 'data-piece': i, fill: color, stroke: i === selected ? '#152c42' : '#fff', 'stroke-width': i === selected ? 5 : 2 }, layer);
+      const group = svg('g', { 'data-piece': i, fill: p.type === 'typeBoosts' && p.color === 'blue' ? '#3d7fe0' : color, stroke: i === selected ? '#152c42' : '#fff', 'stroke-width': i === selected ? 5 : 2 }, layer);
       svg('title', {}, group).textContent = partName(p);
       if (isWall(p)) {
         const a = onWall(p.side, p.start);
@@ -110,7 +120,7 @@
         if (p.gravity || p.type === 'winds') {
           svg('circle', { cx: p.x, cy: p.y, r: p.gravity || p.radius, fill: 'none', stroke: '#729caf', 'stroke-width': 2, 'stroke-dasharray': '6 4', 'pointer-events': 'none' }, group);
         }
-        if (isRect(p) || ['boosts', 'swords', 'hearts', 'powerSwitches', 'typePanels', 'transPanels', 'containers'].includes(p.type)) {
+        if (isRect(p) || ['boosts', 'swords', 'hearts', 'powerSwitches', 'typePanels', 'transPanels', 'containers', 'cannonContainers', 'typeBoosts', 'launchers'].includes(p.type)) {
           const w = p.w ?? r * 2;
           const h = p.h ?? r * 2;
           svg('rect', { x: p.x - w / 2, y: p.y - h / 2, width: w, height: h, rx: 4, 'fill-opacity': p.type === 'powerAreas' ? .32 : 1 }, group);
@@ -208,7 +218,7 @@
     field(root, '対象（複数選択可）', select);
   }
 
-  const effectKinds = { counterShot: '反撃ダメージ', transparent: '透明化', revive: '蘇生', summon: '召喚', defenseDown: '防御ダウン', grantWeak: '弱点付与', moveWeak: '弱点移動', photons: 'フォトン散布', heartPanel: 'ハートパネル出現' };
+  const effectKinds = { counterShot: '反撃ダメージ', transparent: '透明化', reveal: '透明化を解除', revive: '蘇生', summon: '召喚', retreat: '撤退させる', defenseDown: '防御ダウン', defenseUp: '防御アップ', grantWeak: '弱点付与', removeWeak: '弱点を消す', moveWeak: '弱点移動', toggleWeak: '弱点の出し入れ', enableCounter: '反撃モード開始', photons: 'フォトン散布', heartPanel: 'ハートパネル出現' };
 
   function editEffects(root, p, effects, redraw = drawInspector) {
     effects.forEach((effect, i) => {
@@ -217,11 +227,12 @@
       title.textContent = effectKinds[effect.type] ?? effect.type;
       box.append(title);
       if (effect.type === 'summon') editTargets(box, effect, 'keys', e => e.reserve);
-      if (['revive', 'defenseDown', 'grantWeak', 'transparent'].includes(effect.type)) {
+      if (['revive', 'defenseDown', 'defenseUp', 'grantWeak', 'transparent', 'reveal', 'retreat', 'removeWeak', 'toggleWeak'].includes(effect.type)) {
         editTargets(box, effect, 'targets', () => true, effect.type === 'revive' ? { all: '全員', others: '他の雑魚' } : { all: '全員' });
       }
-      if (effect.type === 'defenseDown' || effect.type === 'grantWeak') editNumber(box, effect, 'multiplier', '倍率', 1, 999, null, .1);
+      if (['defenseDown', 'defenseUp', 'grantWeak'].includes(effect.type)) editNumber(box, effect, 'multiplier', '倍率', 1, 999, null, .1);
       if (effect.type === 'defenseDown') editNumber(box, effect, 'durationTurns', '継続ターン（0で無期限）', 0, 99);
+      if (effect.type === 'enableCounter') editNumber(box, effect, 'durationTurns', '反撃モードの継続ターン', 1, 99);
       if (effect.type === 'grantWeak') editToggle(box, effect, 'internal', '内部弱点');
       if (effect.type === 'counterShot') editNumber(box, effect, 'damage', '反撃ダメージ', 0, 999999);
       if (effect.type === 'photons') editNumber(box, effect, 'count', '散布数', 1, 20);
@@ -236,9 +247,25 @@
     });
     editChoice(root, '効果を追加', { '': '選択…', ...effectKinds }, '', type => {
       if (!type) return;
-      effects.push({ type, ...(['revive', 'defenseDown', 'grantWeak'].includes(type) ? { targets: 'all' } : {}) });
+      effects.push({ type, ...(['revive', 'defenseDown', 'defenseUp', 'grantWeak', 'removeWeak', 'toggleWeak', 'reveal'].includes(type) ? { targets: 'all' } : {}), ...(type === 'enableCounter' ? { durationTurns: 1 } : {}) });
       redraw();
     });
+  }
+
+  // 角度の一覧（度・カンマ区切り）を編集し、ラジアンの配列で保存する。
+  function editAngles(root, obj, key, label, changed) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = '例: 90, 270';
+    input.value = (obj[key] ?? []).map(a => ((Math.round(a * 180 / Math.PI) % 360) + 360) % 360).join(', ');
+    input.addEventListener('change', () => {
+      const angles = input.value.split(/[,、\s]+/).map(Number).filter(Number.isFinite).slice(0, 8).map(d => d * Math.PI / 180);
+      if (angles.length) obj[key] = angles; else delete obj[key];
+      dirty = true;
+      changed?.(angles);
+      drawBoard();
+    });
+    field(root, label, input);
   }
 
   function editEnemyTraits(root, p) {
@@ -258,16 +285,28 @@
     });
     const degrees = Math.round(weakAngle(p) * 180 / Math.PI);
     const angle = { value: ((degrees % 360) + 360) % 360 };
-    editNumber(panel, angle, '弱点の角度（右が0°）', 0, 359, () => {
+    editNumber(panel, angle, 'value', '弱点の角度（右が0°）', 0, 359, () => {
       p.weak = angle.value;
       drawBoard();
     });
     editNumber(panel, p, 'weakMultiplier', '個別の弱点倍率', 1, 999, null, .1);
+    editAngles(panel, p, 'weakAngles', '交互に出る弱点の角度（例: 90, 270）');
+    editToggle(panel, p, 'weakMoveOnHit', '弱点に当てるたびに次の角度へ移動');
+    if (p.toggleWeak === undefined && p.toggleWeakPoint) p.toggleWeak = true;
+    editToggle(panel, p, 'toggleWeak', '「弱点の出し入れ」効果で弱点が出入りする', () => { if (!p.toggleWeak) delete p.toggleWeakPoint; });
+    const converge = { value: p.convergenceWeak?.angles ?? [] };
+    editAngles(panel, converge, 'value', '収束弱点の角度（空欄で無効）', angles => {
+      if (angles.length) p.convergenceWeak = { ...(p.convergenceWeak ?? {}), angles, startLevel: p.convergenceWeak?.startLevel ?? 0 };
+      else delete p.convergenceWeak;
+    });
     editNumber(panel, p, 'gravity', '重力バリアの半径（0で無効）', 0, 400, drawBoard);
     editChoice(panel, '撃種制限', { '': 'なし', reflect: '反射制限', pierce: '貫通制限' }, p.restriction ?? '', value => { p.restriction = value; });
     editNumber(panel, p, 'sword', '剣持ち敵の攻撃倍率（0で無効）', 0, 999, null, .1);
     editNumber(panel, p, 'armor', '直殴りの被ダメージ倍率', .01, 1, null, .01);
     editNumber(panel, p, 'switchArmor', 'スイッチ未発動時の被ダメージ倍率', .01, 1, null, .01);
+    editNumber(panel, p, 'hardenThreshold', '硬化：この値以下のダメージは1になる（0で無効）', 0, 99999999);
+    editToggle(panel, p, 'damageLink', 'ダメージリンク（触れたリンク敵どうしでダメージを分け合う）');
+    editToggle(panel, p, 'cannotBeDefeated', '倒せない（HPが1で止まる）');
     editToggle(panel, p, 'startTransparent', '最初は透明');
     editToggle(panel, p, 'retreatWhenAlone', '他の敵がいなくなると撤退');
     editToggle(panel, p, 'reserve', '召喚で出現', () => {
@@ -282,7 +321,17 @@
     editTargets(links, p, 'hpShare', other => other !== p);
     editToggle(links, p, 'retreatWhenShareDead', '共有先が全滅すると撤退');
     panel.append(links);
-    for (const [key, name] of [['skullEffects', 'ドクロ（撃破時）'], ['counterEffects', '反撃（被弾時）'], ['onSpawnEffects', '召喚された時']]) {
+    const colorInput = document.createElement('input');
+    Object.assign(colorInput, { type: 'color', value: /^#[0-9a-f]{6}$/i.test(p.tint ?? '') ? p.tint : (p.type === 'boss' ? '#923d55' : '#e98f84') });
+    colorInput.addEventListener('change', () => { p.tint = colorInput.value; dirty = true; });
+    field(panel, '敵の色', colorInput);
+    if (p.type === 'boss') {
+      const nameInput = document.createElement('input');
+      Object.assign(nameInput, { type: 'text', value: p.bossName ?? '', maxLength: 20, placeholder: 'ボス名' });
+      nameInput.addEventListener('change', () => { p.bossName = nameInput.value.trim() || undefined; dirty = true; });
+      field(panel, 'ボス名', nameInput);
+    }
+    for (const [key, name] of [['skullEffects', 'ドクロ（撃破時）'], ['counterEffects', '反撃（被弾時）'], ['timedCounterEffects', '反撃モード中の反撃（「反撃モード開始」で有効）'], ['onSpawnEffects', '召喚された時']]) {
       const box = document.createElement('fieldset');
       const title = document.createElement('legend');
       title.textContent = name;
@@ -307,6 +356,15 @@
       editNumber(box, attack, 'limit', '蘇生数の上限', 1, 60);
     } else if (attack.kind === 'effect') {
       editEffects(box, p, attack.effects ??= []);
+    } else if (attack.kind === 'flarePillar') {
+      editNumber(box, attack, 'count', '柱の数', 1, 12);
+      editNumber(box, attack, 'radius', '柱の範囲（半径）', 20, 400);
+      editNumber(box, attack, 'flareDamage', '爆発ダメージ', 0, 999999);
+      editNumber(box, attack, 'pillarCount', '爆発までのターン', 1, 9);
+    } else if (attack.kind === 'poisonFog') {
+      editNumber(box, attack, 'radius', '霧の範囲（半径）', 40, 900);
+      editNumber(box, attack, 'force', '吹き飛ばす距離', 0, 900);
+      editNumber(box, attack, 'poisonDamage', '猛毒ダメージ（毎ターン）', 0, 99999);
     } else {
       const spec = ENEMY_ATTACKS[attack.kind] ?? {};
       if (typeof spec.mult === 'number' && !['mines', 'photons'].includes(attack.kind)) {
@@ -370,6 +428,7 @@
     }
     if (p.type === 'mines' || p.type === 'walls') editNumber(root, p, 'damage', '接触ダメージ', 0, 999999);
     if (p.type === 'slowWalls') editNumber(root, p, 'retention', '接触後の速度倍率', .05, 1, null, .01);
+    if (p.type === 'slowFloors') editNumber(root, p, 'retention', '接触後の速度倍率（空欄で0.2）', .05, 1, null, .01);
     if (p.type === 'damageLines') {
       editNumber(root, p, 'damage', '接触ダメージ', 0, 999999);
       editChoice(root, 'ライン色', { silver: '銀（金があれば奇数ターン）', gold: '金（偶数ターン）' }, p.color, value => { p.color = value; drawBoard(); });
@@ -377,6 +436,7 @@
     if (p.type === 'powerAreas') editNumber(root, p, 'multiplier', 'エリア内の攻撃倍率', .1, 999, null, .1);
     if (p.type === 'powerSwitches') editNumber(root, p, 'initial', '初期レベル', 0, 2);
     if (p.type === 'containers') editNumber(root, p, 'n', 'フォトン数', 1, 20);
+    if (p.type === 'typeBoosts') editChoice(root, '最初の色', { red: '赤（反射を加速・貫通を減速）', blue: '青（貫通を加速・反射を減速）' }, p.color ?? 'red', value => { p.color = value; drawBoard(); });
     if (p.type === 'barriers') editNumber(root, p, 'n', '破壊に必要な接触回数', 1, 99);
     if (p.type === 'winds') {
       editChoice(root, '風の向き', { push: '吹き出し', pull: '引き寄せ' }, p.mode, value => { p.mode = value; });
@@ -399,8 +459,8 @@
         const legend = document.createElement('legend');
         legend.textContent = '攻撃 ' + (i + 1);
         box.append(legend);
-        editChoice(box, '種類', Object.fromEntries([...new Set([...attackKinds, attack.kind])].map(key => [key, FRIENDSHIP_KINDS[key]?.name ?? key])), attack.kind, value => {
-          p.attacks[i] = { ...newAttack(), kind: value, countdown: attack.countdown ?? 2, interval: attack.interval ?? 3 };
+        editChoice(box, '種類', Object.fromEntries([...new Set([...attackKinds, attack.kind])].map(key => [key, attackName(key)])), attack.kind, value => {
+          p.attacks[i] = { ...newAttack(), kind: value, ...(extraAttacks[value]?.defaults ?? {}), countdown: attack.countdown ?? 2, interval: attack.interval ?? 3 };
           drawInspector();
         });
         editAttack(box, p, attack);
@@ -447,6 +507,8 @@
       warps: 'ワープの入口と出口を順に押してください。',
       walls: '壁の近くから、壁に沿ってドラッグしてください。',
       slowWalls: '壁の近くから、壁に沿ってドラッグしてください。',
+      powerUpWalls: '壁の近くから、壁に沿ってドラッグしてください。',
+      throughWalls: '壁の近くから、壁に沿ってドラッグしてください。',
       damageLines: 'ラインの始点と終点を順に押してください。',
     }[tool] || '盤面を押して配置します。続けて配置できます。');
   }
@@ -474,7 +536,7 @@
       const piece = pieces()[selected];
       if (!piece) return;
       gesture = { id: event.pointerId, start: p, piece, original: structuredClone(piece), end: event.target.dataset.end };
-    } else if (tool === 'walls' || tool === 'slowWalls') {
+    } else if (isWall({ type: tool })) {
       const side = Object.keys(sides).reduce((nearest, side) =>
         Math.abs((vertical(side) ? p.x : p.y) - FIELD[side]) < Math.abs((vertical(nearest) ? p.x : p.y) - FIELD[nearest]) ? side : nearest);
       const start = alongWall(side, p);
@@ -539,8 +601,7 @@
       const clicked = Math.abs(wall.start - wall.end) < 10;
       const start = clicked ? Math.max(min, wall.start - 65) : Math.min(wall.start, wall.end);
       const end = clicked ? Math.min(max, wall.start + 65) : Math.max(wall.start, wall.end);
-      const behavior = wall.type === 'walls' ? { damage: 500 } : { retention: .35 };
-      addPart({ type: wall.type, side: wall.side, start, end, ...behavior });
+      addPart({ type: wall.type, side: wall.side, start, end, ...wallBehavior[wall.type] });
     } else {
       if (JSON.stringify(piece) !== JSON.stringify(original)) dirty = true;
       drawInspector();
@@ -576,11 +637,18 @@
       ['photonMultiplier', 'フォトン倍率', 2],
       ['powerAreaMultiplier', 'パワーエリア倍率', 4],
       ['switchMultiplier', 'パワースイッチ倍率', 1],
+      ['allyTouchMultiplier', '味方に触れると攻撃力アップ（倍率・1で無効）', 1],
+      ['enemyTouchMultiplier', '敵に触れる度に攻撃力アップ（1体ごとの加算・0で無効）', 0],
+      ['cannonMultiplier', 'キャノンコンテナ倍率', 2],
     ];
     for (const [key, label, fallback] of numbers) {
       const value = { value: rules[key] ?? settings[key] ?? fallback };
-      editNumber(root, value, 'value', label, .1, 999, () => { rules[key] = value.value; }, .1);
+      editNumber(root, value, 'value', label, key === 'enemyTouchMultiplier' ? 0 : .1, 999, () => { rules[key] = key === 'allyTouchMultiplier' && value.value === 1 ? undefined : value.value; }, .1);
     }
+    const wallLevels = [...(rules.powerUpWallMultipliers ?? settings.powerUpWallMultipliers ?? [5, 20, 50])];
+    wallLevels.forEach((_, i) => editNumber(root, wallLevels, i, 'パワーアップウォール ' + (i + 1) + '回目の倍率', .1, 999, () => { rules.powerUpWallMultipliers = [...wallLevels]; }, .1));
+    const water = { enabled: !!settings.underwater };
+    editToggle(root, water, 'enabled', '水中（ステージ全体）', () => { draft.settings = { ...(draft.settings ?? {}), underwater: water.enabled }; });
     for (const [key, label] of [['cube', 'キューブ状態'], ['touchPower', '触れた味方の数で攻撃力アップ'], ['noWeakPoints', '全敵の弱点を無効化']]) {
       const value = { enabled: rules[key] ?? settings[key] };
       editToggle(root, value, 'enabled', label, () => { rules[key] = value.enabled; });
@@ -618,7 +686,7 @@
         const position = namedGroup(box, '弱点 ' + (j + 1));
         editChoice(position, '敵', enemies, point.target, target => { point.target = target; });
         const angle = { value: ((Math.round((point.angle ?? Math.PI / 2) * 180 / Math.PI) % 360) + 360) % 360 };
-        editNumber(position, angle, '角度（右が0°）', 0, 359, () => { point.angle = angle.value * Math.PI / 180; });
+        editNumber(position, angle, 'value', '角度（右が0°）', 0, 359, () => { point.angle = angle.value * Math.PI / 180; });
         editToggle(position, point, 'internal', '内部弱点');
         editNumber(position, point, 'offset', '中心からの距離（内部弱点）', 0, 100);
         action(position, 'この位置を削除', () => { route.positions.splice(j, 1); dirty = true; drawRules(); });
@@ -706,7 +774,9 @@
     const wave = { name: 'エリア ' + (index + 1), step: 'AREA ' + (index + 1), ...rules, enemies: [], reserves: [], gimmicks: {} };
     for (const { type, ...p } of list) {
       if (type === 'enemy' || type === 'boss') {
-        const { weak, reserve, ...enemy } = p;
+        const { weak, reserve, toggleWeak, ...enemy } = p;
+        if (toggleWeak && !enemy.toggleWeakPoint) enemy.toggleWeakPoint = { angle: weakAngle(p), internal: !!(p.internalWeak || p.weakPoint?.internal), radius: p.internalWeak ? 12 : 15 };
+        if (toggleWeak === false) delete enemy.toggleWeakPoint;
         if (weak !== undefined) {
           enemy.weakAngle = weakAngle(p);
           if (enemy.weakPoint) enemy.weakPoint.angle = enemy.weakAngle;

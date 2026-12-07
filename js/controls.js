@@ -100,9 +100,10 @@
       ring(unit.x, unit.y, unit.color, 250, 0.8);
       tone(140, 0.5, 'sawtooth', 0.035, 0, 740);
     }
+    ultimateOnLaunch(unit);
     unit.lineContacts=new Set();
     unit.superUsed=new Set();unit.lineStacks=0;unit.superWallAttack=0;
-    const speed = (390 + clamp(power, 0, 1) * 710) * (state.skillShot ? 2 : 1) * (unit.speed * dashMultiplier(unit) * (unit.superWind?1.5:1) / 100);
+    const speed = (390 + clamp(power, 0, 1) * 710) * (state.skillShot ? 2 : 1) * (unit.speed * dashMultiplier(unit) * (unit.superWind?1.5:1) / 100) * ultimateLaunchSpeed(unit);
     state.waterWallUsed=false;state.waterPower=false;
     unit.vx = dx / magnitude * speed * waterSpeedMultiplier();
     unit.vy = dy / magnitude * speed * waterSpeedMultiplier();
@@ -113,7 +114,7 @@
     for(const unit of state.units){unit.powerUpWalls=new Set();unit.usedPowerUpWalls=new Set();unit.enemyPowerContacts=new Set();}
     state.atkUp=1;state.firstTouchId=null;state.wallSides=new Set();for(const u of state.units)u.bubblyGift=false;
     state.swordPanelsUsed=new Set();state.swordBonus=0;state.typePanelsUsed=new Set();state.touchedAllies=new Set();state.slowWallContacts=new Map();state.swordBoost=1;state.swordToucher=null;state.transPanelsUsed=new Set();
-    state.boostPanelsUsed=new Set();state.warpCooldown=0;state.hazardContacts={};
+    state.boostPanelsUsed=new Set();resetTypeBoostShot();state.warpCooldown=0;state.hazardContacts={};
     for(const u of state.units){u.boostTime=0;u.inGravity=false;u.enemyContacts=new Map();u.barrierMode=null;}
     state.laserGens=[];
     state.lastHitEnemyId = null;
@@ -129,6 +130,7 @@
     state.unitStopped = false;
     burst(unit.x, unit.y, unit.color, 12, 100);
     tone(280, 0.16, 'triangle', 0.04, 0, 640);
+    launcherOnLaunch(unit, dx / magnitude, dy / magnitude, power); // ランチャーパネルで待機中のキャラを反対方向へ同時発射
     updateUI();
   }
 
@@ -161,6 +163,7 @@
     unit.vx = 0;
     unit.vy = 0;
     separateFromAllies(unit);
+    launcherOnShotEnd(); // 最後に踏んだランチャーパネルへ移動（発射されたキャラの停止処理も）
     unit.superWallAttack=0;
     if (!state.enemies.some(enemy => enemy.alive)) {
       state.flarePillars=[];state.flareBursts=[];
@@ -209,8 +212,9 @@
     resetConvergenceWeakPoints();
     state.turn++;
     state.waveTurn++;
+    ultimateNextTurn();flipTypeBoosts();
     for(const e of state.enemies)if(e.counterExpiresAt!==undefined&&e.counterExpiresAt<=state.turn){e.counterEffects=[];delete e.counterExpiresAt;}
-    for(const e of state.enemies)if(e.defenseExpiresAt!==undefined&&e.defenseExpiresAt<=state.turn)e.defenseMultiplier=1;
+    for(const e of state.enemies)if(e.defenseExpiresAt!==undefined&&e.defenseExpiresAt<=state.turn){e.defDown=1;e.defenseMultiplier=1/(e.defUp||1);delete e.defenseExpiresAt;}
     state.activeUnit = (state.activeUnit + 1) % state.units.length;
     state.phase = 'ready';
     for(const u of state.units)if(hasAbility(u,'regen')){const healed=Math.min(300,state.maxHp-state.hp);state.hp+=healed;if(healed>0){floatingText(u.x,u.y-40,'REGEN +'+healed,'#35b981',14);ring(u.x,u.y,'#35b981',65,.5);}}
@@ -265,6 +269,7 @@
     const fragmentDrops=won?awardFragments():[];
     const clearResult=won?recordStageClear(state.stage):null;
     const clearMessage=clearResult && !clearResult.saved ? " ／ クリア記録・初回報酬の保存に失敗しました。再挑戦してください。" : clearResult?.first ? (stageRewardText(state.stage.id) ? " ／ 初回報酬："+stageRewardText(state.stage.id) : " ／ 初クリア！") : "";
+    const stoneMessage=clearResult?.saved&&clearResult.stones ? " ／ ストーン +"+clearResult.stones+"（所持 "+chipSave.gacha.stones+"）" : "";
     state.phase = won ? 'victory' : 'gameover';
     state.phaseTimer = -1;
     state.aiming = null;
@@ -273,7 +278,7 @@
     showOverlay({
       eyebrow: won ? 'MISSION COMPLETE' : 'TRY AGAIN',
       title: won ? '完璧な、軌道。' : '次の一撃に、可能性を。',
-      copy: won ? `${state.waves.length}つのウェーブを突破。${clearMessage} チップ：${chipDrops.length?chipDrops.map(chipName).join("、"):"ドロップなし"}${state.chipSaveFailed?"（保存に失敗しました）":""} ／ 友情の欠片：${fragmentDrops.length?fragmentDrops.map(fragmentLabel).join("、"):"ドロップなし"}${state.fragmentSaveFailed?"（欠片の保存に失敗しました）":""}` : '味方の上を通り抜けると友情コンボが発動。壁の反射を使って、次の軌道を見つけよう。',
+      copy: won ? `${state.waves.length}つのウェーブを突破。${clearMessage}${stoneMessage} チップ：${chipDrops.length?chipDrops.map(chipName).join("、"):"ドロップなし"}${state.chipSaveFailed?"（保存に失敗しました）":""} ／ 友情の欠片：${fragmentDrops.length?fragmentDrops.map(fragmentLabel).join("、"):"ドロップなし"}${state.fragmentSaveFailed?"（欠片の保存に失敗しました）":""}` : '味方の上を通り抜けると友情コンボが発動。壁の反射を使って、次の軌道を見つけよう。',
       stats: `SCORE ${String(state.score).padStart(6, '0')}　/　MAX ${state.maxCombo} HITS　/　${state.shotCount} SHOTS`,
       primary: 'もう一度プレイ', onPrimary: resetGame,
       secondary: 'フィールドを見る', onSecondary: () => { hideOverlay(); updateUI(); },

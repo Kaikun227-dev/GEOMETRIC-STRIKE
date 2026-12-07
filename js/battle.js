@@ -122,7 +122,7 @@
     const positions = FORMATION_POSITIONS[team.length] || FORMATION_POSITIONS[MAX_TEAM];
     return team.map((charId, i) => {
       const c = chipCharacter(CHAR_BY_ID[charId],team);
-      return { ...c, atk: c.atk + (stageSettings.powerBonus ? 3000 : 0), id: i, charId, x: positions[i][0], y: positions[i][1], r: UNIT_RADIUS, vx: 0, vy: 0, photons: 0 };
+      return { ...c, atk: c.atk + (stageSettings.powerBonus ? 3000 : 0), id: i, charId, ultimate: isUltimateCharacter(charId), x: positions[i][0], y: positions[i][1], r: UNIT_RADIUS, vx: 0, vy: 0, photons: 0 };
     });
   }
 
@@ -274,8 +274,12 @@
     } catch (_) {}
   }
 
+  let toneWindowStart=0,toneWindowCount=0;
   function tone(frequency, duration = 0.12, type = 'sine', volume = 0.045, delay = 0, endFrequency = frequency) {
     if (muted || !audioContext || audioContext.state !== 'running') return;
+    // 同時発音の上限：50ミリ秒の間に鳴らす音は8個まで（絨毯爆撃機などで大量の音が重なって重くなるのを防ぐ）v16
+    const nowMs=performance.now();if(nowMs-toneWindowStart>50){toneWindowStart=nowMs;toneWindowCount=0;}
+    if(++toneWindowCount>8)return;
     try {
       const oscillator = audioContext.createOscillator();
       const gain = audioContext.createGain();
@@ -325,8 +329,10 @@
     state.floats.push({ x, y, text, color, size, life: 0.95, max: 0.95 });
   }
 
+  // ストライクバーストの溜まる速度（1.0 = 従来）。現在は従来の半分。
+  const STRIKE_BURST_CHARGE_RATE = 0.5;
   function chargeSkill(amount) {
-    state.skillCharge = clamp(state.skillCharge + amount, 0, 100);
+    state.skillCharge = clamp(state.skillCharge + amount * STRIKE_BURST_CHARGE_RATE, 0, 100);
   }
 
   // ---------------------------------------------------------------------------
@@ -399,17 +405,21 @@
       else if(t.kind==='poison'&&enemy.poisonTurns>0){mult*=t.mult;if(kind!=='all')kind='poison';}
       else if(t.kind==='gravity'&&enemy.gravity){mult*=t.mult;if(kind!=='all')kind='gravity';}
       else if(t.kind==='first'&&state.firstTouchId!=null&&state.firstTouchId===enemy.id){mult*=t.mult;if(kind!=='all')kind='first';}
+      // バイタルキラー：敵の残りHP割合に比例（満タンで t.mult 倍、HP0に近いほど1倍）
+      else if(t.kind==='vital'&&enemy.maxHp>0){const m=1+(t.mult-1)*clamp(enemy.hp/enemy.maxHp,0,1);if(m>1.001){mult*=m;if(kind!=='all')kind='vital';}}
+      // フェイタルキラー（v19）：HPが50%未満の敵へ t.mult 倍
+      else if(t.kind==='fatal'&&enemy.maxHp>0&&enemy.hp<enemy.maxHp*FATAL_KILLER_HP_RATIO){mult*=t.mult;if(kind!=='all')kind='fatal';}
     }
     return {mult,kind};
   }
   function killerDamageColor(killer,shockKiller,friendship){
     if(killer.mult>1&&killer.kind==='all')return ['#348fe5','#9554dd','#ed63b5'];
     if(shockKiller)return '#30bce6';
-    if(killer.mult>1)return {gravity:'#348fe5',poison:'#a65bd3',first:'#e8553a'}[killer.kind]||(friendship?'#269e86':'#dc776c');
-    return friendship?'#269e86':'#dc776c';
+    if(killer.mult>1)return {gravity:'#348fe5',poison:'#a65bd3',first:'#e8553a',vital:KILLER_FX_COLORS.vital,fatal:KILLER_FX_COLORS.fatal}[killer.kind]||'#dc776c';
+    return '#dc776c'; // 友情のダメージ表記も直殴りと同じ色（v19 調整）
   }
   function killerEffect(enemy,k,friendship){
-    const color=k.kind==='poison'?'#a65bd3':k.kind==='gravity'?'#6a5fd6':k.kind==='all'?ALL_KILLER_COLORS[1]:'#e8553a';
+    const color=k.kind==='poison'?'#a65bd3':k.kind==='gravity'?'#6a5fd6':k.kind==='all'?ALL_KILLER_COLORS[1]:KILLER_FX_COLORS[k.kind]||'#e8553a';
     if(friendship){if((enemy.killerFxAt||-9)>state.clock-.25)return;enemy.killerFxAt=state.clock;if(k.kind==='all')for(const c of ALL_KILLER_COLORS)burst(enemy.x,enemy.y,c,3,150);else burst(enemy.x,enemy.y,color,8,150);return;}
     floatingText(enemy.x,enemy.y-enemy.r-58,'KILLER','#348fe5',15);
     ring(enemy.x,enemy.y,color,enemy.r+46,.4);if(k.kind==='all'){ALL_KILLER_COLORS.forEach((c,i)=>{ring(enemy.x,enemy.y,c,enemy.r+30+i*14,.35+i*.06);burst(enemy.x,enemy.y,c,6,230);});}else burst(enemy.x,enemy.y,color,16,230);state.shake=Math.max(state.shake,5);
@@ -419,14 +429,28 @@
     if(!owner||owner.id!==state.units[state.activeUnit]?.id)return 1;
     return 1+(state.waves[state.wave].enemyTouchMultiplier??state.stage.enemyTouchMultiplier??0)*(owner.enemyPowerContacts?.size||0);
   }
+  // 敵のダメージ表記（v19）：本家と同様に、同じ敵へのダメージは1つの数字に加算して表示する（3桁ごとに「,」）。
+  // 最後のヒットから DAMAGE_COUNTER.hold 秒で消え、次のヒットからまた0から数える。数字は敵の頭上に固定（update で敵に追従）。
+  // 色は最後のヒットの色（キラーの色・友情の色など）。共有ダメージ（HP共有・ダメージリンク・感電）は色を変えずに加算する。
+  const DAMAGE_COUNTER={hold:1.15,pop:.16,popScale:.35};
+  function addDamageCounter(enemy,amount,color,size,friendship){
+    let c=enemy.damageCounter;
+    if(!c||c.life<=0){
+      c={x:enemy.x,y:enemy.y-enemy.r-14,text:'0',color:color||'#dc776c',size,life:DAMAGE_COUNTER.hold,max:DAMAGE_COUNTER.hold,counter:true,enemy,total:0,pop:0};
+      state.floats.push(c);enemy.damageCounter=c;
+    }
+    c.total+=Math.max(0,amount);c.text=fmt(c.total);if(color)c.color=color;c.size=Math.max(c.size,size);
+    c.life=c.max=DAMAGE_COUNTER.hold;c.pop=1;
+  }
   function damageEnemy(enemy, amount, friendship = false, options = {}) {
-    if (!enemy.alive||(enemy.transparent&&!options.poisonTick)) return;
+    if (!enemy.alive||(enemy.transparent&&!options.poisonTick&&!options.throughStealth)) return; // throughStealth：透明化中の相手にも届くHP共有（S-3）
     // HP共有で他の敵から反映されたダメージ（sharedFrom）：倍率・弱点・キラーは再計算せず、受けたダメージ量をそのまま受ける。
     const shared=!!options.sharedFrom||!!options.poisonTick;
     if(!shared&&!friendship&&state.touchedAllies?.size)amount*=state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier??1;
     const owner=options.owner||state.damageOwner||(!friendship?state.units[state.activeUnit]:null);
     const weak=!shared&&hitsWeak(enemy,options.hit)&&(!enemy.weakPoint?.internal||friendship||owner&&isPiercing(owner));
     const multiplier=enemyWeakMultiplier(enemy);
+    if(!shared)amount*=ultimateDamageMultiplier(owner,enemy,friendship);
     const killer=shared?{mult:1,kind:null}:killerMultiplier(owner,enemy);
     if(!shared&&!friendship&&owner?.powerUpWalls?.size){
       amount*=powerUpWallMultiplier(owner);
@@ -437,6 +461,7 @@
     const linked = !options.poisonTick&&!options.linkShared&&!options.sharedFrom ? damageLinkTargets(enemy) : [];
     const damage = linked.length>1 ? Math.floor(preLinkDamage/linked.length)+(preLinkDamage%linked.length) : preLinkDamage;
     if (weak) { floatingText(enemy.x, enemy.y - enemy.r - 38, 'WEAK ×'+multiplier, '#c79816', 15); const point=weakPositions(enemy).find(w=>weakHitOverlaps(w,options.hit));ring(point.x,point.y,enemy.convergenceWeak?CONVERGENCE_COLORS[enemy.convergenceLevel??enemy.convergenceWeak.startLevel??0]:'#e1b327',36,.3); }
+    if(weak&&!friendship&&owner&&typeof ultimateWeakTouch==='function')ultimateWeakTouch(owner,enemy);
     if(killer.mult>1)killerEffect(enemy,killer,friendship);
     else if(!friendship&&!shared&&options.shockKiller)floatingText(enemy.x,enemy.y-enemy.r-58,'KILLER','#348fe5',15);
     const minimumHp = (enemy.cannotBeDefeated||enemy.sword||enemy.summoner) ? 1 : 0;
@@ -445,14 +470,16 @@
     enemy.flash = 0.15;
     if (!scoreDisabled()&&!enemy.hpShare?.length) state.score += actualDamage; // HP共有元の得点は、反映先の敵が受けたダメージ分に含める（二重加算しない）
     if(shared){
-      floatingText(enemy.x + (Math.random() - 0.5) * 28, enemy.y - enemy.r - 10, (options.poisonTick?'毒 −':'')+String(damage), options.poisonTick?'#a65bd3':options.shockTick?'#199ed2':'#6f8f3f', 20);
-      if(!options.shockTick){ring(enemy.x,enemy.y,'#7fae4f',enemy.r+22,.35);burst(enemy.x, enemy.y, '#9cc46a', 6, 90);}
+      // HP共有・ダメージリンク・感電の共有ダメージ：緑色の表示は廃止（v19）。通常のダメージと同じく、その敵のダメージ表記に加算する。
+      if(options.poisonTick)floatingText(enemy.x + (Math.random() - 0.5) * 28, enemy.y - enemy.r - 10, '毒 −'+fmt(damage), '#a65bd3', 20);
+      else addDamageCounter(enemy,damage,null,friendship?19:22,friendship);
+      if(!options.shockTick&&!options.poisonTick)burst(enemy.x, enemy.y, friendship ? '#65c6ae' : '#ee9187', 6, 90);
     }else{
       state.combo++;
       state.maxCombo = Math.max(state.maxCombo, state.combo);
       state.comboTime = 1.7;
       chargeSkill(options.charge !== undefined ? options.charge : friendship ? 4 : 3.5);
-      floatingText(enemy.x + (Math.random() - 0.5) * 28, enemy.y - enemy.r - 10, String(damage), killerDamageColor(killer,options.shockKiller,friendship), friendship ? 19 : 22);
+      addDamageCounter(enemy,damage,killerDamageColor(killer,options.shockKiller,friendship),friendship ? 19 : 22,friendship);
       burst(enemy.x, enemy.y, friendship ? '#65c6ae' : '#ee9187', 7, 95);
       tone(250 + Math.min(state.combo, 12) * 36, 0.085, 'triangle', 0.025, 0, 170);
     }
@@ -462,7 +489,7 @@
       const visited=options.shareVisited||new Set();visited.add(enemy.id);
       for(const target of selectEffectTargets(enemy.hpShare)){
         if(visited.has(target.id)||!target.alive)continue;
-        damageEnemy(target,damage,friendship,{...options,sharedFrom:enemy.id,shareVisited:visited,charge:0});
+        damageEnemy(target,damage,friendship,{...options,sharedFrom:enemy.id,shareVisited:visited,charge:0,throughStealth:!!enemy.shareThroughStealth});
       }
     }
     if (enemy.hp <= 0 && enemy.alive) { // HP共有の反映中に撤退済みなら、二重に撃破処理しない
@@ -475,6 +502,7 @@
       state.shake = Math.max(state.shake, enemy.boss ? 9 : 4);
       tone(150, 0.22, 'triangle', 0.04, 0, 45);
       rememberBest();
+      if(typeof ultimateEnemyDefeated==='function')ultimateEnemyDefeated(owner,enemy);
       resolveEnemyDefeat(enemy);
 
     }
@@ -492,6 +520,7 @@
   function damageTeam(amount, x, y, target = state.units.find(u => Math.hypot(u.x-x,u.y-y) < 1), options = {}) {
     if (['gameover', 'victory'].includes(state.phase)) return;
     if (stageSettings.invincible || amount === 0) return;
+    if (ultimateInvincible(target)) return;
     const damage = Math.max(1, Math.round(amount * (!options.poisonTick&&target?.battleStyle === 'balance' ? .8 : 1)));
     if(target?.barrierHp>0){
       target.barrierHp=Math.max(0,target.barrierHp-damage);
@@ -500,7 +529,9 @@
       floatingText(target.x,target.y-40,target.barrierHp?'バリア '+target.barrierHp:'バリア破壊','#379dbd',14);
       return;
     }
+    ultimateMarkDamaged(target);
     state.hp = Math.max(0, state.hp - damage);
+    if(state.hp>0)ultimateTeamDamaged();
     ring(x, y, '#eaa294', 65, 0.5);
     burst(x, y, '#ec998f', 8, 140);
     floatingText(x, y - 42, `−${damage}`, '#d87970', 22);
@@ -516,7 +547,7 @@
 // 感電・感電キラー・友情ブースト
 const tierBoost=(u,prefix)=>{for(const [suffix,m] of [['EL',3],['L',2.5],['M',2],['',1.5]])if(u?.abilities?.includes(prefix+suffix))return m;return 1;};
 const friendBoost=u=>tierBoost(u,'fb');
-const ELECTRIC_KINDS=new Set(['plasma','thunder','discharge','interference','oathSwords','plasmaBall']);
+const ELECTRIC_KINDS=new Set(['plasma','thunder','discharge','interference','oathSwords','plasmaBall','highPlasma']); // highPlasma：v19
 const baseElectricDamage=damageEnemy;
 damageEnemy=function(enemy,amount,friendship=false,options={}){
  const owner=options.owner||state.damageOwner||(!friendship?state.units[state.activeUnit]:null),alive=enemy.alive,hp=enemy.hp;

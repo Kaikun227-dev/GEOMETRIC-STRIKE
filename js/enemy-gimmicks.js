@@ -1,5 +1,5 @@
 'use strict';
-// 敵ギミックのデータ処理。targets は敵の key 配列、all、nonRestriction、または {group}。
+// 敵ギミックのデータ処理。targets は敵の key 配列、all、nonRestriction、nonSkull（ドクロ持ち以外）、または {group}。
 // 友情・爆風などの攻撃対象：生存していて、透明でなく、剣持ち敵（ダメージ無効）でもない敵。
 const targetable=e=>!!(e&&e.alive&&!e.transparent&&!e.sword);
 function createEnemyRuntime(enemy,index,wave){
@@ -37,6 +37,7 @@ function enemyRestrictionMultiplier(enemy,owner,friendship){
 function selectEffectTargets(selector){
   if(selector==='all')return state.enemies.slice();
   if(selector==='nonRestriction')return state.enemies.filter(e=>!e.restriction);
+  if(selector==='nonSkull')return state.enemies.filter(e=>!e.skullEffects?.length);
   if(selector&&typeof selector==='object'&&!Array.isArray(selector))return state.enemies.filter(e=>e.crossSkull===selector.group);
   const keys=new Set(Array.isArray(selector)?selector:selector?[selector]:[]);
   return state.enemies.filter(e=>keys.has(e.key)||keys.has(e.id));
@@ -73,7 +74,8 @@ function applyEnemyEffect(effect,source){
   if(effect.type==='reveal'){
     for(const e of selectEffectTargets(effect.targets)){e.transparent=false;e.startTransparent=false;e.stealthManaged=false;allowSpawnExit(e);}return;
   }
-  if(effect.type==='transparent'){for(const e of effect.targets?selectEffectTargets(effect.targets):[source])e.transparent=true;return;}
+  // keep：次のターン開始時に解除しない透明化（HP共有敵が毎ターンかけ直す。reveal で解除）
+  if(effect.type==='transparent'){for(const e of effect.targets?selectEffectTargets(effect.targets):[source]){if(!e.alive)continue;e.transparent=true;if(effect.keep)e.stealthManaged=true;}return;}
   if(effect.type==='counterShot'){
     const target=state.units[state.activeUnit];
     ring(source.x,source.y,'#d96f6b',120,.4);burst(source.x,source.y,'#d96f6b',12,125);
@@ -108,8 +110,16 @@ function applyEnemyEffect(effect,source){
     if(effect.type==='removeWeak'){
       e.weakPoint=null;
     }else if(effect.type==='defenseDown'){
-      e.defenseMultiplier=Math.max(e.defenseMultiplier||1,effect.multiplier??2);if(effect.durationTurns)e.defenseExpiresAt=Math.max(e.defenseExpiresAt||0,state.turn+effect.durationTurns+1);
-      if(e.alive){ring(e.x,e.y,'#9265b3',e.r+28,.6);floatingText(e.x,e.y-e.r-32,'DEF DOWN ×'+e.defenseMultiplier,'#8863ad',13);}
+      // 防御ダウンと防御アップは別々に持つ。後からかかった方で上書きする（等倍を挟まず、アップ中の敵もそのままダウンへ切り替わる）。
+      const down=e.defDown??Math.max(1,e.defenseMultiplier||1);
+      e.defUp=1;e.defDown=Math.max(down,effect.multiplier??2);
+      e.defenseMultiplier=e.defDown;if(effect.durationTurns)e.defenseExpiresAt=Math.max(e.defenseExpiresAt||0,state.turn+effect.durationTurns+1);
+      if(e.alive){ring(e.x,e.y,'#9265b3',e.r+28,.6);floatingText(e.x,e.y-e.r-32,'DEF DOWN ×'+(effect.multiplier??2),'#8863ad',13);}
+    }else if(effect.type==='defenseUp'){
+      // 防御アップも同様：かかっている防御ダウンを外し、そのままアップへ切り替える。
+      e.defDown=1;e.defUp=Math.max(e.defUp||1,effect.multiplier??2);delete e.defenseExpiresAt;
+      e.defenseMultiplier=1/e.defUp;
+      if(e.alive){ring(e.x,e.y,'#4f5e75',e.r+28,.6);floatingText(e.x,e.y-e.r-32,'DEF UP ×'+e.defUp,'#4a5a72',13);}
     }else if(effect.type==='grantWeak'){
       if(state.waves[state.wave].noWeakPoints??state.stage.noWeakPoints)continue;
       e.weakPoint={...(effect.angles?{angles:[...effect.angles]}:{}),angle:effect.angle??e.weakAngles?.[0]??Math.PI/2,internal:!!effect.internal,radius:effect.radius??(effect.internal?12:15)};e.weakStep=0;
@@ -220,8 +230,8 @@ function moveEnemy(enemy,attack){
   ring(enemy.x,enemy.y,'#7f8a97',enemy.r+30,.6);
 }
 function stageGimmickNamesRaw(stage){
-  const names=new Set(),map={powerUpWalls:'パワーアップウォール',throughWalls:'スルーウォール',damageLines:'ダメージライン',mines:'地雷',photons:'エナジーフォトン',gravity:'重力バリア',blocks:'ブロック',walls:'ダメージウォール',warps:'ワープ',boosts:'加速パネル',winds:'ウィンド',powerAreas:'パワーエリア',hearts:'ハートパネル',slowWalls:'減速壁',swords:'剣パネル',powerSwitches:'パワースイッチ',typePanels:'撃種変化パネル',transPanels:'透明パネル',containers:'フォトンコンテナ',barriers:'結界'};
-  const addEffect=e=>{if(e.type==='transparent')names.add('透明化');if(e.type==='heartPanel')names.add('ハートパネル');if(e.type==='revive')names.add('蘇生');if(e.type==='photons')names.add('エナジーフォトン');if(e.type==='defenseDown')names.add('防御ダウン（'+(e.multiplier??2)+'倍）');if(e.type==='grantWeak'){names.add('弱点付与');if(e.internal)names.add('内部弱点');}if(e.type==='moveWeak')names.add('弱点移動');};
+  const names=new Set(),map={powerUpWalls:'パワーアップウォール',throughWalls:'スルーウォール',damageLines:'ダメージライン',mines:'地雷',photons:'エナジーフォトン',gravity:'重力バリア',blocks:'ブロック',walls:'ダメージウォール',warps:'ワープ',boosts:'加速パネル',winds:'ウィンド',powerAreas:'パワーエリア',hearts:'ハートパネル',slowWalls:'減速壁',slowFloors:'減速床',swords:'剣パネル',powerSwitches:'パワースイッチ',typePanels:'撃種変化パネル',transPanels:'透明パネル',containers:'フォトンコンテナ',barriers:'結界',typeBoosts:'撃種加速パネル',launchers:'ランチャーパネル',poisonFog:'ウィンド'}; // poisonFog（敵の攻撃・毒霧）はギミック上ウィンド扱い
+  const addEffect=e=>{if(e.type==='transparent')names.add('透明化');if(e.type==='heartPanel')names.add('ハートパネル');if(e.type==='revive')names.add('蘇生');if(e.type==='photons')names.add('エナジーフォトン');if(e.type==='defenseDown')names.add('防御ダウン（'+(e.multiplier??2)+'倍）');if(e.type==='defenseUp')names.add('防御アップ（'+(e.multiplier??2)+'倍）');if(e.type==='grantWeak'){names.add('弱点付与');if(e.internal)names.add('内部弱点');}if(e.type==='moveWeak')names.add('弱点移動');};
   for(const wave of stage.waves){
     if(stage.underwater)names.add('水中');
     if(wave.allyTouchMultiplier??stage.allyTouchMultiplier)names.add('味方に触れると攻撃力アップ（'+(wave.allyTouchMultiplier??stage.allyTouchMultiplier)+'）');
@@ -254,11 +264,13 @@ function stageGimmickNamesRaw(stage){
   return [...names].filter(n=>!(stage.hideGimmicks||[]).includes(n));
 }
 // ステージ選択画面のギミック表示：赤（危険）→青（強化）→灰色（その他）の順に並べ、色分けする。
-const GIMMICK_TONE_RED=['ダメージウォール','重力バリア','地雷','ウィンド','減速壁','ダメージライン','フレアピラー','反射制限','貫通制限'];
-const GIMMICK_DEFAULT_RED_ORDER=['ダメージウォール','重力バリア','ワープ','地雷','ウィンド','ブロック','減速壁','ダメージライン','フレアピラー','反射制限','貫通制限'];
+// 防御アップは v16 から青文字（GIMMICK_TONE_BLUE）
+const GIMMICK_TONE_RED=['ダメージウォール','重力バリア','地雷','ウィンド','減速壁','ダメージライン','減速床','フレアピラー','反射制限','貫通制限'];
+const GIMMICK_DEFAULT_RED_ORDER=['ダメージウォール','重力バリア','ワープ','地雷','ウィンド','ブロック','減速壁','ダメージライン','減速床','フレアピラー','反射制限','貫通制限'];
 const GIMMICK_TONE_GREEN=['直殴り倍率アップ','弱点倍率アップ','フォトン倍率アップ','防御ダウン'];
-const GIMMICK_TONE_BLUE=['透明パネル','フォトンコンテナ','剣持ち敵','エナジーフォトン','パワーエリア','パワースイッチ','剣パネル','結界','HP共有','レーザージェネレーター','キューブ状態','触れた味方の数に応じて攻撃力アップ'];
-const GIMMICK_RED_BLOCK_STAGES=['3-5','6-2','8-5','10-1','10-6','6-EX'];
+const GIMMICK_TONE_BLUE=['防御アップ','撃種加速パネル','透明パネル','フォトンコンテナ','剣持ち敵','エナジーフォトン','パワーエリア','パワースイッチ','剣パネル','結界','HP共有','レーザージェネレーター','キューブ状態','触れた味方の数に応じて攻撃力アップ'];
+// ディープ第7層のブロックは v19 調整（ユーザー指定）で青文字に。
+const GIMMICK_RED_BLOCK_STAGES=['3-5','6-2','8-5','10-1','10-6','6-EX','11','13']; // '11'・'13'＝ディープ第11・13層
 // ワープは原則として赤（危険）。対策が不要な 3-2・8-2 だけ青（強化）で表示する。
 const GIMMICK_BLUE_WARP_STAGES=['3-2','8-2','10-EX'];
 function gimmickTone(name,stage){
@@ -285,10 +297,11 @@ function damageLinkTargets(source){
 // 同一位置への重複設置を避ける。範囲同士は重なり得るが、中心は離す。
 function spawnFlarePillars(spec={}){
  state.flarePillars??=[];
- const count=spec.count??(3+Math.floor(Math.random()*3)),r=spec.radius??125;
+ const count=spec.count??(spec.minCount!==undefined?spec.minCount+Math.floor(Math.random()*((spec.maxCount??spec.minCount)-spec.minCount+1)):3+Math.floor(Math.random()*3)),r=spec.radius??125;
  const units=[...state.units].sort(()=>Math.random()-.5),points=[];
  const add=p=>{if([...state.flarePillars,...points].some(q=>distance(p,q)<28))return false;points.push({...p,r,remaining:spec.pillarCount??1,damage:spec.flareDamage??15000});return true;};
- for(const u of units){if(points.length>=Math.min(2,count))break;add({x:u.x,y:u.y});}
+ // aimed：キャラの位置を狙う柱の数（既定2）。残りはランダムな位置。
+ for(const u of units){if(points.length>=Math.min(spec.aimed??2,count))break;add({x:u.x,y:u.y});}
  for(let n=0;points.length<count&&n<200;n++)add({x:FIELD.left+30+Math.random()*(FIELD.right-FIELD.left-60),y:FIELD.top+30+Math.random()*(FIELD.bottom-FIELD.top-60)});
  state.flarePillars.push(...points);
 }

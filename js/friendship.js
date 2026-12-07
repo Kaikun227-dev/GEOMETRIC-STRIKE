@@ -596,7 +596,15 @@ function drawNewFriendship(e){
 // Poison: refresh, never stack. Enemy DOT runs after the player shot; ally DOT after enemy attacks.
 function applyPoison(target,ally=false){
   if(!target||(!ally&&(!target.alive||target.sword||target.transparent))||(ally&&stageSettings.invincible))return;
-  target.poisonTurns=2;floatingText(target.x,target.y-target.r-28,'毒 2T','#9954c5',13);ring(target.x,target.y,'#a66bd6',target.r+15,.4);
+  if(ally&&target.poisonTurns>0&&target.poisonDamage>ALLY_POISON_DAMAGE)return; // 猛毒中は通常の毒で上書きしない
+  target.poisonTurns=2;if(ally)target.poisonDamage=ALLY_POISON_DAMAGE;floatingText(target.x,target.y-target.r-28,'毒 2T','#9954c5',13);ring(target.x,target.y,'#a66bd6',target.r+15,.4);
+}
+// 猛毒（味方専用）：毒の上位互換。毎ターン終了時に damage（毒霧は1500）を受ける。重ねがけせず、かかり直すとターン数を戻す。
+const ALLY_POISON_DAMAGE=200;
+function applySeverePoison(unit,damage=1500,turns=2){
+  if(!unit||stageSettings.invincible)return;
+  unit.poisonTurns=turns;unit.poisonDamage=Math.max(damage,ALLY_POISON_DAMAGE);
+  floatingText(unit.x,unit.y-unit.r-30,'猛毒 '+turns+'T','#27358f',14);ring(unit.x,unit.y,'#3346b0',unit.r+18,.45);
 }
 function tickEnemyPoison(){
   for(const e of state.enemies){if(!e.alive||!(e.poisonTurns>0))continue;
@@ -604,7 +612,7 @@ function tickEnemyPoison(){
   }
 }
 function tickAllyPoison(){
-  for(const u of state.units){if(!(u.poisonTurns>0))continue;u.poisonTurns--;damageTeam(200,u.x,u.y,u,{poisonTick:true});if(state.phase==='gameover')break;}
+  for(const u of state.units){if(!(u.poisonTurns>0))continue;u.poisonTurns--;damageTeam(u.poisonDamage??ALLY_POISON_DAMAGE,u.x,u.y,u,{poisonTick:true});if(!u.poisonTurns)u.poisonDamage=ALLY_POISON_DAMAGE;if(state.phase==='gameover')break;}
 }
 function spawnPoisonAttack(side,source,f,damage){
   const o={...f,damage,color:'#a561d4',poison:true};
@@ -644,10 +652,11 @@ function drawSonicCannon(e){
   }
   ctx.restore();
 }
-function drawPoisonStatus(x,y,r,turns){
-  if(!(turns>0))return;ctx.save();ctx.fillStyle='#a85ad0';ctx.strokeStyle='#e5bbff';ctx.lineWidth=1.5;
-  for(let i=0;i<3;i++){const a=(state.clock||0)*1.6+i*TAU/3;ctx.beginPath();ctx.arc(x+Math.cos(a)*(r+6),y+Math.sin(a)*(r+6)-8,3+i,0,TAU);ctx.fill();ctx.stroke();}
-  ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('毒 '+turns+'T',x,y+r+16);ctx.restore();
+// severe=猛毒（群青色の泡・「猛毒」表記）
+function drawPoisonStatus(x,y,r,turns,severe=false){
+  if(!(turns>0))return;ctx.save();ctx.fillStyle=severe?'#2b3a9c':'#a85ad0';ctx.strokeStyle=severe?'#9fb0ff':'#e5bbff';ctx.lineWidth=1.5;
+  for(let i=0;i<(severe?4:3);i++){const a=(state.clock||0)*1.6+i*TAU/(severe?4:3);ctx.beginPath();ctx.arc(x+Math.cos(a)*(r+6),y+Math.sin(a)*(r+6)-8,3+i,0,TAU);ctx.fill();ctx.stroke();}
+  ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText((severe?'猛毒 ':'毒 ')+turns+'T',x,y+r+16);ctx.restore();
 }
 // Five cinematic friendships. Timelines use absolute timestamps so skipped frames do not lose hits.
 const RESONANCE_KINDS=['interference','dimensionRift','astralPress','blastHoming','oathSwords'];
@@ -1141,6 +1150,7 @@ drawNewFriendship=function(e){
 // Reflection rings
 // ===========================================================================
 const REFLECTION_RING_INTERVAL=.24;
+const REFLECTION_RING_SCALE=1.35; // リングの大きさ（見た目・当たり判定とも）。v19 調整で 1→1.35
 const COSMIC_KINDS=['reflectionRing'];
 NEW_COMBOS.push(...COSMIC_KINDS);
 const cosmicSpawnPrevious=spawnNewFriendship;
@@ -1151,8 +1161,9 @@ spawnNewFriendship=function(owner,f,carrier,damage){
   queueEffect(e);return true;
 };
 function cosmicRingSegment(e,b,from){
-  for(const enemy of livingTargets())if(enemyGap(enemy,from,b)<=12){const hit={from,to:{x:b.x,y:b.y},radius:12};if(b.contacts.has(enemy.id)){weakFollowUp(b.contacts,enemy,e.damage,hit,{owner:e.owner});continue;}b.contacts.add(enemy.id);damageEnemy(enemy,e.damage,true,{owner:e.owner,hit});weakFollowMark(b.contacts,enemy,hit);}
-  for(const id of b.contacts){const enemy=state.enemies.find(n=>n.id===id);if(!enemy||!targetable(enemy)||enemyGap(enemy,b,b)>14)b.contacts.delete(id);}
+  const R=12*REFLECTION_RING_SCALE;
+  for(const enemy of livingTargets())if(enemyGap(enemy,from,b)<=R){const hit={from,to:{x:b.x,y:b.y},radius:R};if(b.contacts.has(enemy.id)){weakFollowUp(b.contacts,enemy,e.damage,hit,{owner:e.owner});continue;}b.contacts.add(enemy.id);damageEnemy(enemy,e.damage,true,{owner:e.owner,hit});weakFollowMark(b.contacts,enemy,hit);}
+  for(const id of b.contacts){const enemy=state.enemies.find(n=>n.id===id);if(!enemy||!targetable(enemy)||enemyGap(enemy,b,b)>R+2)b.contacts.delete(id);}
 }
 function moveCosmicRing(e,b,dt){
   let travel=1050*dt;
@@ -1190,11 +1201,12 @@ drawNewFriendship=function(e){
   if(!COSMIC_KINDS.includes(e.type))return cosmicDrawPrevious(e);
   ctx.save();
   if(e.type==='reflectionRing'){
+    const k=REFLECTION_RING_SCALE;
     for(const b of e.rings){
-      ctx.strokeStyle=e.color;ctx.lineWidth=6;ctx.globalAlpha=.25;ctx.beginPath();ctx.arc(b.x,b.y,15,0,TAU);ctx.stroke();
-      ctx.globalAlpha=.95;ctx.lineWidth=3;ctx.beginPath();ctx.arc(b.x,b.y,11,0,TAU);ctx.stroke();
-      ctx.strokeStyle='#fff';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(b.x,b.y,8,e.age*5,e.age*5+Math.PI*1.6);ctx.stroke();
-      ctx.globalAlpha=.3;ctx.strokeStyle=e.color;ctx.beginPath();ctx.arc(b.x-b.dx*18,b.y-b.dy*18,7,0,TAU);ctx.stroke();
+      ctx.strokeStyle=e.color;ctx.lineWidth=6*k;ctx.globalAlpha=.25;ctx.beginPath();ctx.arc(b.x,b.y,15*k,0,TAU);ctx.stroke();
+      ctx.globalAlpha=.95;ctx.lineWidth=3*k;ctx.beginPath();ctx.arc(b.x,b.y,11*k,0,TAU);ctx.stroke();
+      ctx.strokeStyle='#fff';ctx.lineWidth=1.4*k;ctx.beginPath();ctx.arc(b.x,b.y,8*k,e.age*5,e.age*5+Math.PI*1.6);ctx.stroke();
+      ctx.globalAlpha=.3;ctx.strokeStyle=e.color;ctx.beginPath();ctx.arc(b.x-b.dx*18*k,b.y-b.dy*18*k,7*k,0,TAU);ctx.stroke();
     }ctx.restore();return;
   }
   ctx.restore();
@@ -1243,7 +1255,7 @@ updateNewFriendship=function(e,dt){
   for(const offset of [-CARPET_BOMB.laneSpacing,0,CARPET_BOMB.laneSpacing]){
    const p={x:e.start.x+e.dx*e.bombAt-e.dy*offset,y:e.start.y+e.dy*e.bombAt+e.dx*offset};
    if(p.x<FIELD.left||p.x>FIELD.right||p.y<FIELD.top||p.y>FIELD.bottom)continue;
-   withDamageOwner(e.owner,()=>spawnExplosion('ally',p,livingTargets(),{radius:CARPET_BOMB.radius,maxHits:1,damage:e.damage,color:e.color}));
+   withDamageOwner(e.owner,()=>spawnExplosion('ally',p,livingTargets(),{radius:CARPET_BOMB.radius,maxHits:1,damage:e.damage,color:e.color,soundGap:.08}));
   }
   e.bombAt+=48;
  }

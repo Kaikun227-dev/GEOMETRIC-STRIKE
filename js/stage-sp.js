@@ -90,10 +90,96 @@ const stageS2={id:'S-2',category:'special',name:'蒼炎に繋がれた星炉',al
    ][a.mid?0:i-4];
    const extra={r:a.boss?90:77,shape:a.boss?'polygon':'circle',sides:a.boss?8:0,weakEnabled:false,damageLink:true,...(point[2]?{gravity:point[2]*.94}:{}),...(i>=6?{startTransparent:true,stealthManaged:true}:{})};
    const attacks=[...patterns,c7Attack('allRangeBullet',{count:a.mid?100:200,countdown:4,interval:3}),c8Mines(8,1,3)];
-   enemies.push(a.mid?c7Mid('mid',...special1Point(point),34000000,[],attacks,extra):c7Boss('蒼炎王',...special1Point(point),[54000000,76000000,84600000][i-5],'#d2b663',attacks,extra));
+   enemies.push(a.mid?c7Mid('mid',...special1Point(point),34000000,[],attacks,extra):c7Boss('蒼炎王',...special1Point(point),[54000000,78000000,99900000][i-5],'#d2b663',attacks,extra));
   }
   const crossSkulls=i>=6?[{id:'reveal',members:enemies.filter(e=>e.key.startsWith(i===6?'gold-':'gray-')).map(e=>e.key),effects:[{type:'retreat',targets:purpleKeys},{type:'reveal',targets:['boss']},{type:'summon',keys:reserves.map(e=>e.key)}]}]:[];
   return {name:a.name,step:'SPECIAL / '+(i+1),...(a.boss?{bossPhase:i-4}:{}),enemies,reserves,crossSkulls,gimmicks:{}};
  })};
 STAGES.push(stageS2);STAGE_BY_ID[stageS2.id]=stageS2;STAGE_DIFFICULTIES['S-2']=6;
 
+
+// ===========================================================================
+// スペシャル S-3（旧 stage-sp3.js。v17で統合）
+// ===========================================================================
+// スペシャル：S-3（ランチャーパネル初登場）。
+// ギミック：ダメージウォール（4面）・ワープ・反射制限・貫通制限・ランチャーパネル・撃種加速パネル・撃種変化パネル・HP共有・防御ダウン（3）・直殴り倍率アップ（5）。
+// 座標はユーザーの設計図（画像のピクセル座標）をそのまま書き、各エリアの白枠（box）から盤面（FIELD 28〜592 × 28〜712）へ換算する。
+// 設計図の記号：
+//   赤い敵＝通常敵 / 紫の敵＝蘇生敵（2ターンごとに他の敵を2体蘇生） / 緑の敵＝HP共有敵（中ボス・ボスとHP共有し、毎ターン中ボス・ボスを透明化）
+//   水色の丸＝反射制限 / 灰色の丸＝貫通制限 / 黄色の丸＝中ボス・ボスの弱点（複数はターンごとに交互、中央は内部弱点）
+//   赤・青の四角＝撃種加速パネル / ピンクの四角＝ランチャーパネル / 青とオレンジの斜め四角＝撃種変化パネル
+//   小さい丸（紫・青・紺）＝ワープ。同じ色の2つが1組（ワープの描画色の順：紫→青→紺）。
+// 制限敵以外（通常・蘇生・HP共有・中ボス・ボス）は四角で描く。HP は仮の値（v15で全体を約4割に下方修正）。
+const S3_BOX={L1:[7,10,586,750],R1:[755,10,585,750],L2:[9,8,587,750],R2:[758,8,585,750],L3:[5,5,586,752],R3:[752,5,586,752],L4:[9,10,587,752],R4:[758,10,585,752]};
+const s3Point=(box,[x,y],r=0)=>{const [bx,by,bw,bh]=S3_BOX[box];
+ return [clamp(28+(x-bx)/bw*564,28+r,592-r),clamp(28+(y-by)/bh*684,28+r,712-r)];};
+const S3_UP=-Math.PI/2,S3_DOWN=Math.PI/2,S3_LEFT=Math.PI,S3_RIGHT=0;
+// mob=通常敵, revive=蘇生敵, share=HP共有敵, reflect=反射制限（水色）, pierce=貫通制限（灰）, red/blue=撃種加速パネル, launch=ランチャー, type=撃種変化, warp=[紫ペア,青ペア,紺ペア]
+const special3Layouts=[
+ {name:'射出の序章',box:'L1',mob:[[296,115],[69,334],[532,334]],revive:[[72,115],[532,115]],share:[],reflect:[],pierce:[],
+  red:[[183,244],[404,423]],blue:[[404,244],[183,423]],launch:[],type:[],warp:[[[183,536],[514,494]],[[287,328],[287,498]],[[72,475],[401,537]]]},
+ {name:'反転するランチャー',box:'R1',mob:[[1039,378]],revive:[[1209,134],[847,647]],share:[],reflect:[[847,126],[1274,386]],pierce:[[817,376],[1209,645]],
+  red:[[1039,272],[927,377]],blue:[[1157,377],[1039,481]],launch:[[1037,106],[905,518],[1170,522]],type:[],warp:[[[1290,58],[1043,702]],[[934,196],[1039,594]],[[790,47],[1125,196]]]},
+ {name:'双撃の中核',box:'L2',mob:[],revive:[],share:[],reflect:[[94,92],[510,661]],pierce:[[510,92],[94,661]],
+  mid:{at:[292,364],angles:[S3_UP,S3_DOWN]},
+  red:[[172,241],[414,243]],blue:[[172,486],[414,486]],launch:[],type:[[56,365],[545,375]],warp:[[[203,81],[379,636]],[[379,81],[289,541]],[[293,175],[203,635]]]},
+ {name:'翠の共有陣',box:'R2',mob:[[913,218],[916,538]],revive:[],share:[[870,108],[1225,283],[1225,484],[870,652]],reflect:[],pierce:[],
+  mid:{at:[1132,383],angles:[S3_RIGHT]},
+  red:[[1298,386]],blue:[[990,72],[990,678]],launch:[[1257,188],[813,379],[1257,603]],type:[[1094,50],[916,379],[1095,718]],warp:[[[1044,236],[1275,671]],[[1150,175],[1059,551]],[[1266,120],[1164,617]]]},
+ {name:'制限の回廊',box:'L3',mob:[],revive:[],share:[],reflect:[[186,171],[411,308],[186,445],[411,582]],pierce:[[411,171],[186,308],[411,445],[186,582]],
+  red:[[298,383]],blue:[[43,280],[548,480]],launch:[[546,243],[45,521]],type:[[45,156],[548,590]],warp:[[[298,72],[298,468]],[[297,186],[299,586]],[[298,303],[299,703]]]},
+ {name:'射出王・三点の弱点',box:'R3',mob:[],revive:[],share:[[870,412],[1209,416]],reflect:[[837,126],[1239,684]],pierce:[[1240,130],[837,684]],
+  boss:{at:[1045,222],angles:[S3_UP,S3_LEFT,S3_RIGHT]},
+  red:[[932,527],[1164,527]],blue:[[1045,47]],launch:[],type:[[808,524],[1287,524]],warp:[[[798,272],[1293,272]],[[891,272],[1112,643]],[[1203,272],[972,641]]]},
+ {name:'射出王・蘇生の包囲',box:'L4',mob:[],revive:[[499,131],[124,656]],share:[],reflect:[[224,131],[224,550]],pierce:[[82,329],[478,404]],
+  boss:{at:[398,560],angles:[S3_RIGHT,S3_DOWN]},
+  red:[[403,62],[563,560]],blue:[[68,564],[400,725]],launch:[[75,94],[545,274],[267,686]],type:[[371,272],[128,468]],warp:[[[185,276],[506,670]],[[248,352],[565,724]],[[103,163],[310,434]]]},
+ {name:'射出王・内なる核',box:'R4',mob:[[871,96],[1217,656]],revive:[],share:[[1213,100],[875,646]],reflect:[[808,366]],pierce:[[1291,366]],
+  boss:{at:[1055,362],internal:true},
+  red:[[1278,204],[1203,367]],blue:[[903,363],[833,525]],launch:[[1056,176],[1053,578]],type:[[1053,65],[797,174],[1292,580],[1055,710]],warp:[[[1166,234],[939,483]],[[958,139],[1160,586]],[[1125,68],[968,660]]]}
+];
+const S3_SQUARE={shape:'square',sides:4};
+const S3_ATTACKS=[
+ [c7Attack('homing',{count:6,mult:.16,countdown:1,interval:2}),c7Attack('reflectCross',{bounces:2,mult:.16,countdown:2,interval:3}),c7Attack('meteor',{count:4,mult:.18,countdown:3,interval:3})],
+ [c7Attack('pierce',{count:6,mult:.17,countdown:1,interval:2}),c7Attack('dropBomb',{count:3,radius:100,mult:.18,countdown:2,interval:3}),c7Attack('spread',{ways:16,volleys:2,mult:.12,countdown:3,interval:3})],
+ [c7Attack('reflectLaser',{bounces:2,mult:.18,countdown:1,interval:2}),c7Attack('poisonSpread',{mult:.11,countdown:2,interval:3}),c7Attack('wayLaser',{count:12,hits:2,width:24,mult:.14,countdown:3,interval:3})],
+ [c7Attack('homing',{count:8,mult:.17,countdown:1,interval:2}),c7Attack('plusLaser',{hits:2,mult:.18,countdown:2,interval:3}),c7Attack('meteor',{count:6,mult:.18,countdown:3,interval:3})],
+ [c7Attack('wayLaser',{count:16,hits:2,width:24,mult:.14,countdown:1,interval:3}),c7Attack('dropBomb',{count:4,radius:100,mult:.18,countdown:2,interval:3}),c7Attack('poisonBomb',{mult:.18,radius:200,maxHits:2,countdown:3,interval:3})]
+];
+// ランページ（64方向のいずれかへ極太レーザーを順に。反射しない）：中ボス10本・ボス20本（v14）
+// S-3はスクランブルに近いテンポで、約0.085秒ごとにレーザーを放つ。
+const S3_RAMPAGE={mid:c7Attack('rampage',{count:10,gap:.085,countdown:2,interval:3}),boss:c7Attack('rampage',{count:20,gap:.045,countdown:2,interval:3})};
+const stageS3={id:'S-3',category:'special',name:'射出する撃種の迷宮',directMultiplier:10,
+ gimmickOrder:['ダメージウォール','ワープ','反射制限','貫通制限','ランチャーパネル','撃種加速パネル','撃種変化パネル','HP共有','防御ダウン（3倍）','直殴り倍率アップ（5倍）'],
+ hint:'ランチャーパネル初登場：踏んだキャラは停止後に最後に踏んだランチャーパネルへ移動し、次のターン手番キャラと同時に反対方向へ発射される（1回だけ）。発射されたキャラも友情を発動でき、パネルを踏め、敵を殴れる。紫の敵は2ターンごとに制限敵を含む他の敵を2体蘇生。緑のHP共有敵を全て倒すとクロスドクロでボスの防御が3倍ダウン。ボス2は紫の蘇生敵を全て倒しても同じ防御ダウンが発動する。水色＝反射制限、灰色＝貫通制限。中ボス・ボスはランページ（周囲64方向のいずれかへ反射しない極太レーザーを順に放つ。中ボス10本・ボス20本）を使う。ダメージウォール4面・直殴り倍率5倍。',
+ waves:special3Layouts.map((a,i)=>{
+  const P=(p,r=0)=>s3Point(a.box,p,r);
+  const enemies=[],shareKeys=a.share.map((_,j)=>'share-'+j),reviveKeys=a.revive.map((_,j)=>'revive-'+j),target=a.mid?'mid':a.boss?'boss':null;
+  const mob=(key,n,p,hp,extra={})=>c8Mob(key,n,...P(p,42),hp,{...S3_SQUARE,r:42,weakEnabled:false,...extra});
+  enemies.push(...a.mob.map((p,j)=>mob('mob-'+j,i+j,p,40000+i*25000,{tint:'#e2787a'})));
+  enemies.push(...a.revive.map((p,j)=>mob('revive-'+j,j,p,60000+i*20000,{tint:'#b28adc',...(i===6?{crossSkull:'reviveSeal'}:{}),
+   attacks:[{kind:'revive',targets:'others',skipRestricted:false,limit:2,countdown:2,interval:2},c7Attack('spread',{ways:8,volleys:1,mult:.12,countdown:1,interval:3})]})));
+  // 制限敵自身の蘇生攻撃は外すが、紫の敵の蘇生対象には制限敵も含める。
+  const restrict=(kind,list)=>list.map((p,j)=>{const e=c7Restrict(kind+'-'+j,kind,i+j,...P(p,38),[],70000);return {...e,attacks:e.attacks.filter(a=>a.kind!=='revive')};});
+  enemies.push(...restrict('reflect',a.reflect),...restrict('pierce',a.pierce));
+  // HP共有敵：受けたダメージを中ボス／ボスにも与える（透明化中でも届く）。毎ターン中ボス／ボスを透明化し直す。
+  enemies.push(...a.share.map((p,j)=>mob(shareKeys[j],j,p,[60000,60000,80000,100000][Math.min(3,i-3)]||60000,{tint:'#58893a',
+   hpShare:[target],shareThroughStealth:true,retreatWhenShareDead:true,crossSkull:'shareSeal',
+   attacks:[{kind:'effect',countdown:1,interval:1,effects:[{type:'transparent',targets:[target],keep:true}]},c7Attack('homing',{count:3,mult:.15,countdown:2,interval:3})]})));
+  // 中ボス・ボスは最初は透明ではない。HP共有敵の攻撃（毎ターン終了時の透明化）によってのみ透明になる（v14）
+  const stealth={};
+  const weak=b=>b.internal?{weakEnabled:true,internalWeak:true,weakRadius:16}:{weakEnabled:true,weakAngles:b.angles,weakPoint:{angle:b.angles[0],radius:16}};
+  if(a.mid)enemies.push(c7Mid('mid',...P(a.mid.at,86),i===2?840000:1540000,[a.mid.angles[0]],[...S3_ATTACKS[i===2?0:1],S3_RAMPAGE.mid],{...S3_SQUARE,r:86,tint:'#c44a4a',...weak(a.mid),...stealth}));
+  if(a.boss)enemies.push(c7Boss('射出王',...P(a.boss.at,100),[2160000,2680000,3250000][i-5],'#8f3a12',[...S3_ATTACKS[i-3],S3_RAMPAGE.boss],{...S3_SQUARE,r:100,...weak(a.boss),...stealth}));
+  const crossSkulls=[
+   ...(shareKeys.length?[{id:'shareSeal',members:shareKeys,effects:[{type:'reveal',targets:[target]},{type:'defenseDown',targets:[target],multiplier:3}]}]:[]),
+   ...(i===6?[{id:'reviveSeal',members:reviveKeys,effects:[{type:'defenseDown',targets:['boss'],multiplier:3}]}]:[])
+  ];
+  const panel=(list,extra={})=>list.map(p=>{const [x,y]=P(p,27);return {x,y,r:27,...extra};});
+  const warps=a.warp.map(pair=>pair.map(p=>P(p,22)));
+  return {name:a.name,step:'SPECIAL / '+(i+1),...(a.boss?{bossPhase:i-4}:{}),enemies,crossSkulls,
+   gimmicks:{walls:['top','right','bottom','left'].map(s=>c6Wall(s,600)),warps:c7Warps(...warps),
+    typeBoosts:[...panel(a.red,{color:'red'}),...panel(a.blue,{color:'blue'})],
+    ...(a.launch.length?{launchers:panel(a.launch)}:{}),...(a.type.length?{typePanels:panel(a.type)}:{})}};
+ })};
+STAGES.push(stageS3);STAGE_BY_ID[stageS3.id]=stageS3;STAGE_DIFFICULTIES['S-3']=6;

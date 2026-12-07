@@ -1,0 +1,185 @@
+'use strict';
+// ガチャ（v18）：ストーン・排出テーブル・ガチャ産キャラ・ピックアップ・天井・ガチャ画面をこのファイルで管理する。
+// index.html では progression.js の直前に読み込む（progression.js の読み込み中に isCharacterUnlocked が呼ばれ、ガチャのセーブが先に必要なため）。
+// progression.js からは isGachaCharacter / stageClearStones / STONE_FIRST_CLEAR を使い、
+// チップ生成（progression.js 末尾）は chipSave.gacha.shards と gachaWalletHTML を使う。
+
+// ---------------------------------------------------------------------------
+// 設定・保存
+// ---------------------------------------------------------------------------
+// ガチャ・ストーンの保存（v18）。チップ・クリア記録と同じセーブに入れ、報酬の二重取りや部分保存を防ぐ。
+// ガチャ産キャラ：ここに id を足すだけで排出対象・ピックアップ候補・編成の並び（通常の次）に反映され、キャラ枠12%を等分する。
+const GACHA_CHARACTER_IDS=['chronos','horizon','caliber','recurve','gauss','vector','argus','apogee','nacre','duplex','triton','courser','citadel','ricochet','yakumo','masamune'];
+const GACHA_COST=5;                 // 1回あたりのストーン（10回で50）
+const GACHA_PITY=50;                // 50回ごとにピックアップ（なければ全ガチャキャラ）から1体確定
+const GACHA_PICKUP_MAX=4;
+const GACHA_PICKUP_WEIGHT=3;        // キャラ枠12%の中で、ピックアップ1体はそれ以外の3倍出やすい
+const GACHA_TABLE=[
+ {kind:'shard',label:'チップの欠片',rate:.50},
+ {kind:'chip0',label:'各種チップ（等級）',rate:.20,tier:0},
+ {kind:'chip1',label:'各種チップ（M）',rate:.12,tier:1},
+ {kind:'chip2',label:'各種チップ（L）',rate:.06,tier:2},
+ {kind:'character',label:'各種キャラ',rate:.12}
+];
+const CHIP_SHARD_RANGE=[3,8];       // チップの欠片1回分の個数（均等）
+const GACHA_DUPLICATE_SHARDS=50;    // 入手済みのキャラが出たら、チップの欠片この個数に変換
+const STONE_FIRST_CLEAR=5;          // 全ステージ共通の初クリア報酬
+// クリアごとの報酬（初クリア時も初クリア報酬と別に貰える）：ノーマル第8〜10章（EX含む）1個、スペシャル2個。
+function stageClearStones(stage){
+ if(stage.category==='special')return 2;
+ const chapter=parseInt(stage.id);
+ return !stage.category&&chapter>=8&&chapter<=10?1:0;
+}
+{
+ const saved=chipSave.gacha||{},count=n=>Number.isSafeInteger(n)&&n>0?n:0;
+ chipSave.gacha={stones:count(saved.stones),shards:count(saved.shards),pulls:count(saved.pulls),pity:count(saved.pity)%GACHA_PITY,
+  owned:Object.fromEntries(Object.entries(saved.owned||{}).filter(([id,n])=>GACHA_CHARACTER_IDS.includes(id)&&count(n))),
+  pickup:[...new Set(Array.isArray(saved.pickup)?saved.pickup:[])].filter(id=>GACHA_CHARACTER_IDS.includes(id)).slice(0,GACHA_PICKUP_MAX),
+  firstStones:[...new Set(Array.isArray(saved.firstStones)?saved.firstStones:[])].filter(id=>STAGE_BY_ID[id])};
+}
+const isGachaCharacter=id=>GACHA_CHARACTER_IDS.includes(id);
+
+// ---------------------------------------------------------------------------
+// 抽選・ストーン
+// ---------------------------------------------------------------------------
+const gachaRateText=r=>(r*100).toFixed(3).replace(/\.?0+$/,'')+'%';
+function gachaCharacterRates(pickup=chipSave.gacha.pickup){
+ const rate=GACHA_TABLE.find(t=>t.kind==='character').rate,weight=id=>pickup.includes(id)?GACHA_PICKUP_WEIGHT:1,total=GACHA_CHARACTER_IDS.reduce((n,id)=>n+weight(id),0);
+ return GACHA_CHARACTER_IDS.map(id=>({id,rate:rate*weight(id)/total,pickup:pickup.includes(id)}));
+}
+function pickGachaEntry(entries,random){let r=random()*entries.reduce((n,e)=>n+e.rate,0);for(const e of entries){r-=e.rate;if(r<0)return e;}return entries.at(-1);}
+const pickGachaIndex=(length,random)=>Math.min(length-1,Math.floor(random()*length));
+// 1回分の抽選（天井カウントもここで進める）。保存はしない。
+function rollGachaItem(random=Math.random){
+ const g=chipSave.gacha;g.pulls++;g.pity++;
+ if(g.pity>=GACHA_PITY){g.pity=0;const pool=g.pickup.length?g.pickup:GACHA_CHARACTER_IDS;return {type:'character',id:pool[pickGachaIndex(pool.length,random)],pity:true};}
+ const entry=pickGachaEntry(GACHA_TABLE,random);
+ if(entry.kind==='shard')return {type:'shard',amount:CHIP_SHARD_RANGE[0]+pickGachaIndex(CHIP_SHARD_RANGE[1]-CHIP_SHARD_RANGE[0]+1,random)};
+ if(entry.kind==='character')return {type:'character',id:pickGachaEntry(gachaCharacterRates(),random).id};
+ const kinds=Object.keys(CHIP_TYPES);return {type:'chip',key:kinds[pickGachaIndex(kinds.length,random)]+':'+entry.tier};
+}
+function pullGacha(count,random=Math.random){
+ const g=chipSave.gacha,cost=count*GACHA_COST;
+ if(!Number.isInteger(count)||count<1)return {error:'回数が正しくありません。'};
+ if(g.stones<cost)return {error:'ストーンが足りません（必要 '+cost+' ／ 所持 '+g.stones+'）。'};
+ const previousBag={...chipSave.bag},previousGacha=structuredClone(g),results=[];
+ g.stones-=cost;
+ for(let i=0;i<count;i++){
+  const item=rollGachaItem(random);
+  if(item.type==='shard')g.shards+=item.amount;
+  else if(item.type==='chip')chipSave.bag[item.key]=(chipSave.bag[item.key]||0)+1;
+  else if(g.owned[item.id]){item.duplicate=true;item.amount=GACHA_DUPLICATE_SHARDS;g.shards+=item.amount;}
+  else g.owned[item.id]=1;
+  results.push(item);
+ }
+ if(!saveChips()){chipSave.bag=previousBag;chipSave.gacha=previousGacha;return {error:'保存できませんでした。ストーンは消費していません。'};}
+ return {results};
+}
+function setGachaPickup(ids){
+ const next=[...new Set(ids)].filter(isGachaCharacter);
+ if(next.length>GACHA_PICKUP_MAX)return false;
+ const previous=chipSave.gacha.pickup;chipSave.gacha.pickup=next;
+ if(!saveChips()){chipSave.gacha.pickup=previous;return false;}
+ return true;
+}
+// クリア済みなのに初クリアのストーンを受け取っていないステージ（ガチャ追加前のクリアなど）
+function uncollectedFirstClearStages(){return chipSave.progress.cleared.filter(id=>STAGE_BY_ID[id]&&!chipSave.gacha.firstStones.includes(id));}
+function collectFirstClearStones(){
+ const ids=uncollectedFirstClearStages();if(!ids.length)return 0;
+ const previous=structuredClone(chipSave.gacha);
+ chipSave.gacha.firstStones.push(...ids);chipSave.gacha.stones+=ids.length*STONE_FIRST_CLEAR;
+ if(!saveChips()){chipSave.gacha=previous;return -1;}
+ return ids.length*STONE_FIRST_CLEAR;
+}
+
+// ---------------------------------------------------------------------------
+// 画面
+// ---------------------------------------------------------------------------
+let gachaTab='pull',gachaResults=[];
+function gachaWalletHTML(extra=''){
+ const g=chipSave.gacha;
+ return `<span>ストーン<strong>${fmt(g.stones)}</strong></span><span>チップの欠片<strong>${fmt(g.shards)}</strong></span>${extra}`;
+}
+function gachaCharacterChip(c){return `<span class="roster-avatar" style="${colorVars(c.color)}">${shapeHTML(c)}</span>`;}
+function gachaItemHTML(item){
+ if(item.type==='shard')return `<li class="gacha-item is-shard"><span class="gacha-item-mark">◆</span><span>チップの欠片<small>×${item.amount}</small></span></li>`;
+ if(item.type==='chip'){const tier=+item.key.split(':')[1];return `<li class="gacha-item is-chip tier-${tier}"><span class="gacha-item-mark">${CHIP_GRADE_NAMES[tier]}</span><span>${escapeHTML(chipName(item.key))}<small>${escapeHTML(chipDescription(item.key))}</small></span></li>`;}
+ const c=CHAR_BY_ID[item.id];
+ return `<li class="gacha-item is-character" style="${colorVars(c.color)}">${gachaCharacterChip(c)}<span>${escapeHTML(c.name)}<small>${escapeHTML(c.kana)}${item.pity?' ／ 天井':''}${item.duplicate?' ／ 入手済み → チップの欠片×'+item.amount:' ／ NEW'}</small></span></li>`;
+}
+function gachaPullHTML(){
+ const g=chipSave.gacha,pickup=g.pickup;
+ return `<div class="gacha-actions">${[1,10].map(n=>`<button type="button" class="primary-button" data-gacha-pull="${n}"${g.stones<n*GACHA_COST?' disabled':''}>${n}回引く<span>ストーン ${n*GACHA_COST}</span></button>`).join('')}</div>
+  ${gachaResults.length?`<section class="panel-block gacha-results"><div class="section-label"><h3>前回の結果</h3><span class="tag">${gachaResults.length}回</span></div><ol>${gachaResults.map(gachaItemHTML).join('')}</ol></section>`:''}
+  <section class="panel-block gacha-pickup"><div class="section-label"><h3>ピックアップ</h3><span class="tag">選択中 ${pickup.length} / ${GACHA_PICKUP_MAX}</span></div>
+  <p class="screen-sub">選んだキャラはキャラ枠（${gachaRateText(GACHA_TABLE.find(t=>t.kind==='character').rate)}）の中で出やすくなります。${GACHA_PITY}回ごとにピックアップから1体確定（未選択なら全ガチャキャラからランダム）。</p>
+  <div class="gacha-pickup-list">${GACHA_CHARACTER_IDS.map(id=>{const c=CHAR_BY_ID[id],on=pickup.includes(id),owned=g.owned[id]||0;return `<label class="gacha-pickup-card${on?' is-on':''}" style="${colorVars(c.color)}"><input type="checkbox" data-gacha-pickup="${id}"${on?' checked':''}${!on&&pickup.length>=GACHA_PICKUP_MAX?' disabled':''}>${gachaCharacterChip(c)}<span>${escapeHTML(c.name)}<small>${escapeHTML(c.kana)} ／ ${owned?'入手済み':'未所持'}</small></span></label>`;}).join('')}</div></section>`;
+}
+function gachaRatesHTML(){
+ const kinds=Object.keys(CHIP_TYPES),chars=gachaCharacterRates();
+ return `<section class="panel-block gacha-rates"><div class="section-label"><h3>排出率</h3><span class="tag">1回 ストーン${GACHA_COST}</span></div>
+  <table><thead><tr><th>種類</th><th>確率</th><th>内容</th></tr></thead><tbody>${GACHA_TABLE.map(t=>`<tr><th>${t.label}</th><td>${gachaRateText(t.rate)}</td><td>${t.kind==='shard'?CHIP_SHARD_RANGE[0]+'〜'+CHIP_SHARD_RANGE[1]+'個（各個数は均等）':t.kind==='character'?GACHA_CHARACTER_IDS.length+'体（ピックアップ分を下に表示）':kinds.length+'種類から均等（各 '+gachaRateText(t.rate/kinds.length)+'）'}</td></tr>`).join('')}</tbody></table>
+  <p class="screen-sub">${GACHA_PITY}回引くごとに、その回はピックアップから1体確定（ピックアップなしなら全ガチャキャラから均等）。天井までの回数は10連をまたいで数えます。入手済みのキャラが出た場合（天井を含む）は、チップの欠片×${GACHA_DUPLICATE_SHARDS}に変換されます。</p></section>
+  <section class="panel-block gacha-rates"><div class="section-label"><h3>キャラ</h3><span class="tag">ピックアップは他の${GACHA_PICKUP_WEIGHT}倍</span></div>
+  <table><tbody>${chars.map(({id,rate,pickup})=>{const c=CHAR_BY_ID[id];return `<tr><th>${gachaCharacterChip(c)} ${escapeHTML(c.name)} <small>${escapeHTML(c.kana)}</small>${pickup?' <b class="gacha-badge">PICK UP</b>':''}</th><td>${gachaRateText(rate)}</td></tr>`;}).join('')}</tbody></table></section>
+  <section class="panel-block gacha-rates"><div class="section-label"><h3>チップ</h3><span class="tag">${kinds.length}種類</span></div>
+  <table><thead><tr><th>チップ</th>${[0,1,2].map(t=>'<th>'+CHIP_GRADE_NAMES[t]+'</th>').join('')}</tr></thead><tbody>${kinds.map(k=>`<tr><th>${escapeHTML(CHIP_TYPES[k].name)}</th>${[0,1,2].map(t=>'<td>'+gachaRateText(GACHA_TABLE.find(e=>e.tier===t).rate/kinds.length)+'</td>').join('')}</tr>`).join('')}</tbody></table></section>`;
+}
+// 演出：結果の最高レアに合わせた色で結晶が光り、カードが1枚ずつめくれる。タップ／スキップで即表示。
+const gachaRarity=item=>item.type==='character'?4:item.type==='chip'?1+Number(item.key.split(':')[1]):0;
+const GACHA_RARITY_CLASS=['shard','grade','m','l','character'];
+function gachaCardHTML(item,i){
+ const rarity=GACHA_RARITY_CLASS[gachaRarity(item)],c=item.type==='character'?CHAR_BY_ID[item.id]:null;
+ const icon=c?`<span class="gacha-card-avatar">${shapeHTML(c,'big')}</span>`:`<span class="gacha-card-mark">${item.type==='shard'?'◆':CHIP_GRADE_NAMES[+item.key.split(':')[1]]}</span>`;
+ const name=c?escapeHTML(c.name):item.type==='shard'?'チップの欠片':escapeHTML(chipName(item.key));
+ const sub=c?escapeHTML(c.kana)+(item.duplicate?' ／ 入手済み → 欠片×'+item.amount:' ／ NEW')+(item.pity?' ／ 天井':''):item.type==='shard'?'×'+item.amount:'チップ';
+ return `<li class="gacha-card is-${rarity}" style="--i:${i};${c?colorVars(c.color):''}"><span class="gacha-card-inner">${icon}<strong>${name}</strong><small>${sub}</small></span></li>`;
+}
+let gachaShowTimer=null;
+function revealGacha(){clearTimeout(gachaShowTimer);$('gacha-show').classList.remove('is-summoning');$('gacha-show').classList.add('is-revealed');}
+function playGachaShow(results){
+ const top=Math.max(...results.map(gachaRarity)),show=$('gacha-show');
+ show.className='gacha-show is-summoning top-'+GACHA_RARITY_CLASS[top];
+ show.innerHTML=`<h2 id="gacha-dialog-title" class="gacha-show-title">${results.length}回ガチャ</h2>
+  <div class="gacha-summon" aria-hidden="true"><span class="gacha-rays"></span><span class="gacha-crystal"></span><span class="gacha-ring"></span></div>
+  <ol class="gacha-cards${results.length>1?' is-multi':''}">${results.map(gachaCardHTML).join('')}</ol>
+  <div class="gacha-show-actions"><button type="button" class="outline-button" data-gacha-skip>スキップ</button><button type="button" class="primary-button" data-gacha-close>閉じる</button></div>`;
+ $('gacha-dialog').showModal();
+ const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ if(reduce){revealGacha();show.classList.add('is-skipped');return;}
+ gachaShowTimer=setTimeout(revealGacha,top>=4?2200:top>=3?1700:1300);
+}
+$('gacha-dialog').addEventListener('click',event=>{
+ const show=$('gacha-show');
+ if(event.target.closest('[data-gacha-close]')){$('gacha-dialog').close();return;}
+ if(event.target.closest('[data-gacha-skip]')||show.classList.contains('is-summoning')){revealGacha();show.classList.add('is-skipped');}
+});
+$('gacha-dialog').addEventListener('close',()=>clearTimeout(gachaShowTimer));
+function renderGacha(){
+ const pending=uncollectedFirstClearStages().length;
+ $('gacha-wallet').innerHTML=gachaWalletHTML(`<span>天井まで<strong>あと${GACHA_PITY-chipSave.gacha.pity}回</strong></span><button type="button" class="outline-button" id="gacha-collect"${pending?'':' disabled'}>ストーンを一括習得${pending?'（+'+pending*STONE_FIRST_CLEAR+'）':''}</button>`);
+ $('gacha-tabs').innerHTML=[['pull','ガチャ'],['rates','確率詳細']].map(([key,label])=>`<button type="button" class="outline-button" data-gacha-tab="${key}" aria-pressed="${key===gachaTab}">${label}</button>`).join('');
+ $('gacha-body').innerHTML=gachaTab==='rates'?gachaRatesHTML():gachaPullHTML();
+}
+$('formation-gacha').addEventListener('click',()=>showScreen('gacha'));
+$('gacha-back').addEventListener('click',()=>showScreen('formation'));
+$('gacha-tabs').addEventListener('click',event=>{const b=event.target.closest('[data-gacha-tab]');if(!b)return;gachaTab=b.dataset.gachaTab;renderGacha();setText('gacha-status','');});
+$('gacha-wallet').addEventListener('click',event=>{
+ if(!event.target.closest('#gacha-collect'))return;
+ const got=collectFirstClearStones();renderGacha();
+ setText('gacha-status',got>0?'クリア済みステージの初クリア報酬として、ストーンを'+got+'個受け取りました。':got<0?'保存できませんでした。もう一度お試しください。':'受け取れるストーンはありません。');
+});
+$('gacha-body').addEventListener('change',event=>{
+ const box=event.target.closest('[data-gacha-pickup]');if(!box)return;
+ const ids=[...$('gacha-body').querySelectorAll('[data-gacha-pickup]:checked')].map(el=>el.dataset.gachaPickup);
+ const ok=setGachaPickup(ids);renderGacha();
+ setText('gacha-status',ok?'':'ピックアップを変更できませんでした（最大'+GACHA_PICKUP_MAX+'体）。');
+});
+$('gacha-body').addEventListener('click',event=>{
+ const b=event.target.closest('[data-gacha-pull]');if(!b||b.disabled)return;
+ const result=pullGacha(Number(b.dataset.gachaPull));
+ if(result.results)gachaResults=result.results;
+ renderGacha();
+ if(result.results)playGachaShow(result.results);
+ setText('gacha-status',result.error||(result.results.some(item=>item.type==='character'&&!item.duplicate)?'新しいキャラを入手しました。編成に加えられます。':''));
+});
