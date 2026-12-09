@@ -321,7 +321,7 @@
     {id:'laplace',name:'LAPLACE',kana:'ラプラス',shape:'laplaceEye',color:'#4a6fd1',replacementImage:'images/lap_ball.png',type:'反射 / パワー',hp:4800,atk:1450,speed:270,
       friendship:{kind:'shockSplit',power:300,count:3}},
     {id:'anastasia',name:'ANASTASIA',kana:'アナスタシア',shape:'anastasiaCrown',color:'#5fb6e6',replacementImage:'images/anas_ball.png',type:'貫通 / 砲撃',hp:4200,atk:1200,speed:320,
-      friendship:{kind:'allLaser',power:260}},
+      friendship:{kind:'allLaser',power:312}},
     {id:'mirai',name:'MIRAI',kana:'ミライ',shape:'miraiStar',color:'#55c968',replacementImage:'images/mirai_ball.png',type:'貫通 / バランス',hp:4400,atk:1240,speed:345,
       friendship:{kind:'reflectionRing',power:280}},
     {id:'montecristo',name:'MONTECRISTO',kana:'モンテクリスト',shape:'monteRose',color:'#a8324a',replacementImage:'images/monte_ball.png',type:'貫通 / バランス',hp:4400,atk:1230,speed:345,
@@ -330,7 +330,7 @@
       friendship:{kind:'growMoon',power:150}},
     // v26e：風神＆雷神（アルティメット・S-4報酬）。ステータス・形・色・威力は仮
     {id:'fujin',name:'FUJIN & RAIJIN',kana:'風神＆雷神',shape:'furaiDrum',color:'#55aad4',replacementImage:'images/hurai_ball.png',type:'反射 / 砲撃',hp:4600,atk:1280,speed:320,
-      friendship:{kind:'raijinDrum',power:240}}
+      friendship:{kind:'raijinDrum',power:264}}
   ];
   // CHARACTERSと同じ順に並べる
   const SECONDARIES = {

@@ -31,11 +31,12 @@ function isStageUnlocked(id) {
 function isCharacterUnlocked(id) { return !!CHAR_BY_ID[id] && (isChipExchangeCharacter(id) ? chipSave.gacha.exchanged.includes(id) : isGachaCharacter(id) ? (chipSave.gacha.owned[id]||0) > 0 : (!CHARACTER_UNLOCKS[id] || isStageCleared(CHARACTER_UNLOCKS[id]))); }
 function characterUnlockText(id) { return isChipExchangeCharacter(id) ? 'チップの欠片'+CHIP_EXCHANGE_COSTS[id]+'で交換' : isGachaCharacter(id) ? 'ガチャで入手' : STAGE_BY_ID[CHARACTER_UNLOCKS[id]]?.category==='deep' ? 'ディープ'+STAGE_BY_ID[CHARACTER_UNLOCKS[id]].name+'クリアで解放' : CHARACTER_UNLOCKS[id] + 'クリアで解放'; }
 function stageReward(id) {
-  if(id==='S-4'&&STAGE_BY_ID[id])return {expansions:0,character:'fujin',stones:30}; // v23：初回クリア報酬はストーン×30（初クリア共通の5個とは別）。v26e：風神＆雷神も
-  if(id==='S-3'&&STAGE_BY_ID[id])return {expansions:0,character:'arcana',chips:{'soul:2':3}};
+  // スペシャルの初クリアはこの報酬とは別に、共通の初クリア報酬ストーン×10（gacha.js の STONE_FIRST_CLEAR_SPECIAL）
+  if(id==='S-4'&&STAGE_BY_ID[id])return {expansions:0,character:'fujin',stones:50}; // v23：ストーン×30 → 12/09 ユーザー指定で×50。v26e：風神＆雷神も
+  if(id==='S-3'&&STAGE_BY_ID[id])return {expansions:0,character:'arcana',shards:300}; // 12/09 ユーザー指定：魂吸収L×3 → チップの欠片×300
   if(id==='S-2'&&STAGE_BY_ID[id])return {expansions:0,character:'philosophia',chips:{'weak:2':3}};
   if(id==='S-1'&&STAGE_BY_ID[id])return {expansions:0,character:'maestro',chips:{'friend:2':3}};
-  if(id==='10'&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,character:'plumeria'};
+  if(id==='10'&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,character:'plumeria',stones:50}; // ストーン×50（12/09 ユーザー指定）
   if (!STAGE_BY_ID[id] || !id.endsWith('-EX')) return null;
   const chapter = Number(id.split('-')[0]);
   return {myCharacter:chapter<=4?MY_CHARACTER_IDS[chapter-1]:null,expansions: chapter <= 3 ? 2 : chapter <= 6 ? 3 : chapter <= 9 ? 4 : 5,
@@ -43,10 +44,12 @@ function stageReward(id) {
 }
 function stageRewardText(id) {
   const reward = stageReward(id);
-  return reward ? [reward.expansions ? `拡張 ×${reward.expansions}` : '', reward.character ? CHAR_BY_ID[reward.character].kana : '', reward.chips ? Object.entries(reward.chips).map(([key,n])=>chipName(key)+' ×'+n).join(' ／ ') : '', reward.myCharacter ? CHAR_BY_ID[reward.myCharacter].kana : '', reward.stones ? `ストーン ×${reward.stones}` : ''].filter(Boolean).join(' ／ ') : '';
+  // スペシャルは共通の初クリア報酬ストーン（×10）も合わせて表示する（12/09）
+  const stones=(reward?.stones||0)+(STAGE_BY_ID[id]?.category==='special'?firstClearStones(STAGE_BY_ID[id]):0);
+  return reward ? [reward.expansions ? `拡張 ×${reward.expansions}` : '', reward.character ? CHAR_BY_ID[reward.character].kana : '', reward.chips ? Object.entries(reward.chips).map(([key,n])=>chipName(key)+' ×'+n).join(' ／ ') : '', reward.myCharacter ? CHAR_BY_ID[reward.myCharacter].kana : '', stones ? `ストーン ×${stones}` : '', reward.shards ? `チップの欠片 ×${reward.shards}` : ''].filter(Boolean).join(' ／ ') : '';
 }
 // Clear flags, reward quantities and migration markers are saved atomically.
-const SPECIAL_CLEAR_BONUSES={'S-1':{key:'friend:2',marker:'specialFriendL'},'S-2':{key:'weak:2',marker:'specialWeakL'},'S-3':{key:'soul:2',marker:'specialSoulL'}};
+const SPECIAL_CLEAR_BONUSES={'S-1':{key:'friend:2',marker:'specialFriendL'},'S-2':{key:'weak:2',marker:'specialWeakL'}}; // S-3 の魂吸収L×3は12/09にチップの欠片×300へ変更
 function grantSpecialClearBonus(id='S-1') {
  const bonus=SPECIAL_CLEAR_BONUSES[id];
  if(!bonus||!isStageCleared(id)||chipSave.progress[bonus.marker])return true;
@@ -61,18 +64,19 @@ function recordStageClear(stage) {
  if(stage.maker||!isStageUnlocked(stage.id))return {first:false,saved:true,stones:0,shards:0};
  const stones=stageClearStones(stage),shards=rollClearShards(stage); // shards：クリアごとのチップの欠片（v26。gacha.js）
  if(isStageCleared(stage.id)){
+  const marked=!chipSave.gacha.firstShards.includes(stage.id);if(marked)chipSave.gacha.firstShards.push(stage.id); // 一括入手（chip-forge.js）の対象から外す
   chipSave.gacha.stones+=stones;chipSave.gacha.shards+=shards;
-  if(!saveChips()){chipSave.gacha.stones-=stones;chipSave.gacha.shards-=shards;return {first:false,saved:false,stones:0,shards:0};}
+  if(!saveChips()){chipSave.gacha.stones-=stones;chipSave.gacha.shards-=shards;if(marked)chipSave.gacha.firstShards.pop();return {first:false,saved:false,stones:0,shards:0};}
   return {first:false,saved:grantSpecialClearBonus(stage.id),stones,shards};
  }
  const previousBag={...chipSave.bag},previousProgress=structuredClone(chipSave.progress),previousGacha=structuredClone(chipSave.gacha),reward=stageReward(stage.id);
  chipSave.progress.cleared.push(stage.id);
- const rewardStones=reward?.stones||0;
- chipSave.gacha.firstStones.push(stage.id);chipSave.gacha.stones+=STONE_FIRST_CLEAR+stones+rewardStones;chipSave.gacha.shards+=shards;
+ const rewardStones=reward?.stones||0,rewardShards=reward?.shards||0,firstStones=firstClearStones(stage);
+ chipSave.gacha.firstStones.push(stage.id);chipSave.gacha.firstShards.push(stage.id);chipSave.gacha.stones+=firstStones+stones+rewardStones;chipSave.gacha.shards+=shards+rewardShards;
  if(reward?.expansions)chipSave.bag.expand=(chipSave.bag.expand||0)+reward.expansions;
  if(reward?.chips){for(const [key,n] of Object.entries(reward.chips))chipSave.bag[key]=(chipSave.bag[key]||0)+n;chipSave.progress[SPECIAL_CLEAR_BONUSES[stage.id].marker]=true;}
  if(!saveChips()){chipSave.bag=previousBag;chipSave.progress=previousProgress;chipSave.gacha=previousGacha;return {first:false,saved:false,stones:0,shards:0};}
- return {first:true,saved:true,stones:STONE_FIRST_CLEAR+stones+rewardStones,shards};
+ return {first:true,saved:true,stones:firstStones+stones+rewardStones,shards:shards+rewardShards};
 }
 
 loadMyCharacters();

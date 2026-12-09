@@ -35,7 +35,8 @@ function chipExchangeHTML(){
 let forgeKind=Object.keys(CHIP_TYPES)[0],forgeTier=0;
 function renderChipForge(){
  const g=chipSave.gacha,key=forgeKind+':'+forgeTier,cost=CHIP_FORGE_COST[forgeTier];
- $('chipforge-wallet').innerHTML=gachaWalletHTML();
+ const pending=uncollectedClearShardStages().length;
+ $('chipforge-wallet').innerHTML=gachaWalletHTML(`<button type="button" class="outline-button" id="chipforge-collect"${pending?'':' disabled'}>チップの欠片を一括入手${pending?'（'+pending+'ステージ分）':''}</button>`);
  $('chipforge-body').innerHTML=`<section class="panel-block chipforge-form"><div class="section-label"><h3>生成するチップ</h3><span class="tag">${CHIP_GRADE_NAMES.map((n,t)=>n+' '+CHIP_FORGE_COST[t]).join(' ／ ')}</span></div>
   <div class="mycharacters-types"><label>種類<select id="chipforge-kind">${Object.entries(CHIP_TYPES).map(([k,d])=>`<option value="${k}"${k===forgeKind?' selected':''}>${escapeHTML(d.name)}</option>`).join('')}</select></label>
   <label>ランク<select id="chipforge-tier">${CHIP_GRADE_NAMES.map((n,t)=>`<option value="${t}"${t===forgeTier?' selected':''}>${n}（欠片 ${CHIP_FORGE_COST[t]}）</option>`).join('')}</select></label></div>
@@ -44,6 +45,12 @@ function renderChipForge(){
 }
 $('formation-chipforge').addEventListener('click',()=>showScreen('chipforge'));
 $('chipforge-back').addEventListener('click',()=>showScreen('formation'));
+// チップの欠片の一括入手（v26k）：クリア済みで欠片を受け取っていないステージの分をまとめて受け取る（gacha.js の collectClearShards）
+$('chipforge-wallet').addEventListener('click',event=>{
+ if(!event.target.closest('#chipforge-collect'))return;
+ const got=collectClearShards();renderChipForge();
+ setText('chipforge-status',got>0?'クリア済みステージの分として、チップの欠片を'+got+'個受け取りました。':got<0?'保存できませんでした。もう一度お試しください。':'受け取れるチップの欠片はありません。');
+});
 $('chipforge-body').addEventListener('change',event=>{
  if(event.target.id==='chipforge-kind')forgeKind=event.target.value;
  else if(event.target.id==='chipforge-tier')forgeTier=Number(event.target.value);

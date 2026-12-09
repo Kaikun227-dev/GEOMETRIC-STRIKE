@@ -2306,7 +2306,7 @@ drawNewFriendship=function(e){
 // 定義（名前・説明）は data.js の FRIENDSHIP_KINDS。色は全て発動キャラの色。
 // ボムスロー：手番キャラが動いている間、発動キャラから手番キャラの今の位置へ interval 秒ごとにドロップボムを投げ続ける（最大 max 個）。
 //   ボムは既存のドロップボム（attacks.js の dropBomb：放物線で飛んで着地で爆発）をそのまま使う。
-const BOMB_THROW={interval:.22,max:12,radius:140,maxHits:3};
+const BOMB_THROW={interval:.45,max:12,radius:140,maxHits:3};
 // 全敵レーザー：画面上の全ての敵へ、それぞれの敵を通って壁まで届く貫通レーザーを放つ。ticks 回（gap 秒ごと）ダメージ。
 const ALL_LASER={width:20,ticks:3,gap:.12,life:.5};
 // 十字ウォールミサイル：上下左右の4方向へウォールミサイル（既存の trident の処理）。
@@ -2465,13 +2465,16 @@ drawNewFriendship=function(e){
 // 雷神の太鼓（感電友情・誘発可能）：発動キャラのまわりに三つ巴の鼓を4つ出す。そのショットの間、手番キャラが壁に触れる度に鼓が共鳴し、
 // 「壁に触れた位置」と「発動キャラの位置」にスパーク型の爆発を起こす。発動キャラの位置の爆発は、爆発が起こる度に範囲が大きくなる。
 // 爆発は味方の友情を誘発する（発動キャラ自身は除く）。感電の抽選は他の感電友情と同じ（1回の発動につき敵1体ごとに1回・50%）。
-const RAIJIN_DRUM={wallRadius:150,baseRadius:140,grow:50,maxRadius:440,maxHits:2,blastLife:.55,orbit:30,drum:15};
+// wallRadius：壁に触れた位置の爆発（大きさは固定）。発動キャラの位置の爆発は baseRadius から爆発ごとに grow ずつ大きくなる。
+// powerStep：手番キャラが壁に触れる度に、爆発の威力が+2%（加算。12/09 ユーザー指定）
+const RAIJIN_DRUM={powerStep:.02,wallRadius:150,baseRadius:140,grow:50,maxRadius:440,maxHits:2,blastLife:.55,orbit:30,drum:15};
 // 風神の風車：手番キャラに風車を付与。手番キャラの速度が trigger 以下になると風車が爆発（周囲にダメージ＋ホーミング12発）し、
 // 手番キャラを加速させる（通常の加速＝2倍に、さらに add スピード）。速度の単位はキャラのスピード値と同じ
 // （最大に引っ張った時の発射速度がスピード値×unit px/秒なので、px/秒 ÷ unit で換算）。
-const FUJIN_WINDMILL={trigger:50,add:300,unit:11,radius:220,maxHits:3,homing:12,homingMult:.35};
+const FUJIN_WINDMILL={trigger:50,add:150, // add：12/09 ユーザー指定で300→150
+  unit:11,radius:220,maxHits:3,homing:12,homingMult:.35};
 // 風神＆雷神のショットスキル：停止後、画面全体に電撃を3回（威力420・感電属性）
-const FUJIN_STORM={power:420,strikes:3,gap:.16,flash:.22,bolts:7}; // 12/09 ユーザー指定：素早く3回・キャラカラー・軽く
+const FUJIN_STORM={power:420,strikes:3,gap:.08,flash:.22,bolts:7}; // 12/09 ユーザー指定：素早く3回・キャラカラー・軽く
 const V26E_KINDS=['raijinDrum','fujinWindmill','fujinStorm'];
 NEW_COMBOS.push(...V26E_KINDS);
 ELECTRIC_KINDS.add('raijinDrum');ELECTRIC_KINDS.add('fujinStorm');
@@ -2504,7 +2507,7 @@ function raijinSparkBlast(e,x,y,radius){
   for(const en of v19Living()){
     const gap=enemyGap(en,{x,y},{x,y});if(gap>radius)continue;
     const hits=Math.max(1,Math.min(RAIJIN_DRUM.maxHits,Math.ceil((1-gap/radius)*RAIJIN_DRUM.maxHits)));
-    for(let h=0;h<hits&&en.alive;h++)damageEnemy(en,e.damage,true,{owner:e.owner,charge:.3,hit:{x,y,radius}});
+    for(let h=0;h<hits&&en.alive;h++)damageEnemy(en,e.damage*(1+RAIJIN_DRUM.powerStep*e.resonance),true,{owner:e.owner,charge:.3,hit:{x,y,radius}});
   }
   for(const ally of state.units)if(ally!==e.owner&&!e.induced.has(ally.id)&&Math.hypot(ally.x-x,ally.y-y)<=radius+ally.r){e.induced.add(ally.id);friendshipBlast(ally);}
   e.blasts.push({x,y,r:radius,age:0,seed:Math.random()*TAU});
@@ -2569,7 +2572,11 @@ updateNewFriendship=function(e,dt){
   e.timer-=dt;e.flash=Math.max(0,e.flash-dt/FUJIN_STORM.flash);
   if(e.done<FUJIN_STORM.strikes&&e.timer<=0){
     e.timer+=FUJIN_STORM.gap;e.done++;e.flash=1;e.jitterAt=state.clock;e.bolts=fujinStormBolts(e);
-    for(const en of v19Living())damageEnemy(en,e.damage,true,{owner:e.owner,charge:.3});
+    for(const en of v19Living()){
+      const weak=weakPositions(en)[0];
+      const hit=weak?weak:{x:en.x,y:en.y,radius:en.r};
+      damageEnemy(en,e.damage,true,{owner:e.owner,charge:.3,hit:{x:hit.x,y:hit.y,radius:hit.r||en.r}});
+    }
     state.shake=Math.max(state.shake,9);tone(90,.3,'sawtooth',.05,0,40);tone(1800,.12,'square',.03,0,300);
   }
   return e.done<FUJIN_STORM.strikes||e.flash>0;

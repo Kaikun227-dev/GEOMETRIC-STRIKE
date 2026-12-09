@@ -24,6 +24,8 @@ const GACHA_TABLE=[
 const CHIP_SHARD_RANGE=[3,8];       // チップの欠片1回分の個数（均等）
 const GACHA_DUPLICATE_SHARDS=50;    // 入手済みのキャラが出たら、チップの欠片この個数に変換
 const STONE_FIRST_CLEAR=5;          // 全ステージ共通の初クリア報酬
+const STONE_FIRST_CLEAR_SPECIAL=10; // スペシャルステージの初クリア報酬（12/09 ユーザー指定で5→10）
+const firstClearStones=stage=>stage?.category==='special'?STONE_FIRST_CLEAR_SPECIAL:STONE_FIRST_CLEAR;
 // クリアごとの報酬（初クリア時も初クリア報酬と別に貰える）：ノーマル第8〜10章（EX含む）1個、スペシャル2個。
 function stageClearStones(stage){
  if(stage.category==='special')return 2;
@@ -46,6 +48,7 @@ const isChipExchangeCharacter=id=>Object.hasOwn(CHIP_EXCHANGE_COSTS,id);
   owned:Object.fromEntries(Object.entries(saved.owned||{}).filter(([id,n])=>GACHA_CHARACTER_IDS.includes(id)&&count(n))),
   pickup:[...new Set(Array.isArray(saved.pickup)?saved.pickup:[])].filter(id=>GACHA_CHARACTER_IDS.includes(id)).slice(0,GACHA_PICKUP_MAX),
   firstStones:[...new Set(Array.isArray(saved.firstStones)?saved.firstStones:[])].filter(id=>STAGE_BY_ID[id]),
+  firstShards:[...new Set(Array.isArray(saved.firstShards)?saved.firstShards:[])].filter(id=>STAGE_BY_ID[id]), // v26k：クリア時のチップの欠片を受け取ったステージ（一括入手用）
   exchanged:[...new Set(Array.isArray(saved.exchanged)?saved.exchanged:[])].filter(isChipExchangeCharacter)}; // v26：チップ交換で入手したキャラ
 }
 const isGachaCharacter=id=>GACHA_CHARACTER_IDS.includes(id);
@@ -95,12 +98,23 @@ function setGachaPickup(ids){
 }
 // クリア済みなのに初クリアのストーンを受け取っていないステージ（ガチャ追加前のクリアなど）
 function uncollectedFirstClearStages(){return chipSave.progress.cleared.filter(id=>STAGE_BY_ID[id]&&!chipSave.gacha.firstStones.includes(id));}
+const pendingFirstClearStones=()=>uncollectedFirstClearStages().reduce((n,id)=>n+firstClearStones(STAGE_BY_ID[id]),0);
 function collectFirstClearStones(){
  const ids=uncollectedFirstClearStages();if(!ids.length)return 0;
- const previous=structuredClone(chipSave.gacha);
- chipSave.gacha.firstStones.push(...ids);chipSave.gacha.stones+=ids.length*STONE_FIRST_CLEAR;
+ const previous=structuredClone(chipSave.gacha),got=pendingFirstClearStones();
+ chipSave.gacha.firstStones.push(...ids);chipSave.gacha.stones+=got;
  if(!saveChips()){chipSave.gacha=previous;return -1;}
- return ids.length*STONE_FIRST_CLEAR;
+ return got;
+}
+// チップの欠片の一括入手（v26k・チップ生成画面）：クリア済みなのにクリア時のチップの欠片を受け取っていないステージ
+// （チップの欠片の追加前にクリアしたステージなど）1つにつき、クリア時と同じ数（rollClearShards）を受け取る。各ステージ1回だけ。
+function uncollectedClearShardStages(){return chipSave.progress.cleared.filter(id=>STAGE_BY_ID[id]&&!chipSave.gacha.firstShards.includes(id));}
+function collectClearShards(){
+ const ids=uncollectedClearShardStages();if(!ids.length)return 0;
+ const previous=structuredClone(chipSave.gacha),got=ids.reduce((n,id)=>n+rollClearShards(STAGE_BY_ID[id]),0);
+ chipSave.gacha.firstShards.push(...ids);chipSave.gacha.shards+=got;
+ if(!saveChips()){chipSave.gacha=previous;return -1;}
+ return got;
 }
 
 // ---------------------------------------------------------------------------
@@ -168,7 +182,7 @@ $('gacha-dialog').addEventListener('click',event=>{
 $('gacha-dialog').addEventListener('close',()=>clearTimeout(gachaShowTimer));
 function renderGacha(){
  const pending=uncollectedFirstClearStages().length;
- $('gacha-wallet').innerHTML=gachaWalletHTML(`<span>天井まで<strong>あと${GACHA_PITY-chipSave.gacha.pity}回</strong></span><button type="button" class="outline-button" id="gacha-collect"${pending?'':' disabled'}>ストーンを一括習得${pending?'（+'+pending*STONE_FIRST_CLEAR+'）':''}</button>`);
+ $('gacha-wallet').innerHTML=gachaWalletHTML(`<span>天井まで<strong>あと${GACHA_PITY-chipSave.gacha.pity}回</strong></span><button type="button" class="outline-button" id="gacha-collect"${pending?'':' disabled'}>ストーンを一括習得${pending?'（+'+pendingFirstClearStones()+'）':''}</button>`);
  $('gacha-tabs').innerHTML=[['pull','ガチャ'],['rates','確率詳細']].map(([key,label])=>`<button type="button" class="outline-button" data-gacha-tab="${key}" aria-pressed="${key===gachaTab}">${label}</button>`).join('');
  $('gacha-body').innerHTML=gachaTab==='rates'?gachaRatesHTML():gachaPullHTML();
 }
