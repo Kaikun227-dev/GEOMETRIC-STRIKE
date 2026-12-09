@@ -1251,19 +1251,7 @@ CHAPTER_TEN.push(stage106);STAGES.push(stage106);STAGE_BY_ID[stage106.id]=stage1
 //　↑ここまでを第1~10章のコード
 
 
-// 難易度は1〜6。nullは未設定。各ステージの数値をここで編集する。
-const STAGE_DIFFICULTIES={
- '1-1':1,'1-2':1,'1-3':1,'1-4':1,'1-5':1,'1-6':1,'1-EX':2,
- '2-1':1,'2-2':1,'2-3':1,'2-4':1,'2-5':1,'2-6':2,'2-EX':2,
- '3-1':2,'3-2':2,'3-3':2,'3-4':2,'3-5':2,'3-6':3,'3-EX':3,
- '4-1':3,'4-2':3,'4-3':3,'4-4':3,'4-5':3,'4-6':3,'4-EX':3,
- '5-1':3,'5-2':3,'5-3':3,'5-4':4,'5-5':5,'5-6':3,'5-EX':3,
- '6-1':3,'6-2':4,'6-3':4,'6-4':3,'6-5':5,'6-6':4,'6-EX':4,
- '7-1':3,'7-2':4,'7-3':3,'7-4':5,'7-5':4,'7-6':6,'7-EX':6,
- '8-1':3,'8-2':3,'8-3':5,'8-4':5,'8-5':4,'8-6':6,'8-EX':5,
- '9-1':3,'9-2':4,'9-3':3,'9-4':6,'9-5':4,'9-6':5,'9-EX':6,
- '10-1':5,'10-2':5,'10-3':5,'10-4':6,'10-5':6,'10-6':6,'10-EX':6
-};
+// 各ステージの難易度は js/stage-settings.js の STAGE_DIFFICULTIES で管理する。
 //↓ここからEXステージのコード
 
 // 第1章EX：各敵のHPは c1ExMid / c1ExBoss の座標の次の数値で指定する。
@@ -1657,26 +1645,4 @@ CHAPTER_TEN.push(stage10EX);STAGES.push(stage10EX);STAGE_BY_ID[stage10EX.id]=sta
 const normalBossColors={'6-EX':'#9b784b','7-EX':'#588d79','8-EX':'#5b7caa','9-EX':'#8c74ad','8-6':'#4d9295','10-1':'#587fae','10-2':'#9174ae','10-6':'#698b78'};
 for(const [id,tint] of Object.entries(normalBossColors))for(const wave of STAGE_BY_ID[id]?.waves||[])for(const enemy of wave.enemies)if(enemy.boss)enemy.tint=tint;
 
-// Cosmetic images only: the authored shape, radius and weak points stay unchanged.
-const STAGE_ENEMY_IMAGES={
- 'S-2':['philo1','philo2'],'S-1':['setuna1','setuna2'],'10-1':[null,'suta'],
- 'S-3':['reku1','reku2'],
- '10-2':['idea1','idea2'],'10-3':['korlo1','korlo2'],
- '10-4':['dijen1','dijen2'],'10-5':['fogi1','fogi2'],
- '10-6':['buta1','buta2'],'10-EX':[null,'naraku4'],
- '9-EX':['paladox1','paladox2'],'8-3':[null,'nayuta'],'8-4':[null,'araya']
-};
-function initializeStageEnemyImages(){
-for(const [id,[mid,boss]] of Object.entries(STAGE_ENEMY_IMAGES)){
- STAGE_BY_ID[id].waves.forEach((wave,index)=>{
-  for(const enemy of [...wave.enemies,...(wave.reserves||[])]){
-   let image=enemy.boss?boss:enemy.midBoss?mid:null;
-   if(enemy.midBoss&&id==='S-1'&&index===0)image=null;
-   if(enemy.midBoss&&id==='10-5'&&index!==2)image=null;
-   if(enemy.midBoss&&id==='10-EX'&&index<3)image='naraku'+(index+1);
-   if(image)enemy.replacementImage='images/'+image+'.png';
-  }
- });
-}
-
-}
+// ボス・中ボスの画像差し替えは js/stage-settings.js の STAGE_ENEMY_IMAGES で管理する。

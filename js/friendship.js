@@ -612,7 +612,7 @@ function tickEnemyPoison(){
   }
 }
 function tickAllyPoison(){
-  for(const u of state.units){if(!(u.poisonTurns>0))continue;u.poisonTurns--;damageTeam(u.poisonDamage??ALLY_POISON_DAMAGE,u.x,u.y,u,{poisonTick:true});if(!u.poisonTurns)u.poisonDamage=ALLY_POISON_DAMAGE;if(state.phase==='gameover')break;}
+  for(const u of state.units){if(!(u.poisonTurns>0))continue;u.poisonTurns--;damageTeam(Math.round((u.poisonDamage??ALLY_POISON_DAMAGE)*ultimatePoisonMultiplier(u)),u.x,u.y,u,{poisonTick:true});if(!u.poisonTurns)u.poisonDamage=ALLY_POISON_DAMAGE;if(state.phase==='gameover')break;}
 }
 function spawnPoisonAttack(side,source,f,damage){
   const o={...f,damage,color:'#a561d4',poison:true};

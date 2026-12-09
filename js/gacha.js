@@ -2,14 +2,14 @@
 // ガチャ（v18）：ストーン・排出テーブル・ガチャ産キャラ・ピックアップ・天井・ガチャ画面をこのファイルで管理する。
 // index.html では progression.js の直前に読み込む（progression.js の読み込み中に isCharacterUnlocked が呼ばれ、ガチャのセーブが先に必要なため）。
 // progression.js からは isGachaCharacter / stageClearStones / STONE_FIRST_CLEAR を使い、
-// チップ生成（progression.js 末尾）は chipSave.gacha.shards と gachaWalletHTML を使う。
+// チップ生成（js/chip-forge.js）は chipSave.gacha.shards と gachaWalletHTML を使う。
 
 // ---------------------------------------------------------------------------
 // 設定・保存
 // ---------------------------------------------------------------------------
 // ガチャ・ストーンの保存（v18）。チップ・クリア記録と同じセーブに入れ、報酬の二重取りや部分保存を防ぐ。
 // ガチャ産キャラ：ここに id を足すだけで排出対象・ピックアップ候補・編成の並び（通常の次）に反映され、キャラ枠12%を等分する。
-const GACHA_CHARACTER_IDS=['chronos','horizon','caliber','recurve','gauss','vector','argus','apogee','nacre','duplex','triton','courser','citadel','ricochet','yakumo','masamune'];
+const GACHA_CHARACTER_IDS=['chronos','horizon','caliber','recurve','gauss','vector','argus','apogee','nacre','duplex','triton','citadel','courser','ricochet','yakumo','masamune','basara','arsene','arca','eru','mysterious','jugem','schrodinger','maxwell']; // v26c：バサラ〜マクスウェルを追加
 const GACHA_COST=5;                 // 1回あたりのストーン（10回で50）
 const GACHA_PITY=50;                // 50回ごとにピックアップ（なければ全ガチャキャラ）から1体確定
 const GACHA_PICKUP_MAX=4;
@@ -30,12 +30,23 @@ function stageClearStones(stage){
  const chapter=parseInt(stage.id);
  return !stage.category&&chapter>=8&&chapter<=10?1:0;
 }
+// クリアごとのチップの欠片（v26。初クリアでも毎回）：通常1〜10個。ノーマル第7章以降（EX含む）・スペシャル・ディープ第11層以降は3〜12個（均等）。
+const CLEAR_SHARD_RANGE=[1,10],CLEAR_SHARD_RANGE_HIGH=[3,12];
+function stageClearShardRange(stage){
+ const high=stage.category==='special'||stage.category==='deep'&&stage.floor>=11||!stage.category&&parseInt(stage.id)>=7;
+ return high?CLEAR_SHARD_RANGE_HIGH:CLEAR_SHARD_RANGE;
+}
+function rollClearShards(stage,random=Math.random){const [lo,hi]=stageClearShardRange(stage);return lo+Math.min(hi-lo,Math.floor(random()*(hi-lo+1)));}
+// チップ交換キャラ（v26）：チップの欠片で交換して入手する（交換画面は js/chip-forge.js のチップ生成画面）。id: 必要な欠片の数
+const CHIP_EXCHANGE_COSTS={sanzu:200,eris:200,laplace:200,anastasia:200,mirai:200,montecristo:200,infinity:500,eboivory:500}; // v26d の5体は Claude の仮決め（通常200・アルティメット500）
+const isChipExchangeCharacter=id=>Object.hasOwn(CHIP_EXCHANGE_COSTS,id);
 {
  const saved=chipSave.gacha||{},count=n=>Number.isSafeInteger(n)&&n>0?n:0;
  chipSave.gacha={stones:count(saved.stones),shards:count(saved.shards),pulls:count(saved.pulls),pity:count(saved.pity)%GACHA_PITY,
   owned:Object.fromEntries(Object.entries(saved.owned||{}).filter(([id,n])=>GACHA_CHARACTER_IDS.includes(id)&&count(n))),
   pickup:[...new Set(Array.isArray(saved.pickup)?saved.pickup:[])].filter(id=>GACHA_CHARACTER_IDS.includes(id)).slice(0,GACHA_PICKUP_MAX),
-  firstStones:[...new Set(Array.isArray(saved.firstStones)?saved.firstStones:[])].filter(id=>STAGE_BY_ID[id])};
+  firstStones:[...new Set(Array.isArray(saved.firstStones)?saved.firstStones:[])].filter(id=>STAGE_BY_ID[id]),
+  exchanged:[...new Set(Array.isArray(saved.exchanged)?saved.exchanged:[])].filter(isChipExchangeCharacter)}; // v26：チップ交換で入手したキャラ
 }
 const isGachaCharacter=id=>GACHA_CHARACTER_IDS.includes(id);
 
@@ -100,7 +111,7 @@ function gachaWalletHTML(extra=''){
  const g=chipSave.gacha;
  return `<span>ストーン<strong>${fmt(g.stones)}</strong></span><span>チップの欠片<strong>${fmt(g.shards)}</strong></span>${extra}`;
 }
-function gachaCharacterChip(c){return `<span class="roster-avatar" style="${colorVars(c.color)}">${shapeHTML(c)}</span>`;}
+function gachaCharacterChip(c){return `<span class="roster-avatar" style="${colorVars(c.color)}">${formationCharacterAvatarHTML(c)}</span>`;} // v26c：画像差し替え（共通ステージ設定）を反映
 function gachaItemHTML(item){
  if(item.type==='shard')return `<li class="gacha-item is-shard"><span class="gacha-item-mark">◆</span><span>チップの欠片<small>×${item.amount}</small></span></li>`;
  if(item.type==='chip'){const tier=+item.key.split(':')[1];return `<li class="gacha-item is-chip tier-${tier}"><span class="gacha-item-mark">${CHIP_GRADE_NAMES[tier]}</span><span>${escapeHTML(chipName(item.key))}<small>${escapeHTML(chipDescription(item.key))}</small></span></li>`;}
@@ -130,7 +141,7 @@ const gachaRarity=item=>item.type==='character'?4:item.type==='chip'?1+Number(it
 const GACHA_RARITY_CLASS=['shard','grade','m','l','character'];
 function gachaCardHTML(item,i){
  const rarity=GACHA_RARITY_CLASS[gachaRarity(item)],c=item.type==='character'?CHAR_BY_ID[item.id]:null;
- const icon=c?`<span class="gacha-card-avatar">${shapeHTML(c,'big')}</span>`:`<span class="gacha-card-mark">${item.type==='shard'?'◆':CHIP_GRADE_NAMES[+item.key.split(':')[1]]}</span>`;
+ const icon=c?`<span class="gacha-card-avatar">${formationCharacterAvatarHTML(c,'big')}</span>`:`<span class="gacha-card-mark">${item.type==='shard'?'◆':CHIP_GRADE_NAMES[+item.key.split(':')[1]]}</span>`;
  const name=c?escapeHTML(c.name):item.type==='shard'?'チップの欠片':escapeHTML(chipName(item.key));
  const sub=c?escapeHTML(c.kana)+(item.duplicate?' ／ 入手済み → 欠片×'+item.amount:' ／ NEW')+(item.pity?' ／ 天井':''):item.type==='shard'?'×'+item.amount:'チップ';
  return `<li class="gacha-card is-${rarity}" style="--i:${i};${c?colorVars(c.color):''}"><span class="gacha-card-inner">${icon}<strong>${name}</strong><small>${sub}</small></span></li>`;

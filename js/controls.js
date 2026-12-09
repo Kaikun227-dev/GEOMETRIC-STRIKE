@@ -116,7 +116,7 @@
     state.swordPanelsUsed=new Set();state.swordBonus=0;state.typePanelsUsed=new Set();state.touchedAllies=new Set();state.slowWallContacts=new Map();state.swordBoost=1;state.swordToucher=null;state.transPanelsUsed=new Set();
     state.boostPanelsUsed=new Set();resetTypeBoostShot();state.warpCooldown=0;state.hazardContacts={};
     for(const u of state.units){u.boostTime=0;u.inGravity=false;u.enemyContacts=new Map();u.barrierMode=null;}
-    state.laserGens=[];
+    state.laserGens=[];resetSparkShot(); // スパークウォール：区間・コンテナの使用済みとレベルをショットごとにリセット
     state.lastHitEnemyId = null;
     state.speedBoostUsed = false;
     state.powerHitUsed = false;
@@ -173,6 +173,7 @@
   }
   function finishShotAfterFlares(){
     if(state.phase==='gameover')return;
+    expireStageItemSword(state.units[state.activeUnit]); // ステージアイテム「剣」の期限（simulation.js）
     chargeSkill(6);
     rememberBest();
     if (!state.enemies.some(enemy => enemy.alive)) {
@@ -180,10 +181,10 @@
       clearWave();
       return;
     }
-    tickEnemyPoison();
+    tickEnemyPoison();tickEnemyBurn(); // 火炎の継続ダメージ（battle.js）
     for(const e of state.enemies)if(e.shockTurns>0&&e.shockTurn!==state.turn)e.shockTurns--;
     if(!state.enemies.some(e=>e.alive)){tickAllyPoison();if(state.phase!=='gameover')clearWave();return;}
-    endOfTurnHeartFruits();
+    endOfTurnHeartFruits();endOfTurnStageItems(); // ステージアイテム（加速ブーツ・剣・短縮時計。simulation.js）
     state.phase = 'enemy';
     state.phaseTimer = 0.48;
     beginWindTurn();
@@ -200,10 +201,11 @@
 
   function readyNextTurn() {
     state.damageLinks=new Set();
-    if(state.phase!=='wave'){tickAllyPoison();if(state.phase==='gameover')return;}
+    if(state.phase!=='wave'){tickAllyPoison();if(state.phase==='gameover')return;countDownEnemyBurn();} // 火炎のターン数は敵の攻撃の後に減る
+    state.statusRolls=new Map(); // 感電の発動ごとの抽選結果（battle.js）
       for(const u of state.units){u.weakAttack=0;u.lineStacks=0;u.superWallAttack=0;}
     for(const e of state.enemies)if(e.transparent&&!e.stealthManaged){e.transparent=false;allowSpawnExit(e);}
-    resetBarriers();state.laserGens=[];
+    resetBarriers();state.laserGens=[];resetSparkShot();
     for(const unit of state.units){unit.powerUpWalls=new Set();unit.usedPowerUpWalls=new Set();unit.enemyPowerContacts=new Set();}
     state.atkUp=1;state.firstTouchId=null;state.wallSides=new Set();for(const u of state.units)u.bubblyGift=false;
     state.swordBoost=1;state.swordToucher=null;state.transPanelsUsed=new Set();state.containerLeft=(state.waves[state.wave].gimmicks?.containers||[]).map(c=>c.n);
@@ -269,7 +271,7 @@
     const fragmentDrops=won?awardFragments():[];
     const clearResult=won?recordStageClear(state.stage):null;
     const clearMessage=clearResult && !clearResult.saved ? " ／ クリア記録・初回報酬の保存に失敗しました。再挑戦してください。" : clearResult?.first ? (stageRewardText(state.stage.id) ? " ／ 初回報酬："+stageRewardText(state.stage.id) : " ／ 初クリア！") : "";
-    const stoneMessage=clearResult?.saved&&clearResult.stones ? " ／ ストーン +"+clearResult.stones+"（所持 "+chipSave.gacha.stones+"）" : "";
+    const stoneMessage=(clearResult?.saved&&clearResult.stones ? " ／ ストーン +"+clearResult.stones+"（所持 "+chipSave.gacha.stones+"）" : "")+(clearResult?.saved&&clearResult.shards ? " ／ チップの欠片 +"+clearResult.shards+"（所持 "+chipSave.gacha.shards+"）" : "");
     state.phase = won ? 'victory' : 'gameover';
     state.phaseTimer = -1;
     state.aiming = null;

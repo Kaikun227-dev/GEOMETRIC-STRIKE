@@ -6,9 +6,12 @@
   // ---------------------------------------------------------------------------
   const SCREEN_NAMES = ['title', 'mycharacters', 'gacha', 'chipforge', 'category', 'formation', 'stage', 'battle', 'maker'];
 
+  // ステージメーカーのテストプレイ中だけ使うチーム（maker.js）。テスト開始時に本来のチームをここへ退避し、戦闘画面を出る時に戻す。
+  let makerSavedTeam = null;
   function showScreen(name, options = {}) {
     if (!SCREEN_NAMES.includes(name)) return;
     if (screen === 'battle' && name !== 'battle') cancelAim();
+    if (name !== 'battle' && makerSavedTeam) { team = makerSavedTeam; makerSavedTeam = null; }
     screen = name;
     SCREEN_NAMES.forEach(n => { const el = $(`screen-${n}`); if (el) el.hidden = n !== name; });
     document.body.dataset.screen = name;
@@ -36,7 +39,7 @@
 
   function playStage(stage) {
     if (!stage.maker && !isStageUnlocked(stage.id)) return;
-    team = team.filter(isCharacterUnlocked);
+    if (!stage.maker) team = team.filter(isCharacterUnlocked); // メーカーのテストプレイは未解放キャラも編成できる（デバッグ用）
     if (!team.length) { formationReturn = "stage"; showScreen("formation"); return; }
     currentStage = stage;
     previousTime = 0;
@@ -90,8 +93,17 @@
 
   const rosterFilters={shot:'',style:'',ability:'',ability2:'',ability3:'',friendship:''};
   function filteredCharacters(){return CHARACTERS.filter(c=>(!rosterFilters.shot||c.shotType===rosterFilters.shot)&&(!rosterFilters.style||c.battleStyle===rosterFilters.style)&&['ability','ability2','ability3'].every(key=>!rosterFilters[key]||c.abilities.some(id=>baseAbilityId(id)===rosterFilters[key]))&&(!rosterFilters.friendship||[c.friendship,c.secondary].some(f=>f?.kind===rosterFilters.friendship))).map((c,i)=>({c,i,g:rosterGroup(c)})).sort((a,b)=>a.g-b.g||a.i-b.i).map(x=>x.c);}
-  // 編成画面のキャラ一覧の並び：通常 → ガチャ → アルティメット → マイキャラ（各グループ内は元の順番）。v16 / v18
-  function rosterGroup(c){return MY_CHARACTER_IDS.includes(c.id)?3:isUltimateCharacter(c.id)?2:isGachaCharacter(c.id)?1:0;}
+  // 編成画面のキャラ一覧の並び：通常 → ガチャ → チップ交換 → アルティメット → マイキャラ（各グループ内は元の順番）。v16 / v18 / v26
+  // アルティメットの中は EX報酬 → スペシャルステージ報酬 → ディープ報酬 → ガチャ → チップ交換 の順（v26）。
+  function rosterGroup(c){
+    if(MY_CHARACTER_IDS.includes(c.id))return 9;
+    if(isUltimateCharacter(c.id)){
+      const unlock=CHARACTER_UNLOCKS[c.id]||'';
+      return isChipExchangeCharacter(c.id)?7.4:isGachaCharacter(c.id)?7.3:unlock.endsWith('-EX')?7:unlock.startsWith('S-')?7.1:STAGE_BY_ID[unlock]?.category==='deep'?7.2:7.5;
+    }
+    return isChipExchangeCharacter(c.id)?2:isGachaCharacter(c.id)?1:0;
+  }
+  const sourceBadgeHTML=id=>isGachaCharacter(id)?'<b class="gacha-badge">GACHA</b>':isChipExchangeCharacter(id)?'<b class="gacha-badge">CHIP</b>':'';
   const baseAbilityId=id=>Object.keys(SUPER_ANTI).find(base=>SUPER_ANTI[base]===id)||id.replace(/(EL|M|L)$/,suffix=>ABILITIES[id.slice(0,-suffix.length)]?'':suffix);
   const filterAbilityName=id=>SUPER_ANTI[id]?ABILITIES[id][0]+'/'+ABILITIES[SUPER_ANTI[id]][0]:[ABILITIES[id][0],...['M','L','EL'].filter(rank=>ABILITIES[id+rank])].join('/');
   const abilityIds=[...new Set(CHARACTERS.flatMap(c=>c.abilities).map(baseAbilityId))].sort((a,b)=>filterAbilityName(a).localeCompare(filterAbilityName(b),'ja')); 
@@ -134,7 +146,7 @@
       return `<div class="roster-card${inTeam ? ' in-team' : ''}${c.id === selectedCharId ? ' is-selected' : ''}" style="${colorVars(c.color)}">
         <button type="button" class="roster-main" data-inspect="${c.id}" aria-label="${escapeHTML(c.name)}のステータスを見る">
           <span class="roster-avatar">${formationCharacterAvatarHTML(c)}</span>
-          <span class="roster-name">${escapeHTML(c.name)}${isUltimateCharacter(c.id)?'<b class="ult-badge">ULT</b>':''}${isGachaCharacter(c.id)?'<b class="gacha-badge">GACHA</b>':''}<small>${escapeHTML(c.kana)}</small></span>
+          <span class="roster-name">${escapeHTML(c.name)}${isUltimateCharacter(c.id)?'<b class="ult-badge">ULT</b>':''}${sourceBadgeHTML(c.id)}<small>${escapeHTML(c.kana)}</small></span>
           <span class="roster-meta">${c.type}</span>
           <span class="roster-abilities">${abilityNames(c)}</span>
           <span class="roster-friend"><span>主：${friendshipTitle(c.friendship)}</span><span>副：${friendshipTitle(c.secondary)}</span></span>
@@ -152,7 +164,7 @@
     detail.setAttribute('style', colorVars(c.color));
     detail.innerHTML = `
       <div class="detail-head"><span class="detail-avatar">${formationCharacterAvatarHTML(c, 'big')}</span>
-        <div><p class="eyebrow">STATUS</p><h3>${escapeHTML(c.name)}${isUltimateCharacter(c.id)?'<b class="ult-badge">ULTIMATE</b>':''}${isGachaCharacter(c.id)?'<b class="gacha-badge">GACHA</b>':''}<small>${escapeHTML(c.kana)}</small></h3><div class="detail-type">${c.type}<details class="type-help"><summary aria-label="撃種と戦型の説明">？</summary><p>${BATTLE_STYLES[c.battleStyle]}<br>${isPiercing(c)?"敵を貫通して移動。":"敵に当たると反射。"} 敵接触後の速度：${Math.round(enemyHitRetention(c)*100)}%。</p></details></div></div></div>
+        <div><p class="eyebrow">STATUS</p><h3>${escapeHTML(c.name)}${isUltimateCharacter(c.id)?'<b class="ult-badge">ULTIMATE</b>':''}${sourceBadgeHTML(c.id)}<small>${escapeHTML(c.kana)}</small></h3><div class="detail-type">${c.type}<details class="type-help"><summary aria-label="撃種と戦型の説明">？</summary><p>${BATTLE_STYLES[c.battleStyle]}<br>${isPiercing(c)?"敵を貫通して移動。":"敵に当たると反射。"} 敵接触後の速度：${Math.round(enemyHitRetention(c)*100)}%。</p></details></div></div></div>
       <div class="ability-box">${c.abilities.map(id=>'<p><strong>'+ABILITIES[id][0]+'</strong><br>'+ABILITIES[id][1]+'</p>').join('')}</div>
       ${isCharacterUnlocked(c.id) ? chipEditor(c) + ultimateEditor(c) : ""}<dl class="stat-list">${statRow('HP', c.hp, 6000)}${statRow('攻撃', c.atk, 2000)}${statRow('スピード', c.speed, 400)}</dl>
       <div class="friend-box"><p class="friend-label">友情コンボ</p><p class="friend-name">${friendshipTitle(f)} <span class="friend-power">基礎威力 ${Math.round(f.power*(c.chipFriendMultiplier||1)*friendBoost(c))}</span></p><p class="friend-desc">${FRIENDSHIP_KINDS[f.kind].describe(f)}</p></div>
@@ -174,7 +186,7 @@
   }
 
   function toggleMember(id) {
-    if (!isCharacterUnlocked(id)) { setFormationNote(isGachaCharacter(id) ? "ガチャで入手すると編成できます。" : CHARACTER_UNLOCKS[id] + "クリアで解放されます。"); return; }
+    if (!isCharacterUnlocked(id)) { setFormationNote(isChipExchangeCharacter(id) ? "チップ生成画面でチップの欠片"+CHIP_EXCHANGE_COSTS[id]+"個と交換すると編成できます。" : isGachaCharacter(id) ? "ガチャで入手すると編成できます。" : CHARACTER_UNLOCKS[id] + "クリアで解放されます。"); return; }
     const index = team.indexOf(id);
     if (index >= 0) {
       team.splice(index, 1);
@@ -258,7 +270,7 @@
     const groupHTML=(shotType,label)=> {
       const members=characters.filter(character=>character.shotType===shotType);
       return members.length?`<section class="stage-recommendation-group" data-shot-type="${shotType}"><strong>${label}</strong>
-        <div class="stage-recommendation-list">${members.map(c=>`<span class="stage-recommendation" data-character="${c.id}" title="${escapeHTML(c.name)}（${label}）"><span class="roster-avatar" style="${colorVars(c.color)}">${shapeHTML(c)}</span><span>${escapeHTML(c.kana)}</span></span>`).join('')}</div></section>`:'';
+        <div class="stage-recommendation-list">${members.map(c=>`<span class="stage-recommendation" data-character="${c.id}" title="${escapeHTML(c.name)}（${label}）"><span class="roster-avatar" style="${colorVars(c.color)}">${formationCharacterAvatarHTML(c)}</span><span>${escapeHTML(c.kana)}</span></span>`).join('')}</div></section>`:'';
     };
     return `<div class="stage-recommendations"><button type="button" class="stage-recommendation-toggle" aria-expanded="false" aria-controls="stage-recommendation-panel">適正キャラ</button>
       <div class="stage-recommendation-panel" id="stage-recommendation-panel" hidden>${characters.length?
@@ -298,7 +310,7 @@
       <p class="stage-detail-name">${stage.name}</p></div>${stageRecommendationsHTML(stage)}</div>${stageReward(stage.id) ? `<p class="stage-reward">${isStageCleared(stage.id) ? "獲得済み" : "初回クリア報酬"}：${escapeHTML(stageRewardText(stage.id))}</p>` : ""}<p class="stage-reward">ストーン：初クリア ×${STONE_FIRST_CLEAR}（${chipSave.gacha.firstStones.includes(stage.id) ? "獲得済み" : isStageCleared(stage.id) ? "ガチャ画面で一括習得" : "未獲得"}）${stageClearStones(stage) ? " ／ クリアごと ×"+stageClearStones(stage) : ""}</p>${!isStageUnlocked(stage.id) ? '<p>🔒 '+stageUnlockText(stage)+'</p>' : ""}<p class="style-ability stage-gimmicks">${gimmickListHTML(stage)}</p>
       <ol class="stage-waves">${stage.waves.map((w, i) => `<li><span>${pad2(i + 1)}</span>${w.name}${w.bossPhase ? '<em>BOSS '+w.bossPhase+'/'+stage.waves.filter(w=>w.bossPhase).length+'</em>' : w.enemies.some(e => e.boss) ? '<em>BOSS</em>' : ''}</li>`).join('')}</ol>`;
 
-    $('stage-team').innerHTML = team.map(id => { const c = CHAR_BY_ID[id]; return `<span class="stage-team-member" style="${colorVars(c.color)}" title="${escapeHTML(c.name)}"><span class="roster-avatar">${shapeHTML(c)}</span><span>${escapeHTML(c.name)}</span></span>`; }).join('');
+    $('stage-team').innerHTML = team.map(id => { const c = CHAR_BY_ID[id]; return `<span class="stage-team-member" style="${colorVars(c.color)}" title="${escapeHTML(c.name)}"><span class="roster-avatar">${formationCharacterAvatarHTML(c)}</span><span>${escapeHTML(c.name)}</span></span>`; }).join('');
     setText('stage-team-hp', `HP ${fmt(teamHp(team))}`);
     const settings = getStageSettings();
     $('stage-setting-invincible').checked = settings.invincible;

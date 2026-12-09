@@ -164,7 +164,10 @@
   function shapeHTML(character, extra = '') {
     return `<span class="shape shape-${character.shape} ${extra}" style="--c:${character.color}"></span>`;
   }
-  const colorVars = color => `--c:${color};--c-soft:${color}14;--c-tint:${color}26;--c-line:${color}80`;
+  const colorVars = color => {
+    const base = /^#[0-9a-f]{8}$/i.test(color) ? color.slice(0, 7) : color;
+    return `--c:${base};--c-soft:${base}14;--c-tint:${base}26;--c-line:${base}80`;
+  };
 
   // Team / wave panels in the battle sidebar depend on the selected team and stage.
   function renderBattleChrome() {
@@ -379,6 +382,7 @@
   }
   function queueEffect(effect) {
     if(effect.side==='ally'&&effect.ownerId===undefined&&state.damageOwner)effect.ownerId=state.damageOwner.id;
+    if(effect.side==='ally'&&effect.activation===undefined&&state.friendshipActivation!=null)effect.activation=state.friendshipActivation; // 感電の抽選単位
     state.effects.push(effect);
     return effect;
   }
@@ -405,17 +409,19 @@
       else if(t.kind==='poison'&&enemy.poisonTurns>0){mult*=t.mult;if(kind!=='all')kind='poison';}
       else if(t.kind==='gravity'&&enemy.gravity){mult*=t.mult;if(kind!=='all')kind='gravity';}
       else if(t.kind==='first'&&state.firstTouchId!=null&&state.firstTouchId===enemy.id){mult*=t.mult;if(kind!=='all')kind='first';}
-      // バイタルキラー：敵の残りHP割合に比例（満タンで t.mult 倍、HP0に近いほど1倍）
-      else if(t.kind==='vital'&&enemy.maxHp>0){const m=1+(t.mult-1)*clamp(enemy.hp/enemy.maxHp,0,1);if(m>1.001){mult*=m;if(kind!=='all')kind='vital';}}
-      // フェイタルキラー（v19）：HPが50%未満の敵へ t.mult 倍
+      // バイタルキラー：その敵自身のHPが50%以上なら t.mult 倍（v22：残りHP割合に比例する方式から、説明文どおりのしきい値方式に修正。チームHPは見ない）
+      else if(t.kind==='vital'&&enemy.maxHp>0&&enemy.hp>=enemy.maxHp*VITAL_KILLER_HP_RATIO){mult*=t.mult;if(kind!=='all')kind='vital';}
+      // フェイタルキラー（v19）：その敵自身のHPが50%未満なら t.mult 倍
       else if(t.kind==='fatal'&&enemy.maxHp>0&&enemy.hp<enemy.maxHp*FATAL_KILLER_HP_RATIO){mult*=t.mult;if(kind!=='all')kind='fatal';}
+      // 火炎キラー（v26b）：火炎状態の敵なら t.mult 倍
+      else if(t.kind==='burn'&&enemy.burnTurns>0){mult*=t.mult;if(kind!=='all')kind='burn';}
     }
     return {mult,kind};
   }
   function killerDamageColor(killer,shockKiller,friendship){
     if(killer.mult>1&&killer.kind==='all')return ['#348fe5','#9554dd','#ed63b5'];
     if(shockKiller)return '#30bce6';
-    if(killer.mult>1)return {gravity:'#348fe5',poison:'#a65bd3',first:'#e8553a',vital:KILLER_FX_COLORS.vital,fatal:KILLER_FX_COLORS.fatal}[killer.kind]||'#dc776c';
+    if(killer.mult>1)return {gravity:'#348fe5',poison:'#a65bd3',first:'#e8553a',vital:KILLER_FX_COLORS.vital,fatal:KILLER_FX_COLORS.fatal,burn:KILLER_FX_COLORS.burn}[killer.kind]||'#dc776c';
     return '#dc776c'; // 友情のダメージ表記も直殴りと同じ色（v19 調整）
   }
   function killerEffect(enemy,k,friendship){
@@ -451,6 +457,7 @@
     const weak=!shared&&hitsWeak(enemy,options.hit)&&(!enemy.weakPoint?.internal||friendship||owner&&isPiercing(owner));
     const multiplier=enemyWeakMultiplier(enemy);
     if(!shared)amount*=ultimateDamageMultiplier(owner,enemy,friendship);
+    if(!shared)amount*=stageItemSwordMultiplier(owner); // ステージアイテム「剣」（v26・simulation.js）：取ったキャラの直殴り・友情×1.5
     const killer=shared?{mult:1,kind:null}:killerMultiplier(owner,enemy);
     if(!shared&&!friendship&&owner?.powerUpWalls?.size){
       amount*=powerUpWallMultiplier(owner);
@@ -471,7 +478,7 @@
     if (!scoreDisabled()&&!enemy.hpShare?.length) state.score += actualDamage; // HP共有元の得点は、反映先の敵が受けたダメージ分に含める（二重加算しない）
     if(shared){
       // HP共有・ダメージリンク・感電の共有ダメージ：緑色の表示は廃止（v19）。通常のダメージと同じく、その敵のダメージ表記に加算する。
-      if(options.poisonTick)floatingText(enemy.x + (Math.random() - 0.5) * 28, enemy.y - enemy.r - 10, '毒 −'+fmt(damage), '#a65bd3', 20);
+      if(options.poisonTick)floatingText(enemy.x + (Math.random() - 0.5) * 28, enemy.y - enemy.r - 10, (options.burnTick?'火炎 −':'毒 −')+fmt(damage), options.burnTick?'#e8642a':'#a65bd3', 20);
       else addDamageCounter(enemy,damage,null,friendship?19:22,friendship);
       if(!options.shockTick&&!options.poisonTick)burst(enemy.x, enemy.y, friendship ? '#65c6ae' : '#ee9187', 6, 90);
     }else{
@@ -548,6 +555,34 @@
 const tierBoost=(u,prefix)=>{for(const [suffix,m] of [['EL',3],['L',2.5],['M',2],['',1.5]])if(u?.abilities?.includes(prefix+suffix))return m;return 1;};
 const friendBoost=u=>tierBoost(u,'fb');
 const ELECTRIC_KINDS=new Set(['plasma','thunder','discharge','interference','oathSwords','plasmaBall','highPlasma']); // highPlasma：v19
+// 状態異常の付与確率（v25）：感電は「1回の発動につき、敵1体ごとに1回だけ」抽選する。
+// 火炎は他の仕様で、火炎を付与する友情が敵にヒットするたびに50%を抽選する。
+// 毒の友情は従来どおり100%。レールガンも感電の通常確率を使う。
+// 発動の単位は attacks.js の fireFriendship が振る state.friendshipActivation（その発動から生まれたエフェクトにも引き継ぐ）。
+const FRIENDSHIP_STATUS_CHANCE=.5;
+function friendshipStatusRoll(enemy,status){
+ const id=state.friendshipActivation;
+ if(id==null)return Math.random()<FRIENDSHIP_STATUS_CHANCE;
+ state.statusRolls??=new Map();const key=status+'|'+id+'|'+enemy.id;
+ if(!state.statusRolls.has(key))state.statusRolls.set(key,Math.random()<FRIENDSHIP_STATUS_CHANCE);
+ return state.statusRolls.get(key);
+}
+const friendshipHitStatusRoll=()=>Math.random()<FRIENDSHIP_STATUS_CHANCE;
+// 火炎（v25）：毎ターン（味方のショット終了時）最大HPの BURN.hpRatio のダメージ。火炎中の敵の攻撃は与えるダメージ×BURN.enemyDamage。BURN.turns ターン継続（重ねがけせず、かかり直すとターン数を戻す）。
+// ターン数は敵の攻撃が終わった後（readyNextTurn）に減るので、付与したターンを含めて2回の継続ダメージと2回の攻撃に効く。
+const BURN={turns:2,hpRatio:.005,enemyDamage:.8};
+// 火炎を付与する友情（ヒットごとに50%を抽選）
+const BURN_KINDS=new Set(['eruption','blazePillar','multiLock','spinningBlade','flameThrower','burningMeteor','molotov','fireBlade']);
+function applyBurn(enemy){
+ if(!enemy?.alive||enemy.sword||enemy.transparent)return;
+ const fresh=!(enemy.burnTurns>0);enemy.burnTurns=BURN.turns;
+ if(fresh){floatingText(enemy.x,enemy.y-enemy.r-28,'火炎 '+BURN.turns+'T','#e8642a',13);ring(enemy.x,enemy.y,'#ff8a3d',enemy.r+15,.4);burst(enemy.x,enemy.y,'#ffb347',8,150);}
+}
+function tickEnemyBurn(){
+ for(const e of state.enemies){if(!e.alive||!(e.burnTurns>0))continue;damageEnemy(e,Math.max(1,Math.round(e.maxHp*BURN.hpRatio)),false,{poisonTick:true,burnTick:true,charge:0});}
+}
+function countDownEnemyBurn(){for(const e of state.enemies)if(e.burnTurns>0)e.burnTurns--;}
+const burnDamageMultiplier=enemy=>enemy?.burnTurns>0?BURN.enemyDamage:1;
 const baseElectricDamage=damageEnemy;
 damageEnemy=function(enemy,amount,friendship=false,options={}){
  const owner=options.owner||state.damageOwner||(!friendship?state.units[state.activeUnit]:null),alive=enemy.alive,hp=enemy.hp;
@@ -558,7 +593,8 @@ damageEnemy=function(enemy,amount,friendship=false,options={}){
  const dealt=Math.max(0,hp-enemy.hp);
  if(!secondary&&!friendship&&shocked&&dealt>0&&tierBoost(owner,'ek')>1&&state.clock-(enemy.shockKillerFxAt??-99)>=.22){enemy.shockKillerFxAt=state.clock;queueEffect({type:'shockKiller',side:'ally',x:enemy.x,y:enemy.y,r:enemy.r,mult:tierBoost(owner,'ek'),age:0,life:.48});}
  if(alive&&!enemy.alive&&owner?.chipSoul)state.hp=Math.min(state.maxHp,state.hp+owner.chipSoul);
- if(!secondary&&dealt>0&&friendship&&ELECTRIC_KINDS.has(state.damageKind)&&enemy.alive&&Math.random()<.5){enemy.shockTurns=3;enemy.shockTurn=state.turn;}
+ if(!secondary&&dealt>0&&friendship&&ELECTRIC_KINDS.has(state.damageKind)&&enemy.alive&&friendshipStatusRoll(enemy,'shock')){enemy.shockTurns=3;enemy.shockTurn=state.turn;}
+ if(!secondary&&dealt>0&&friendship&&BURN_KINDS.has(state.damageKind)&&enemy.alive&&friendshipHitStatusRoll())applyBurn(enemy);
  if(!secondary&&!friendship&&shocked&&dealt>0){
   const segments=[],from={x:enemy.x,y:enemy.y};
   for(const target of [...state.enemies])if(target.alive&&target.shockTurns>0&&!target.transparent){

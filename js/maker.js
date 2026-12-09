@@ -812,15 +812,45 @@
     return template;
   }
 
+  // チーム編成（テストプレイ用・v26i）：初期値はステージメーカーを開いた時の現在のチーム。未解放のキャラも選べる（デバッグ用）。
+  // 本来のチーム（保存される編成）は変えない。テスト開始時に screens.js の makerSavedTeam へ退避し、戦闘画面を出る時に戻す。
+  let makerTeam = [];
+  const teamLabel = c => c.kana + (isUltimateCharacter(c.id) ? '（ULT）' : '') + (isCharacterUnlocked(c.id) ? '' : '［未解放］');
+  function drawTeam() {
+    const root = $('maker-team');
+    root.replaceChildren();
+    for (let i = 0; i < MAX_TEAM; i++) {
+      const select = document.createElement('select');
+      select.dataset.slot = i;
+      select.append(option('', '（なし）'), ...CHARACTERS.map(c => option(c.id, teamLabel(c))));
+      select.value = makerTeam[i] ?? '';
+      field(root, (i + 1) + '体目', select);
+    }
+    action(root, '現在のチームに戻す', () => { makerTeam = team.slice(0, MAX_TEAM); drawTeam(); });
+  }
+  $('maker-team').addEventListener('change', event => {
+    const slot = Number(event.target.dataset.slot);
+    if (Number.isNaN(slot)) return;
+    const next = makerTeam.slice();
+    const id = event.target.value;
+    const other = next.indexOf(id);
+    if (id && other !== -1 && other !== slot) next[other] = next[slot]; // 同じキャラを選んだら入れ替え
+    next[slot] = id;
+    makerTeam = next.filter(Boolean);
+    drawTeam();
+  });
+
   function testStage(onlyArea) {
     if (!readDetails()) return;
-    if (!team.length) { status('先に通常モードの編成画面で味方を選んでください。'); return; }
+    if (!makerTeam.length) { status('チーム編成で味方を1体以上選んでください。'); return; }
     if (warpStart) { status('配置の終点を置くか、別のツールを選んでください。'); return; }
     const copy = structuredClone(draft);
     const waves = copy.areas.map((list, index) => toWave(list, index, copy.rules[index]));
     const empty = waves.findIndex((wave, i) => (!onlyArea || i === area) && !wave.enemies.length);
     if (empty !== -1) { status('エリア ' + (empty + 1) + ' に敵を1体以上配置してください。'); return; }
     unlockAudio();
+    makerSavedTeam ??= team;
+    team = makerTeam.slice();
     playStage({ ...copy.settings, id: 'MAKER', maker: true, name: copy.name, teamHp: copy.teamHp, waves: onlyArea ? [waves[area]] : waves });
   }
 
@@ -867,7 +897,7 @@
   $('maker-test').addEventListener('click', () => testStage(false));
   $('maker-back').addEventListener('click', () => showScreen('title'));
   $('maker-return').addEventListener('click', () => leaveBattle());
-  $('title-maker').addEventListener('click', () => showScreen('maker'));
+  $('title-maker').addEventListener('click', () => { makerTeam = team.slice(0, MAX_TEAM); drawTeam(); showScreen('maker'); });
   try {
     library = readLibrary();
   } catch { /* A blocked or unavailable store starts with an empty library. */ }

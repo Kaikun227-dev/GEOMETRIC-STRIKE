@@ -5,7 +5,7 @@ const targetable=e=>!!(e&&e.alive&&!e.transparent&&!e.sword);
 function createEnemyRuntime(enemy,index,wave){
   const attacks=(enemy.attacks||[]).map((a,j)=>({...a,...(a.kind==='move'?{route:[{x:enemy.x,y:enemy.y},...(a.path||[a.to])],index:0,dir:1}:{}),remaining:a.countdown??(enemy.countdown||2)+j,interval:a.interval??(enemy.boss?3+j:2+index%2)}));
   return {...enemy,id:`w${wave}e${index}`,key:enemy.key||`enemy-${index}`,maxHp:enemy.hp,alive:true,transparent:!!enemy.startTransparent,flash:0,hitAt:-100,rotation:index*.2,weakStep:0,weakHitStep:0,
-    weakPoint:initialWeakPoint(enemy),attacks,countdown:attacks.length?Math.min(...attacks.map(a=>a.remaining)):0};
+    ...(enemy.weakPoint?.angles?.length>1?{weakAngles:[...enemy.weakPoint.angles]}:{}),weakPoint:initialWeakPoint(enemy),attacks,countdown:attacks.length?Math.min(...attacks.map(a=>a.remaining)):0};
 }
 const CONVERGENCE_MULTIPLIERS=[3,6,40];
 const CONVERGENCE_COLORS=['#477bd8','#ef8c21','#ed4147'];
@@ -22,7 +22,7 @@ function initialWeakPoint(enemy){
   if(enemy.weakEnabled===false)return null;
   if(enemy.convergenceWeak)return {angle:enemy.convergenceWeak.angles[0],radius:15};
   if(enemy.internalWeak)return {internal:true,angle:0,radius:enemy.weakRadius??12};
-  if(enemy.weakPoint)return {...enemy.weakPoint};
+  if(enemy.weakPoint){const {angles,...w}=enemy.weakPoint;return angles?.length?{...w,angle:angles[0]}:w;} // 複数の弱点（angles）は交互に出す（v22。weakAngles は createEnemyRuntime で設定）
   return enemy.boss?{angle:enemy.weakAngles?.[0]??enemy.weakAngle??Math.PI/2,radius:15}:null;
 }
 function enemyWeakMultiplier(enemy){return enemy.convergenceWeak?(enemy.convergenceWeak.multipliers??CONVERGENCE_MULTIPLIERS)[enemy.convergenceLevel??enemy.convergenceWeak.startLevel??0]:Math.max(1,enemy.weakMultiplier??state.waves[state.wave].weakMultiplier??state.stage.weakMultiplier??3);}
@@ -48,7 +48,7 @@ function allowSpawnExit(enemy){
 function reviveEnemies(targets,hpRatio=1,restoreRetreat=true,limit=Infinity){
   let revived=0;
   for(const e of selectEffectTargets(targets)){
-    if(e.alive||e.cannotRevive||revived>=limit)continue;revived++;e.alive=true;e.poisonTurns=0;if(!restoreRetreat)e.retreatWhenAlone=false;e.hp=Math.max(1,Math.round(e.maxHp*clamp(hpRatio,.01,1)));e.flash=.3;e.hitAt=-100;
+    if(e.alive||e.cannotRevive||revived>=limit)continue;revived++;e.alive=true;e.poisonTurns=0;e.burnTurns=0;if(!restoreRetreat)e.retreatWhenAlone=false;e.hp=Math.max(1,Math.round(e.maxHp*clamp(hpRatio,.01,1)));e.flash=.3;e.hitAt=-100;
     for(const a of e.attacks)a.remaining=a.countdown??a.interval;e.countdown=e.attacks.length?Math.min(...e.attacks.map(a=>a.remaining)):0;
     allowSpawnExit(e);ring(e.x,e.y,'#68b9a3',e.r+38,.7);floatingText(e.x,e.y-e.r-25,'REVIVE','#449881',13);
   }
@@ -122,7 +122,9 @@ function applyEnemyEffect(effect,source){
       if(e.alive){ring(e.x,e.y,'#4f5e75',e.r+28,.6);floatingText(e.x,e.y-e.r-32,'DEF UP ×'+e.defUp,'#4a5a72',13);}
     }else if(effect.type==='grantWeak'){
       if(state.waves[state.wave].noWeakPoints??state.stage.noWeakPoints)continue;
-      e.weakPoint={...(effect.angles?{angles:[...effect.angles]}:{}),angle:effect.angle??e.weakAngles?.[0]??Math.PI/2,internal:!!effect.internal,radius:effect.radius??(effect.internal?12:15)};e.weakStep=0;
+      // 弱点が複数（angles が2つ以上）の時は同時に出さず、ターンごとに交互に出す（v22。controls.js の WEAK SHIFT と同じ weakAngles を使う）
+      const angles=effect.angles?.length?[...effect.angles]:null;if(angles?.length>1)e.weakAngles=angles;
+      e.weakPoint={angle:angles?.[0]??effect.angle??e.weakAngles?.[0]??Math.PI/2,internal:!!effect.internal,radius:effect.radius??(effect.internal?12:15)};e.weakStep=0;
       if(effect.multiplier!==undefined)e.weakMultiplier=effect.multiplier;
       if(e.alive){const w=weakPosition(e);ring(w.x,w.y,'#ddac32',35,.6);floatingText(e.x,e.y-e.r-30,'WEAK POINT','#b48b25',12);}
     }
@@ -230,7 +232,7 @@ function moveEnemy(enemy,attack){
   ring(enemy.x,enemy.y,'#7f8a97',enemy.r+30,.6);
 }
 function stageGimmickNamesRaw(stage){
-  const names=new Set(),map={powerUpWalls:'パワーアップウォール',throughWalls:'スルーウォール',damageLines:'ダメージライン',mines:'地雷',photons:'エナジーフォトン',gravity:'重力バリア',blocks:'ブロック',walls:'ダメージウォール',warps:'ワープ',boosts:'加速パネル',winds:'ウィンド',powerAreas:'パワーエリア',hearts:'ハートパネル',slowWalls:'減速壁',slowFloors:'減速床',swords:'剣パネル',powerSwitches:'パワースイッチ',typePanels:'撃種変化パネル',transPanels:'透明パネル',containers:'フォトンコンテナ',barriers:'結界',typeBoosts:'撃種加速パネル',launchers:'ランチャーパネル',poisonFog:'ウィンド'}; // poisonFog（敵の攻撃・毒霧）はギミック上ウィンド扱い
+  const names=new Set(),map={powerUpWalls:'パワーアップウォール',throughWalls:'スルーウォール',damageLines:'ダメージライン',mines:'地雷',photons:'エナジーフォトン',gravity:'重力バリア',blocks:'ブロック',walls:'ダメージウォール',warps:'ワープ',boosts:'加速パネル',winds:'ウィンド',powerAreas:'パワーエリア',hearts:'ハートパネル',slowWalls:'減速壁',slowFloors:'減速床',swords:'剣パネル',powerSwitches:'パワースイッチ',typePanels:'撃種変化パネル',transPanels:'透明パネル',containers:'フォトンコンテナ',barriers:'結界',typeBoosts:'撃種加速パネル',launchers:'ランチャーパネル',poisonFog:'ウィンド',sparkWalls:'スパークウォール',sparkContainers:'スパークコンテナ'}; // poisonFog（敵の攻撃・毒霧）はギミック上ウィンド扱い
   const addEffect=e=>{if(e.type==='transparent')names.add('透明化');if(e.type==='heartPanel')names.add('ハートパネル');if(e.type==='revive')names.add('蘇生');if(e.type==='photons')names.add('エナジーフォトン');if(e.type==='defenseDown')names.add('防御ダウン（'+(e.multiplier??2)+'倍）');if(e.type==='defenseUp')names.add('防御アップ（'+(e.multiplier??2)+'倍）');if(e.type==='grantWeak'){names.add('弱点付与');if(e.internal)names.add('内部弱点');}if(e.type==='moveWeak')names.add('弱点移動');};
   for(const wave of stage.waves){
     if(stage.underwater)names.add('水中');
@@ -268,7 +270,7 @@ function stageGimmickNamesRaw(stage){
 const GIMMICK_TONE_RED=['ダメージウォール','重力バリア','地雷','ウィンド','減速壁','ダメージライン','減速床','フレアピラー','反射制限','貫通制限'];
 const GIMMICK_DEFAULT_RED_ORDER=['ダメージウォール','重力バリア','ワープ','地雷','ウィンド','ブロック','減速壁','ダメージライン','減速床','フレアピラー','反射制限','貫通制限'];
 const GIMMICK_TONE_GREEN=['直殴り倍率アップ','弱点倍率アップ','フォトン倍率アップ','防御ダウン'];
-const GIMMICK_TONE_BLUE=['防御アップ','撃種加速パネル','透明パネル','フォトンコンテナ','剣持ち敵','エナジーフォトン','パワーエリア','パワースイッチ','剣パネル','結界','HP共有','レーザージェネレーター','キューブ状態','触れた味方の数に応じて攻撃力アップ'];
+const GIMMICK_TONE_BLUE=['スパークウォール','スパークコンテナ','防御アップ','撃種加速パネル','透明パネル','フォトンコンテナ','剣持ち敵','エナジーフォトン','パワーエリア','パワースイッチ','剣パネル','結界','HP共有','レーザージェネレーター','キューブ状態','触れた味方の数に応じて攻撃力アップ'];
 // ディープ第7層のブロックは v19 調整（ユーザー指定）で青文字に。
 const GIMMICK_RED_BLOCK_STAGES=['3-5','6-2','8-5','10-1','10-6','6-EX','11','13']; // '11'・'13'＝ディープ第11・13層
 // ワープは原則として赤（危険）。対策が不要な 3-2・8-2 だけ青（強化）で表示する。

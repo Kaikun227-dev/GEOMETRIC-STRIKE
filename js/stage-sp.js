@@ -52,7 +52,7 @@ const stageS1={id:'S-1',category:'special',name:'反転する連撃の深淵',en
   return {name:a.name,step:'SPECIAL / '+(i+1),...(a.boss?{bossPhase:i-4}:{}),enemies,reserves,crossSkulls,
    gimmicks:{slowWalls:['top','right','bottom','left'].map(c6Slow),boosts:a.boost.map(p=>{const [x,y]=special1Point(p);return {x,y,r:28};}),warps:c7Warps([w[0],w[1]],[w[2],w[3]],[w[4],w[5]])}};
  })};
-STAGES.push(stageS1);STAGE_BY_ID[stageS1.id]=stageS1;STAGE_DIFFICULTIES['S-1']=6;
+STAGES.push(stageS1);STAGE_BY_ID[stageS1.id]=stageS1;
 
 // S-2：設計図座標600×760。各配列は [x,y,重力バリア半径]。
 const special2Layouts=[
@@ -90,12 +90,12 @@ const stageS2={id:'S-2',category:'special',name:'蒼炎に繋がれた星炉',al
    ][a.mid?0:i-4];
    const extra={r:a.boss?90:77,shape:a.boss?'polygon':'circle',sides:a.boss?8:0,weakEnabled:false,damageLink:true,...(point[2]?{gravity:point[2]*.94}:{}),...(i>=6?{startTransparent:true,stealthManaged:true}:{})};
    const attacks=[...patterns,c7Attack('allRangeBullet',{count:a.mid?100:200,countdown:4,interval:3}),c8Mines(8,1,3)];
-   enemies.push(a.mid?c7Mid('mid',...special1Point(point),34000000,[],attacks,extra):c7Boss('蒼炎王',...special1Point(point),[54000000,78000000,99900000][i-5],'#d2b663',attacks,extra));
+   enemies.push(a.mid?c7Mid('mid',...special1Point(point),24000000,[],attacks,extra):c7Boss('蒼炎王',...special1Point(point),[44000000,68000000,82000000][i-5],'#d2b663',attacks,extra));
   }
   const crossSkulls=i>=6?[{id:'reveal',members:enemies.filter(e=>e.key.startsWith(i===6?'gold-':'gray-')).map(e=>e.key),effects:[{type:'retreat',targets:purpleKeys},{type:'reveal',targets:['boss']},{type:'summon',keys:reserves.map(e=>e.key)}]}]:[];
   return {name:a.name,step:'SPECIAL / '+(i+1),...(a.boss?{bossPhase:i-4}:{}),enemies,reserves,crossSkulls,gimmicks:{}};
  })};
-STAGES.push(stageS2);STAGE_BY_ID[stageS2.id]=stageS2;STAGE_DIFFICULTIES['S-2']=6;
+STAGES.push(stageS2);STAGE_BY_ID[stageS2.id]=stageS2;
 
 
 // ===========================================================================
@@ -156,21 +156,21 @@ const stageS3={id:'S-3',category:'special',name:'射出する撃種の迷宮',di
   const P=(p,r=0)=>s3Point(a.box,p,r);
   const enemies=[],shareKeys=a.share.map((_,j)=>'share-'+j),reviveKeys=a.revive.map((_,j)=>'revive-'+j),target=a.mid?'mid':a.boss?'boss':null;
   const mob=(key,n,p,hp,extra={})=>c8Mob(key,n,...P(p,42),hp,{...S3_SQUARE,r:42,weakEnabled:false,...extra});
-  enemies.push(...a.mob.map((p,j)=>mob('mob-'+j,i+j,p,40000+i*25000,{tint:'#e2787a'})));
-  enemies.push(...a.revive.map((p,j)=>mob('revive-'+j,j,p,60000+i*20000,{tint:'#b28adc',...(i===6?{crossSkull:'reviveSeal'}:{}),
+  enemies.push(...a.mob.map((p,j)=>mob('mob-'+j,i+j,p,50000+i*25000,{tint:'#e2787a'})));
+  enemies.push(...a.revive.map((p,j)=>mob('revive-'+j,j,p,80000+i*20000,{tint:'#b28adc',...(i===6?{crossSkull:'reviveSeal'}:{}),
    attacks:[{kind:'revive',targets:'others',skipRestricted:false,limit:2,countdown:2,interval:2},c7Attack('spread',{ways:8,volleys:1,mult:.12,countdown:1,interval:3})]})));
   // 制限敵自身の蘇生攻撃は外すが、紫の敵の蘇生対象には制限敵も含める。
   const restrict=(kind,list)=>list.map((p,j)=>{const e=c7Restrict(kind+'-'+j,kind,i+j,...P(p,38),[],70000);return {...e,attacks:e.attacks.filter(a=>a.kind!=='revive')};});
   enemies.push(...restrict('reflect',a.reflect),...restrict('pierce',a.pierce));
   // HP共有敵：受けたダメージを中ボス／ボスにも与える（透明化中でも届く）。毎ターン中ボス／ボスを透明化し直す。
-  enemies.push(...a.share.map((p,j)=>mob(shareKeys[j],j,p,[60000,60000,80000,100000][Math.min(3,i-3)]||60000,{tint:'#58893a',
+  enemies.push(...a.share.map((p,j)=>mob(shareKeys[j],j,p,[100000,100000,160000,160000][Math.min(3,i-3)]||100000,{tint:'#58893a',
    hpShare:[target],shareThroughStealth:true,retreatWhenShareDead:true,crossSkull:'shareSeal',
    attacks:[{kind:'effect',countdown:1,interval:1,effects:[{type:'transparent',targets:[target],keep:true}]},c7Attack('homing',{count:3,mult:.15,countdown:2,interval:3})]})));
   // 中ボス・ボスは最初は透明ではない。HP共有敵の攻撃（毎ターン終了時の透明化）によってのみ透明になる（v14）
   const stealth={};
   const weak=b=>b.internal?{weakEnabled:true,internalWeak:true,weakRadius:16}:{weakEnabled:true,weakAngles:b.angles,weakPoint:{angle:b.angles[0],radius:16}};
-  if(a.mid)enemies.push(c7Mid('mid',...P(a.mid.at,86),i===2?840000:1540000,[a.mid.angles[0]],[...S3_ATTACKS[i===2?0:1],S3_RAMPAGE.mid],{...S3_SQUARE,r:86,tint:'#c44a4a',...weak(a.mid),...stealth}));
-  if(a.boss)enemies.push(c7Boss('射出王',...P(a.boss.at,100),[2160000,2680000,3250000][i-5],'#8f3a12',[...S3_ATTACKS[i-3],S3_RAMPAGE.boss],{...S3_SQUARE,r:100,...weak(a.boss),...stealth}));
+  if(a.mid)enemies.push(c7Mid('mid',...P(a.mid.at,86),i===2?1240000:2540000,[a.mid.angles[0]],[...S3_ATTACKS[i===2?0:1],S3_RAMPAGE.mid],{...S3_SQUARE,r:86,tint:'#c44a4a',...weak(a.mid),...stealth}));
+  if(a.boss)enemies.push(c7Boss('射出王',...P(a.boss.at,100),[3160000,4280000,5250000][i-5],'#8f3a12',[...S3_ATTACKS[i-3],S3_RAMPAGE.boss],{...S3_SQUARE,r:100,...weak(a.boss),...stealth}));
   const crossSkulls=[
    ...(shareKeys.length?[{id:'shareSeal',members:shareKeys,effects:[{type:'reveal',targets:[target]},{type:'defenseDown',targets:[target],multiplier:3}]}]:[]),
    ...(i===6?[{id:'reviveSeal',members:reviveKeys,effects:[{type:'defenseDown',targets:['boss'],multiplier:3}]}]:[])
@@ -182,4 +182,102 @@ const stageS3={id:'S-3',category:'special',name:'射出する撃種の迷宮',di
     typeBoosts:[...panel(a.red,{color:'red'}),...panel(a.blue,{color:'blue'})],
     ...(a.launch.length?{launchers:panel(a.launch)}:{}),...(a.type.length?{typePanels:panel(a.type)}:{})}};
  })};
-STAGES.push(stageS3);STAGE_BY_ID[stageS3.id]=stageS3;STAGE_DIFFICULTIES['S-3']=6;
+STAGES.push(stageS3);STAGE_BY_ID[stageS3.id]=stageS3;
+
+
+// ===========================================================================
+// スペシャル S-4（v23・スパークウォール／スパークコンテナ初登場）
+// ===========================================================================
+// ギミック：ウィンド・減速床・ブロック（青文字）・スパークウォール・スパークコンテナ・収束弱点・防御ダウン（5）・直殴り倍率アップ（20）。報酬：ストーン×30（progression.js）。
+// 座標はユーザーの設計図（画像のピクセル座標）をそのまま書き、各エリアの枠（box）から盤面へ換算する（S-3 と同じ方式）。
+// 敵の仕様（ユーザー指定・12/08）：敵は四角、青は6角形、黄色は8角形。
+//   赤＝通常の雑魚 / 紫＝蘇生敵（2ターンごとに、紫を含む他の敵を2体蘇生。黄色は蘇生しない） / 青＝毎ターン毒霧（倒せない高HP。他の敵が全滅すると撤退）
+//   黄色＝収束弱点（橙×3・赤×50）＋硬化（40,000,000以下のダメージは1） / 黄色の丸＝中ボス・ボスの弱点（2か所はターンごとに交互）
+//   床＝減速床 / 水色の四角＝スパークコンテナ / 壁沿いの水色の帯＝スパークウォール / 灰色の点線円と矢印＝中ボス・ボスの移動先（4ターンごと）
+// スパークの倍率：壁に触れた回数 0／1／2／3／4 → 2／4／8／24／72倍。中ボス・ボスは2ターンごとに毒霧。
+// 道中3・ボス1：紫の敵が毎ターン中ボス／ボスを透明化。ボス2・ボス3：ボスは最初から透明。
+// 道中3・ボス戦：紫の敵（いなければ黄色の敵）を全て倒すとクロスドクロで中ボス・ボスが姿を現し、防御が5倍ダウン。
+// 中ボスは6方向、ボスは12方向のスパイラルレイ（敵版：各砲台から一番近い味方へビーム、1ヒット85）を撃つ。HP は仮の値。
+const S4_BOX=[[8,8,586,750],[755,8,586,752],[6,10,587,751],[755,10,586,752],[7,14,586,750],[755,14,585,750],[8,10,586,752],[757,10,584,752]];
+const s4Point=(i,[x,y],r=0)=>{const [bx,by,bw,bh]=S4_BOX[i];return [clamp(28+(x-bx)/bw*564,28+r,592-r),clamp(28+(y-by)/bh*684,28+r,712-r)];};
+// 壁沿いの位置（top/bottom は x、left/right は y）を盤面の座標へ
+const s4Along=(i,side,v)=>{const [bx,by,bw,bh]=S4_BOX[i];return side==='top'||side==='bottom'?clamp(28+(v-bx)/bw*564,28,592):clamp(28+(v-by)/bh*684,28,712);};
+// red／purple／blue=[x,y]、yellow=[x,y,[弱点1],[弱点2]]（弱点は画像上の位置）、mid／boss={at,weak:[弱点の位置…],converge?,move?}
+// floor=減速床、spark=スパークコンテナ、walls=[辺,開始,終了]（スパークウォール）、blocks=[左,上,右,下]
+const special4Layouts=[
+ {name:'火花の導線',red:[[293,355],[70,466]],purple:[[503,116]],blue:[[54,83]],yellow:[],
+  floor:[[309,116],[129,286],[489,403],[54,552],[175,555],[301,555],[422,555],[548,555]],spark:[[398,250],[187,467]],walls:[],blocks:[]},
+ {name:'風の環と火花の枠',red:[],purple:[[828,100],[1270,100],[828,689],[1270,697]],blue:[[1048,383]],yellow:[],
+  floor:[[1048,250],[938,294],[1149,292],[894,383],[1202,384],[930,475],[1164,475],[1045,515]],spark:[],
+  walls:[['top',755,1341],['left',8,302],['right',467,760],['bottom',755,1341]],blocks:[]},
+ {name:'雷核の追跡',red:[[295,279],[194,387],[397,387],[295,494]],purple:[[67,87],[513,700]],blue:[],yellow:[],
+  mid:{at:[473,152],weak:[[473,73],[473,234]],move:[128,640]},
+  floor:[[294,129],[178,275],[415,275],[63,386],[536,386],[178,493],[415,493],[295,664]],spark:[[296,386]],walls:[['top',303,593],['bottom',6,293]],blocks:[]},
+ {name:'収束する双璧',red:[],purple:[[832,630],[1257,627]],blue:[[1045,718]],yellow:[[881,205,[881,125],[881,281]],[1229,368,[1229,288],[1229,446]]],
+  floor:[[810,55],[1113,135],[1278,173],[1049,372],[834,484],[1277,517]],spark:[[1043,535]],walls:[['top',907,1188],['bottom',755,908],['bottom',1188,1341]],blocks:[[918,572,1172,631]]},
+ {name:'四隅の火種',red:[],purple:[[302,186],[161,387],[443,387],[302,593]],blue:[[302,387]],yellow:[],
+  floor:[[156,51],[442,51],[53,163],[548,163],[51,616],[548,618],[156,728],[442,728]],spark:[[43,50],[555,50],[43,727],[555,727]],walls:[],blocks:[]},
+ {name:'火花王・上下の封印',red:[[830,267],[1263,267],[830,523],[1263,523]],purple:[[1045,95],[1045,675]],blue:[],yellow:[],
+  boss:{at:[1045,387],weak:[[1045,293],[1045,480]]},
+  floor:[[888,144],[1193,144],[811,395],[1279,395],[888,634],[1193,634]],spark:[[1044,225],[1044,549]],walls:[],blocks:[]},
+ {name:'火花王・昇る雷核',red:[],purple:[],blue:[],yellow:[[155,235,[74,235],[231,235]],[440,535,[363,535],[517,535]]],
+  boss:{at:[293,632],weak:[[194,632],[393,632]],move:[293,134]},
+  floor:[[102,85],[514,182],[408,366],[169,414],[103,591],[487,661]],spark:[[557,47],[293,385],[44,723]],walls:[['left',10,332],['right',437,762]],blocks:[]},
+ {name:'火花王・雷光の檻',red:[[1237,262],[874,564]],purple:[[902,413],[1203,411]],blue:[[1052,414]],yellow:[[1057,592,[1057,513],[1057,668]]],
+  boss:{at:[1048,178],weak:[[980,102],[1125,248]],converge:true,move:[1225,632]},
+  floor:[[848,113],[1249,119],[912,281],[1133,338],[826,649],[945,694],[1124,710],[1285,638]],spark:[],
+  walls:[['top',757,1341],['bottom',757,1341],['left',10,762],['right',10,762]],blocks:[[767,320,820,507],[1282,321,1330,508]]}
+];
+// スパイラルレイ（敵）：中ボス6方向・ボス12方向。毒霧：青は毎ターン、中ボス・ボスは2ターンごと（ENEMY_ATTACKS.poisonFog：盤面全体・ウィンド扱い）
+const S4_SPIRAL={mid:c7Attack('spiralRay',{count:6,countdown:1,interval:2}),boss:c7Attack('spiralRay',{count:12,countdown:1,interval:2})};
+const s4Fog=(countdown,interval)=>c7Attack('poisonFog',{countdown,interval});
+// 中ボス・ボスの攻撃パターンは移動を含めて4つまで（ユーザー指定 12/08）
+const S4_MID_ATTACKS=[S4_SPIRAL.mid,s4Fog(2,2),c7Attack('homing',{count:8,mult:.17,countdown:2,interval:3})]; // ＋移動
+const S4_BOSS_ATTACKS=[
+ [S4_SPIRAL.boss,s4Fog(2,2),c7Attack('wayLaser',{count:16,hits:2,width:24,mult:.14,countdown:2,interval:3}),c7Attack('meteor',{count:6,mult:.19,countdown:3,interval:3})],
+ [{...S4_SPIRAL.boss,countdown:2},s4Fog(1,2),c7Attack('pierce',{count:8,mult:.18,countdown:1,interval:2})], // ＋移動
+ [S4_SPIRAL.boss,s4Fog(2,2),c7Attack('reflectLaser',{bounces:3,mult:.19,countdown:2,interval:3})] // ＋移動
+];
+// 赤い雑魚の攻撃（並び順で入れ替えて変化をつける）
+const S4_RED_ATTACKS=[
+ c7Attack('homing',{count:4,mult:.16,countdown:1,interval:2}),c7Attack('spread',{ways:8,volleys:2,mult:.13,countdown:2,interval:2}),
+ c7Attack('pierce',{count:4,mult:.16,countdown:2,interval:3}),c7Attack('meteor',{count:3,mult:.17,countdown:1,interval:3}),c7Attack('reflectLaser',{bounces:2,mult:.17,countdown:2,interval:3})
+];
+const S4_SQUARE={shape:'square',sides:4},S4_HEX={shape:'polygon',sides:6},S4_OCT={shape:'polygon',sides:8};
+const S4_CONVERGE=angles=>({weakEnabled:true,convergenceWeak:{angles,startLevel:1,multipliers:[3,3,50]}}); // 1つ目（橙）×3・2つ目（赤）×50
+const S4_STEALTH_AREAS=[2,5],S4_START_STEALTH_AREAS=[6,7]; // 道中3・ボス1＝紫が毎ターン透明化、ボス2・3＝最初から透明
+const stageS4={id:'S-4',category:'special',name:'迸る火花の回廊',directMultiplier:20,sparkMultipliers:[2,4,8,24,72],
+ gimmickOrder:['ウィンド','減速床','ブロック','スパークウォール','スパークコンテナ','収束弱点','防御ダウン（5倍）','直殴り倍率アップ（20倍）'],
+ hint:'スパークウォール・スパークコンテナ初登場：壁に触れた回数でレベルが上がり（0／1／2／3／4回で攻撃力の2／4／8／24／72倍。直殴り倍率20倍も乗る）、水色の壁やコンテナに触れると爆発する。爆発するとレベルは最初に戻り、同じ壁・コンテナはそのショット中は1回だけ。青い敵は毎ターン、中ボス・ボスは2ターンごとに毒霧（倒せない青い敵は他の敵が全滅すると撤退）。黄色の敵は収束弱点（橙×3・赤×50）で硬化（40,000,000以下のダメージは1）。紫の敵は2ターンごとに他の敵を2体蘇生（黄色は蘇生しない）。紫の敵（いなければ黄色の敵）を全て倒すと中ボス・ボスが姿を現し、防御が5倍ダウン。中ボス・ボスは4ターンごとに移動。直殴り倍率20倍。',
+ waves:special4Layouts.map((a,i)=>{
+  const P=(p,r=0)=>s4Point(i,p,r),enemies=[],target=a.mid?'mid':a.boss?'boss':null;
+  const angleOf=(center,p)=>{const c=P(center),w=P(p);return Math.atan2(w[1]-c[1],w[0]-c[0]);};
+  const redKeys=a.red.map((_,j)=>'red-'+j),yellowKeys=a.yellow.map((_,j)=>'yellow-'+j),purpleKeys=a.purple.map((_,j)=>'purple-'+j);
+  const reviveTargets=[...redKeys,...purpleKeys]; // 黄色・青・中ボス・ボスは蘇生しない
+  enemies.push(...a.red.map((p,j)=>c8Mob(redKeys[j],i+j,...P(p,42),500000,{...S4_SQUARE,r:42,tint:'#ef7b7f',weakEnabled:false,attacks:[S4_RED_ATTACKS[(i+j)%S4_RED_ATTACKS.length]]})));
+  const stealthTurn=target&&S4_STEALTH_AREAS.includes(i)?[{kind:'effect',countdown:1,interval:1,effects:[{type:'transparent',targets:[target],keep:true}]}]:[];
+  enemies.push(...a.purple.map((p,j)=>c8Mob(purpleKeys[j],j,...P(p,42),1000000,{...S4_SQUARE,r:42,tint:'#c39af5',weakEnabled:false,
+   attacks:[{kind:'revive',targets:reviveTargets.filter(k=>k!==purpleKeys[j]),limit:2,countdown:2,interval:2},...stealthTurn,
+    c7Attack(j%2?'wayLaser':'spread',j%2?{count:8,mult:.13,countdown:1,interval:3}:{ways:10,volleys:1,mult:.13,countdown:1,interval:3})]})));
+  enemies.push(...a.blue.map(([x,y],j)=>c8Mob('blue-'+j,j,...P([x,y],42),15000000,{...S4_HEX,r:42,tint:'#2e75b6',weakEnabled:false,cannotBeDefeated:true,retreatWhenAlone:true,
+   attacks:[s4Fog(1,1),c7Attack('homing',{count:3,mult:.15,countdown:2,interval:2})]})));
+  enemies.push(...a.yellow.map(([x,y,w1,w2],j)=>c8Mob(yellowKeys[j],j,...P([x,y],70),80000000,{...S4_OCT,r:70,tint:'#f2cf1d',hardenThreshold:40000000,
+   ...S4_CONVERGE([angleOf([x,y],w1),angleOf([x,y],w2)]),
+   attacks:[c7Attack(j%2?'meteor':'reflectCross',j%2?{count:4,mult:.18,countdown:1,interval:2}:{bounces:2,mult:.16,countdown:1,interval:2}),c7Attack('wayLaser',{count:8,mult:.14,countdown:2,interval:3})]})));
+  const moveTo=b=>b.move?[{kind:'move',path:[{x:P(b.move,b===a.mid?76:88)[0],y:P(b.move,b===a.mid?76:88)[1]}],countdown:4,interval:4}]:[];
+  const stealth=target&&S4_START_STEALTH_AREAS.includes(i)?{startTransparent:true,stealthManaged:true}:{};
+  if(a.mid){const angles=a.mid.weak.map(w=>angleOf(a.mid.at,w));
+   enemies.push(c7Mid('mid',...P(a.mid.at,76),120000000,angles,[...S4_MID_ATTACKS,...moveTo(a.mid)],{...S4_SQUARE,r:76,tint:'#4472c4',weakAngles:angles,weakPoint:{angle:angles[0],radius:15},...stealth}));}
+  if(a.boss){const angles=a.boss.weak.map(w=>angleOf(a.boss.at,w));
+   const weak=a.boss.converge?S4_CONVERGE(angles):{weakAngles:angles,weakPoint:{angle:angles[0],radius:15}};
+   enemies.push(c7Boss('火花王',...P(a.boss.at,88),[220000000,360000000,5400000000][i-5],'#33c9cb',[...S4_BOSS_ATTACKS[i-5],...moveTo(a.boss)],{...S4_SQUARE,r:88,...weak,...stealth}));}
+  // クロスドクロ：紫（いなければ黄色）を全て倒すと、中ボス・ボスが姿を現し防御5倍ダウン
+  const skullKeys=purpleKeys.length?purpleKeys:yellowKeys;
+  const crossSkulls=target&&skullKeys.length?[{id:'s4Defense',members:skullKeys,effects:[{type:'reveal',targets:[target]},{type:'defenseDown',targets:[target],multiplier:5}]}]:[];
+  return {name:a.name,step:'SPECIAL / '+(i+1),...(a.boss?{bossPhase:i-4}:{}),enemies,crossSkulls,
+   gimmicks:{slowFloors:a.floor.map(p=>{const [x,y]=P(p,32);return {x,y,r:32};}),
+    ...(a.spark.length?{sparkContainers:a.spark.map(p=>{const [x,y]=P(p,30);return {x,y,r:30};})}:{}),
+    ...(a.walls.length?{sparkWalls:a.walls.map(([side,start,end])=>({side,start:s4Along(i,side,start),end:s4Along(i,side,end)}))}:{}),
+    ...(a.blocks.length?{blocks:a.blocks.map(([l,t,r,b])=>{const [x0,y0]=P([l,t]),[x1,y1]=P([r,b]);return {x:x0,y:y0,w:x1-x0,h:y1-y0};})}:{})}};
+ })};
+STAGES.push(stageS4);STAGE_BY_ID[stageS4.id]=stageS4;

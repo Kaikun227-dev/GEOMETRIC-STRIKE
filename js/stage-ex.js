@@ -21,7 +21,7 @@ const stageDeep1={id:'1',category:'deep',floor:1,name:'第1層',
   return {name:i<3?'道中'+(i+1):'ボス'+(i-2),step:'DEPTH 1 / '+(i+1),...(a.boss?{bossPhase:i-2}:{}),enemies,
    gimmicks:{walls:(i%2?['top','bottom']:['left','right']).map(side=>c6Wall(side,600))}};
  })};
-STAGES.push(stageDeep1);STAGE_BY_ID[stageDeep1.id]=stageDeep1;STAGE_DIFFICULTIES[stageDeep1.id]=3;
+STAGES.push(stageDeep1);STAGE_BY_ID[stageDeep1.id]=stageDeep1;
 
 // 第2層：小型硬化敵の全滅で図の向きに弱点を付与する。
 const deep2Layouts=[
@@ -48,7 +48,7 @@ const stageDeep2={id:'2',category:'deep',floor:2,name:'第2層',weakMultiplier:1
    crossSkulls:[{id:'weakSeal',members:keys,effects}],
    gimmicks:{warps:c7Warps(...a.warps.map(pair=>pair.map(deep1Point)))}};
  })};
-STAGES.push(stageDeep2);STAGE_BY_ID[stageDeep2.id]=stageDeep2;STAGE_DIFFICULTIES[stageDeep2.id]=3;
+STAGES.push(stageDeep2);STAGE_BY_ID[stageDeep2.id]=stageDeep2;
 
 // 第3層：重力バリア・内部弱点・直殴り倍率3・味方に触れると攻撃力アップ（10）。
 // 赤＝通常敵（内部弱点）、紫＝蘇生敵（2ターンごとに他の敵を2体蘇生、内部弱点）。中ボス・ボスは7角形。複数の弱点はターンごとに交互に出現。座標は図を盤面（620×740）へ換算した値。
@@ -80,7 +80,7 @@ const stageDeep3={id:'3',category:'deep',floor:3,name:'第3層',directMultiplier
    ...(a.boss.internal?{weakEnabled:true,internalWeak:true,weakPoint:null}:outer(a.boss.angles))}));
   return {name:i<3?'道中'+(i+1):'ボス'+(i-2),step:'DEPTH 3 / '+(i+1),...(a.boss?{bossPhase:i-2}:{}),enemies};
  })};
-STAGES.push(stageDeep3);STAGE_BY_ID[stageDeep3.id]=stageDeep3;STAGE_DIFFICULTIES[stageDeep3.id]=3;
+STAGES.push(stageDeep3);STAGE_BY_ID[stageDeep3.id]=stageDeep3;
 
 // 第4層：地雷・貫通制限・水中。灰色の貫通制限（貫通タイプでしかダメージが通らない）を全滅させると、クロスドクロで他の敵の防御ダウン（4倍）。ボスは四角。
 // 座標は盤面（620×740）の値。seal=貫通制限、mob=通常敵、mines=地雷、mid=中ボス、boss=ボス。HP は仮の値。
@@ -111,7 +111,7 @@ const stageDeep4={id:'4',category:'deep',floor:4,name:'第4層',underwater:true,
    crossSkulls:[{id:'deepSeal',members:keys,effects:[{type:'defenseDown',targets:'nonRestriction',multiplier:DEEP4_DEF_DOWN}]}],
    gimmicks:{mines:a.mines.map(([x,y])=>({x,y,damage:900}))}};
  })};
-STAGES.push(stageDeep4);STAGE_BY_ID[stageDeep4.id]=stageDeep4;STAGE_DIFFICULTIES[stageDeep4.id]=3;
+STAGES.push(stageDeep4);STAGE_BY_ID[stageDeep4.id]=stageDeep4;
 
 // 第5層：減速壁（4面）・パワースイッチ（10倍）・結界。各エリアにパワースイッチを1つだけ置き、初期値は1（1回触れると点灯）。
 // スイッチは結界（4回触れると壊れる）の中にある。ボスは6角形。bar=[左上x,左上y,幅,高さ]、sw=[x,y]。
@@ -139,7 +139,7 @@ const stageDeep5={id:'5',category:'deep',floor:5,name:'第5層',switchMultiplier
   return {name:i<3?'道中'+(i+1):'ボス'+(i-2),step:'DEPTH 5 / '+(i+1),...(a.boss?{bossPhase:i-2}:{}),enemies,
    gimmicks:{slowWalls:['left','right','top','bottom'].map(c6Slow),barriers:[{x:bx,y:by,w:bw,h:bh,n:1}],powerSwitches:[{x:a.sw[0],y:a.sw[1],r:24,initial:1}]}};
  })};
-STAGES.push(stageDeep5);STAGE_BY_ID[stageDeep5.id]=stageDeep5;STAGE_DIFFICULTIES[stageDeep5.id]=3;
+STAGES.push(stageDeep5);STAGE_BY_ID[stageDeep5.id]=stageDeep5;
 
 // ===========================================================================
 // ディープステージ 第6層〜第10層（旧 stage-deep2.js。v17で統合）
@@ -151,7 +151,7 @@ STAGES.push(stageDeep5);STAGE_BY_ID[stageDeep5.id]=stageDeep5;STAGE_DIFFICULTIES
 // 座標は盤面（620×740）の値。味方の初期位置（y≒570〜640）と重ならないよう、敵・パネルは y≒530 より上に置く。
 const DEEP_SQUARE={shape:'square',sides:4};
 const deepArea=(i,floor,extra)=>({name:i<3?'道中'+(i+1):'ボス'+(i-2),step:'DEPTH '+floor+' / '+(i+1),...(i>=3?{bossPhase:i-2}:{}),...extra});
-const pushDeep=(stage)=>{STAGES.push(stage);STAGE_BY_ID[stage.id]=stage;STAGE_DIFFICULTIES[stage.id]=3;};
+const pushDeep=(stage)=>{STAGES.push(stage);STAGE_BY_ID[stage.id]=stage;};
 
 // ---- 第6層：ウィンド・防御ダウン（5）・防御アップ（5） ----
 // 黄色敵を倒すと他の敵の防御ダウン5倍、濃い紫敵を倒すと他の敵の防御アップ5倍。蘇生役は黄・紫を毎ターン蘇生し、他の雑魚を全滅させると撤退する。
@@ -167,7 +167,7 @@ const deep6Layouts=[
  {mob:[[310,110],[140,300],[480,300]],yellow:[[310,450]],purple:[[110,120],[510,120]],summoner:[310,515],wind:[310,300,'push']},
  {mob:[[160,130],[460,130],[310,460]],yellow:[[90,330],[530,330]],purple:[[310,260]],summoner:[310,70],wind:[310,380,'pull']},
  {mob:[[110,120],[510,120]],yellow:[[120,450]],purple:[[500,450],[310,480]],summoner:[310,70],boss:[310,250],wind:[310,110,'push']},
- {mob:[[110,480],[510,480]],yellow:[[90,110]],purple:[[530,110]],summoner:[310,70],boss:[310,200],move:[[150,380],[470,380]],wind:[310,470,'pull']}
+ {mob:[[110,480],[510,480]],yellow:[[90,110]],purple:[[530,110]],summoner:[310,70],boss:[310,250],move:[[150,380],[470,380]],wind:[310,470,'pull']} // v22：ボスの攻撃表示が蘇生役（召）に重なって見えなかったため、ボスの初期位置を下げた
 ];
 pushDeep({id:'6',category:'deep',floor:6,name:'第6層',directMultiplier:3,
  gimmickOrder:['ウィンド','防御アップ（5倍）','防御ダウン（5倍）','直殴り倍率アップ（3倍）'],
@@ -176,7 +176,7 @@ pushDeep({id:'6',category:'deep',floor:6,name:'第6層',directMultiplier:3,
   const mobKeys=a.mob.map((_,j)=>'mob-'+j),yellowKeys=a.yellow.map((_,j)=>'yellow-'+j),purpleKeys=a.purple.map((_,j)=>'purple-'+j);
   const summonKeys=['summoner',...yellowKeys,...purpleKeys];
   const enemies=a.mob.map(([x,y],j)=>c8Mob(mobKeys[j],i+j,x,y,140000+i*12000,{...DEEP_SQUARE,tint:c8MobTint(i+j),r:40}));
-  enemies.push(...a.yellow.map(([x,y],j)=>c8Mob(yellowKeys[j],j,x,y,12000,{...DEEP_SQUARE,r:33,tint:'#e3c23a',retreatWhenAlone:true,skullEffects:[{type:'defenseDown',targets:'nonSkull',multiplier:5,notOnRetreat:true}]})));
+  enemies.push(...a.yellow.map(([x,y],j)=>c8Mob(yellowKeys[j],j,x,y,6000,{...DEEP_SQUARE,r:33,tint:'#e3c23a',retreatWhenAlone:true,skullEffects:[{type:'defenseDown',targets:'nonSkull',multiplier:5,notOnRetreat:true}]})));
   enemies.push(...a.purple.map(([x,y],j)=>c8Mob(purpleKeys[j],j+1,x,y,6000,{...DEEP_SQUARE,r:33,tint:'#5a2d7a',retreatWhenAlone:true,skullEffects:[{type:'defenseUp',targets:'nonSkull',multiplier:5,notOnRetreat:true}]})));
   enemies.push(c8Mob('summoner',0,...a.summoner,1e12,{...DEEP_SQUARE,r:18,tint:'#c7ae31',summoner:true,retreatWhenAlone:true,
    attacks:[{kind:'revive',targets:[...yellowKeys,...purpleKeys],countdown:1,interval:1}]}));
@@ -224,16 +224,16 @@ const deep8Layouts=[
  {mob:[[100,110],[520,110]],trig:[[100,430],[520,430]],yellow:[310,420],boss:[310,200],mines:[[200,340],[420,340],[310,500]],tb:[[90,280,'blue'],[530,280,'red']]},
  {mob:[[200,480],[420,480]],trig:[[90,100],[530,100]],yellow:[310,110],boss:[310,300],mines:[[150,260],[470,260],[150,400],[470,400]],tb:[[310,470,'red'],[90,330,'blue'],[530,330,'blue'],[190,200,'red']]}
 ];
-pushDeep({id:'8',category:'deep',floor:8,name:'第8層',photonMultiplier:15,
- gimmickOrder:['地雷','撃種加速パネル','エナジーフォトン','フォトン倍率アップ（5倍）'],
- hint:'地雷・撃種加速パネル（赤＝反射を加速・貫通を減速、青＝貫通を加速・反射を減速。踏まれると次のターンに色が切り替わる）。水色の敵を全滅させるとフォトンをばら撒く黄色の敵が現れる。フォトン付きの直殴りは5倍。',
+pushDeep({id:'8',category:'deep',floor:8,name:'第8層',photonMultiplier:25,
+ gimmickOrder:['地雷','撃種加速パネル','エナジーフォトン','フォトン倍率アップ（25倍）'],
+ hint:'地雷・撃種加速パネル（赤＝反射を加速・貫通を減速、青＝貫通を加速・反射を減速。踏まれると次のターンに色が切り替わる）。水色の敵を全滅させるとフォトンをばら撒く黄色の敵が現れる。フォトン付きの直殴りは25倍。',
  waves:deep8Layouts.map((a,i)=>{
   const keys=a.trig.map((_,j)=>'trigger-'+j);
   const enemies=a.mob.map(([x,y],j)=>c8Mob('mob-'+j,i+j,x,y,20000+i*4000,{...c8MobShape(i+j),tint:c8MobTint(i+j),r:40}));
   enemies.push(...a.trig.map(([x,y],j)=>c8Mob(keys[j],j,x,y,2000,{shape:'circle',r:32,tint:'#4fb7cf',crossSkull:'photonCall',weakEnabled:false})));
   if(a.boss)enemies.push(c7Boss('第8層の守護者',...a.boss,i===3?380000:520000,'#c08a2a',deep8Attacks[i-3],{shape:'polygon',sides:5,r:90,weakAngles:[C7H],weakPoint:{angle:C7H,radius:15}}));
-  const reserves=[{key:'feeder',x:a.yellow[0],y:a.yellow[1],r:28,hp:25000,...DEEP_SQUARE,tint:'#e3c23a',retreatWhenAlone:true,
-   attacks:[{kind:'photons',count:4,countdown:1,interval:1},{kind:'effect',effects:[{type:'retreat',targets:['feeder']}],countdown:2,interval:9}],onSpawnEffects:[{type:'photons',count:4}]}];
+  const reserves=[{key:'feeder',x:a.yellow[0],y:a.yellow[1],r:28,hp:250000000,...DEEP_SQUARE,tint:'#e3c23a',retreatWhenAlone:true,
+   attacks:[{kind:'photons',count:4,countdown:1,interval:1},{kind:'effect',effects:[{type:'retreat',targets:['feeder']}],countdown:99,interval:9}],onSpawnEffects:[{type:'photons',count:4}]}];
   return deepArea(i,8,{enemies,reserves,crossSkulls:[{id:'photonCall',members:keys,effects:[{type:'summon',keys:['feeder']}]}],
    gimmicks:{mines:a.mines.map(([x,y])=>({x,y,damage:900})),typeBoosts:a.tb.map(([x,y,color])=>({x,y,r:26,color}))}});
  })});
@@ -259,7 +259,7 @@ pushDeep({id:'9',category:'deep',floor:9,name:'第9層',weakMultiplier:6,
   const enemies=a.mob.map(([x,y,angle],j)=>c8Mob('mob-'+j,i+j,x,y,50000+i*6000,{...DEEP_SQUARE,tint:c8MobTint(i+j),r:40,weakEnabled:true,weakPoint:{angle,radius:15}}));
   enemies.push(c8Mob('pillar',0,...a.blue,50000000,{shape:'polygon',sides:5,r:50,tint:'#3d6fd0',weakEnabled:false,retreatWhenAlone:true,
    attacks:[{kind:'flarePillar',minCount:1,maxCount:3,radius:170,pillarCount:1,flareDamage:2500,countdown:1,interval:1}]}));
-  if(a.boss)enemies.push(c7Boss('第9層の守護者',a.boss[0],a.boss[1],i===3?520000:700000,'#b0453a',deep9Attacks[i-3],{...DEEP_SQUARE,r:90,weakAngles:[a.boss[2]],weakPoint:{angle:a.boss[2],radius:15}}));
+  if(a.boss)enemies.push(c7Boss('第9層の守護者',a.boss[0],a.boss[1],i===3?220000:400000,'#b0453a',deep9Attacks[i-3],{...DEEP_SQUARE,r:90,weakAngles:[a.boss[2]],weakPoint:{angle:a.boss[2],radius:15}}));
   return deepArea(i,9,{enemies});
  })});
 
@@ -279,19 +279,19 @@ const deep10Layouts=[
  {blue:[[90,100],[530,100],[90,470],[530,470]],seal:[[230,470],[390,470]],mob:[],yellow:[310,100],boss:[310,250],lines:[[150,380,470,380],[150,540,470,540]]},
  {blue:[[90,110],[530,110],[90,300],[530,300],[90,480],[530,480]],seal:[[310,110],[310,480]],mob:[],yellow:[310,640],boss:[310,300],lines:[[180,180,440,180],[180,220,440,430]]}
 ];
-pushDeep({id:'10',category:'deep',floor:10,name:'第10層',directMultiplier:3,
- gimmickOrder:['ダメージライン','貫通制限','反撃モード','剣パネル','ボス弱点','直殴り倍率アップ（3倍）'],
- hint:'直殴り倍率3倍。ボス1は左右、ボス2は上下に弱点が交互に出現する。青い敵は倒せず、他の敵が全滅すると撤退する。貫通制限を全滅させると黄色の敵が現れ、攻撃すると反撃モードで青い敵がそのターン透明になる。通常雑魚を倒すと黄色の敵は撤退する。青い敵の下の剣パネルを踏んで攻撃力を上げよう。',
+pushDeep({id:'10',category:'deep',floor:10,name:'第10層',directMultiplier:10,
+ gimmickOrder:['ダメージライン','貫通制限','反撃モード','剣パネル','ボス弱点','直殴り倍率アップ（10倍）'],
+ hint:'直殴り倍率10倍。ボス1は左右、ボス2は上下に弱点が交互に出現する。青い敵は倒せず、他の敵が全滅すると撤退する。貫通制限を全滅させると黄色の敵が現れ、攻撃すると反撃モードで青い敵がそのターン透明になる。通常雑魚を倒すと黄色の敵は撤退する。青い敵の下の剣パネルを踏んで攻撃力を上げよう。',
  waves:deep10Layouts.map((a,i)=>{
   const blueKeys=a.blue.map((_,j)=>'blue-'+j),sealKeys=a.seal.map((_,j)=>'seal-'+j);
   const enemies=a.blue.map(([x,y],j)=>c8Mob(blueKeys[j],j,x,y,1e12,{...DEEP_SQUARE,r:40,tint:'#3d6fd0',cannotBeDefeated:true,retreatWhenAlone:true,
    attacks:[c7Attack(j%2?'homing':'spread',j%2?{count:2,mult:.13,countdown:2,interval:3}:{ways:6,volleys:1,mult:.12,countdown:2,interval:3})]}));
   enemies.push(...a.seal.map(([x,y],j)=>c8Mob(sealKeys[j],j,x,y,15000,{shape:'circle',r:34,restriction:'pierce',crossSkull:'yellowCall',tint:'#8e9aab',weakEnabled:false,
    attacks:[c7Attack('homing',{count:3,mult:.15,countdown:1,interval:3})]})));
-  enemies.push(...a.mob.map(([x,y],j)=>c8Mob('mob-'+j,i+j,x,y,50000+i*8000,{...DEEP_SQUARE,r:40,tint:c8MobTint(i+j),skullEffects:[{type:'retreat',targets:['mirror']}]})));
+  enemies.push(...a.mob.map(([x,y],j)=>c8Mob('mob-'+j,i+j,x,y,100000+i*8000,{...DEEP_SQUARE,r:40,tint:c8MobTint(i+j),skullEffects:[{type:'retreat',targets:['mirror']}]})));
   if(a.boss){const weakAngles=i===3?[0,Math.PI]:[-Math.PI/2,Math.PI/2];
    enemies.push(c7Boss('第10層の守護者',...a.boss,i===3?450000:600000,'#c0503a',deep10Attacks[i-3],{...DEEP_SQUARE,r:90,weakAngles,weakPoint:{angle:weakAngles[0],radius:15}}));}
-  const reserves=[{key:'mirror',x:a.yellow[0],y:a.yellow[1],r:32,hp:i>=3?250000000:150000000,...DEEP_SQUARE,tint:'#e3c23a',counterEffects:[{type:'transparent',targets:blueKeys}],
+  const reserves=[{key:'mirror',x:a.yellow[0],y:a.yellow[1],r:32,hp:i>=3?250000000:150000000,...DEEP_SQUARE,tint:'#e3c23a',retreatWhenAlone:true,counterEffects:[{type:'transparent',targets:blueKeys}],
    attacks:[c7Attack('spread',{ways:8,volleys:1,mult:.12,countdown:1,interval:2})]}];
   return deepArea(i,10,{enemies,reserves,crossSkulls:[{id:'yellowCall',members:sealKeys,effects:[{type:'summon',keys:['mirror']}]}],
    gimmicks:{damageLines:a.lines.map(([x1,y1,x2,y2])=>({...damageLine(x1,y1,x2,y2),damage:900})),swords:c7Swords(a.blue)}});
@@ -339,7 +339,7 @@ pushDeep({id:'11',category:'deep',floor:11,name:'第11層',directMultiplier:10,w
 // 赤＝硬化した雑魚（しきい値10,000、ユーザー指定）。キャノンコンテナの気弾（攻撃力×10）なら硬化を超えるので、キャノンで倒す。赤を全滅させるとクロスドクロで紫の敵とボスに弱点（図の黄色の位置）が付く。
 // 青＝毎ターン毒霧（attacks.js の poisonFog。ウィンド扱い）。青は倒せない高HP（5000万）で、他の敵が全滅すると撤退する（ユーザー指定）。ボスは2ターンごとに毒霧。紫＝蘇生敵：2ターンごとに倒れている他の紫を1体蘇生する。
 // HP：弱点40倍は直殴りと友情の両方に乗るため、第9層（弱点6倍）の約5倍を目安にした。赤はキャノン（攻撃力×10）2発前後。
-// red／blue=[x,y]、purple=[x,y,弱点の向き R/D/U/L]、cannon=[x,y]、boss.weak=弱点の向き（2か所同時に出る）。
+// red／blue=[x,y]、purple=[x,y,弱点の向き R/D/U/L]、cannon=[x,y]、boss.weak=弱点の向き（v22：2か所を1ターンごとに交互に出す）。
 // 毒霧は盤面全体が範囲（ENEMY_ATTACKS.poisonFog の radius 900）。
 const deep12Fog=interval=>c7Attack('poisonFog',{countdown:interval,interval});
 const deep12Attacks=[

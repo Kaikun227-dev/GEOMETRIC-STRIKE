@@ -86,7 +86,7 @@
   }
 
   // Meteor targets are selected afresh from living targets for each sequential drop.
-  const METEOR = Object.freeze({ fall: .25, gap: .055, visualRadius: 24, hitRadius: 38 });
+  const METEOR = Object.freeze({ fall: .25, gap: .055, allyFall: .15, allyGap: .02, visualRadius: 24, hitRadius: 38 }); // allyFall/allyGap：友情のメテオ・毒メテオ（v26c でテンポを速く。敵の攻撃は従来どおり）
   function spawnMeteor(side, source, o) {
     queueEffect({ type: 'meteor', side, x:source.x, y:source.y, left:o.count, poison:!!o.poison, damage:o.damage, color:o.color, wait:0, impact:null, age:0 });
   }
@@ -106,7 +106,7 @@
       effect.visualOnly=effect.side==='ally'&&!targetable(effect.target);
       const a=Math.random()*TAU, offset=Math.random()*effect.target.r*.5;
       effect.impact={x:effect.target.x+Math.cos(a)*offset,y:effect.target.y+Math.sin(a)*offset};
-      effect.wait=METEOR.fall;
+      effect.fall=effect.side==='ally'?METEOR.allyFall:METEOR.fall;effect.wait=effect.fall;
     }
     effect.wait-=dt;
     if (effect.wait > 0) return true;
@@ -116,7 +116,7 @@
     if(effect.poison&&!effect.visualOnly)applyPoison(effect.target,effect.side==='enemy');
     ring(p.x,p.y,effect.color,radius,.45);burst(p.x,p.y,effect.color,16,150);
     tone(95,.18,'triangle',.035,0,38);
-    effect.left--;effect.impact=null;effect.wait=METEOR.gap;
+    effect.left--;effect.impact=null;effect.wait=effect.side==='ally'?METEOR.allyGap:METEOR.gap;
     return effect.left>0;
   }
   function spawnSpread(side, source, o) {
@@ -437,9 +437,9 @@
     for (const effect of updating) {
       let alive = true;
       effect.age += dt;
-      state.damageKind=effect.type;
+      state.damageKind=effect.type;state.friendshipActivation=effect.activation;
       withDamageOwner(effect.side==='ally'?state.units[effect.ownerId]:null,()=>{
-      if(effect.type==='friendshipActivation'||effect.type==='killerFx'||effect.type==='photonGift')alive=effect.age<effect.life;
+      if(effect.type==='friendshipActivation'||effect.type==='killerFx'||effect.type==='photonGift'||effect.type==='sparkBlast')alive=effect.age<effect.life;
       else if(effect.type==='cannonOrb'){
         const from={x:effect.x,y:effect.y};effect.x+=effect.vx*dt;effect.y+=effect.vy*dt;
         let first=null,nearest=Infinity;
@@ -465,10 +465,11 @@
       else if (effect.type === 'laser') alive = updateLaser(effect, dt);
       else if (effect.type === 'rampage') alive = updateRampage(effect, dt);
       else if (effect.type === 'poisonFog') alive = updatePoisonFog(effect, dt);
+      else if (effect.type === 'enemySpiralRay') alive = updateEnemySpiralRay(effect, dt); // 敵のスパイラルレイ（friendship2.js）
       else if (effect.type === 'homing') alive = updateHoming(effect, dt);
       else if (effect.type === 'explosion') alive = updateExplosion(effect, dt);
       });
-      state.damageKind=null;
+      state.damageKind=null;state.friendshipActivation=undefined;
       if (state.phase === 'gameover') break;
       if(alive)keep.push(effect);
     }
@@ -630,7 +631,11 @@
     for(const f of [ally.friendship,ally.secondary].filter(Boolean))fireFriendship(ally,f,trigger);
   }
   function fireFriendship(ally,f,trigger=state.units[state.activeUnit],copied=false){
-    return withDamageOwner(ally,()=>emitFriendship(ally,f,trigger,copied));
+    // 発動ごとの番号（感電の抽選単位。battle.js の friendshipStatusRoll）。火炎はヒットごとに抽選するため使わない。
+    const prevActivation=state.friendshipActivation,prevKind=state.damageKind;
+    state.friendshipActivation=state.activationSeq=(state.activationSeq||0)+1;state.damageKind=f.kind;
+    try{return withDamageOwner(ally,()=>emitFriendship(ally,f,trigger,copied));}
+    finally{state.friendshipActivation=prevActivation;state.damageKind=prevKind;}
   }
   function emitFriendship(ally,f,trigger,copied){
     const kind = FRIENDSHIP_KINDS[f.kind];
@@ -711,14 +716,14 @@
     const spec = { ...ENEMY_ATTACKS[attack.kind], ...attack };
     if(attack.kind==='reflectCross'||attack.kind==='crossLaser')spec.bounces=2;
     const base = enemy.boss ? 1150 : 370 + state.wave * 70;
-    const damage = spec.damage ?? base * spec.mult;
+    const damage = (spec.damage ?? base * spec.mult)*burnDamageMultiplier(enemy); // 火炎中の敵は与えるダメージ-20%（battle.js の BURN）
     const target = state.units[state.activeUnit];
     const color = '#e88478';
     logAttack('enemy', attack.kind);
     floatingText(enemy.x, enemy.y - enemy.r - 26, ENEMY_ONLY_ATTACK_LABELS[attack.kind]??(FRIENDSHIP_KINDS[attack.kind].enemyLabel??FRIENDSHIP_KINDS[attack.kind].label), '#c65e55', 12);
     state.shake = Math.max(state.shake, enemy.boss ? 8 : 3);
     if(['poisonSpread','poisonMeteor','poisonBomb'].includes(attack.kind))spawnPoisonAttack('enemy',enemy,spec,damage);
-    else if(attack.kind==='flarePillar')spawnFlarePillars(spec);
+    else if(attack.kind==='flarePillar')spawnFlarePillars(burnDamageMultiplier(enemy)<1?{...spec,flareDamage:(spec.flareDamage??15000)*burnDamageMultiplier(enemy)}:spec);
     else if(attack.kind==='rampage'){
       // 64方向から重複なしにランダムに選んだ順番で、極太レーザーを1本ずつ放つ
       const order=Array.from({length:64},(_,i)=>i);for(let i=63;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
@@ -732,6 +737,7 @@
       queueEffect({type:'poisonFog',side:'enemy',x:enemy.x,y:enemy.y,radius:spec.radius,force:spec.force,mode:spec.mode??'push',poisonDamage:spec.poisonDamage,turns:spec.turns,puffs,targets:null,age:0});
       tone(180,.35,'sawtooth',.018,0,90);
     }
+    else if(attack.kind==='spiralRay')spawnEnemySpiralRay(enemy,spec,damage,color); // スパイラルレイ（敵・friendship2.js）
     else if(attack.kind==='move')moveEnemy(enemy,attack);
     else if(attack.kind==='summon'){
       applyEnemyEffect({type:'summon',keys:spec.keys,freshOnly:true},enemy);

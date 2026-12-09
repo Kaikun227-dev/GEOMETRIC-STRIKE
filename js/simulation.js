@@ -33,7 +33,7 @@ function touchPowerUpWalls(unit,sides){
     for(const u of state.units){u.barrierHp=hasAbility(u,'barrierM')?5000:hasAbility(u,'barrier')?2000:(u.chipBarrier||0);u.weakAttack=0;u.lineStacks=0;u.superWallAttack=0;u.superUsed=new Set();}
     const g=state.waves[state.wave].gimmicks||{};
     state.heartPanels=(g.hearts||[]).map((p,i)=>({...p,id:p.id||'heart-'+i}));
-    state.heartFruits=[];state.heartFruitSeq=0;
+    state.heartFruits=[];state.heartFruitSeq=0;state.stageItems=[];state.stageItemSeq=0;
     setupBarriers(g);setupTypeBoosts(g);setupLaunchers(g);state.laserGens=[];
     state.swordPanelsUsed=new Set();state.swordBonus=0;state.typePanelsUsed=new Set();state.touchedAllies=new Set();for(const u of state.units){const base=CHAR_BY_ID[u.charId]?.shotType;if(base)u.shotType=base;}state.powerSwitchActive=false;state.powerSwitchContacts=new Set();state.powerSwitches=(g.powerSwitches||[]).map((p,i)=>({...p,state:p.initial??i%3,locked:false}));state.slowWallContacts=new Map();state.slowFloorContacts=new Map();state.slowFloorFlashes=new Map();state.slowFloorUsed=new Map();
     for(const u of state.units)u.heartContacts=new Set();
@@ -43,7 +43,8 @@ function touchPowerUpWalls(unit,sides){
     setupEnemyGimmicks();
     state.winds=(g.winds||[]).map(w=>({...w,remaining:w.countdown??1,active:false}));
     state.pickups=[...(g.mines||[]).map(p=>({...p,kind:'mine'})),...(g.photons||[]).map(p=>({...p,kind:'photon'}))];
-    state.areaContainers=[...(g.containers||[]),...(g.cannonContainers||[]).map(c=>({...c,cannon:true}))];
+    state.areaContainers=[...(g.containers||[]),...(g.cannonContainers||[]).map(c=>({...c,cannon:true})),...(g.sparkContainers||[]).map(c=>({...c,spark:true}))];
+    resetSparkShot();
     for(const u of state.units){u.photons=hasAbility(u,'pm')?4:0;u.boostTime=0;u.inGravity=false;u.blockGrace=new Set((g.blocks||[]).map((b,i)=>overlapsBlock(u,b)?i:-1).filter(i=>i>=0));u.containerGrace=new Set(state.areaContainers.map((c,i)=>overlapsBlock(u,containerRect(c))?i:-1).filter(i=>i>=0));}
   }
   // Wind devices pulse during the enemy turn, one device at a time.
@@ -145,6 +146,7 @@ function touchPowerUpWalls(unit,sides){
   // パネルを踏めるキャラ：手番キャラと、ランチャーパネルから発射中のキャラ（このファイル末尾のランチャーパネルの処理）。
   const isPanelStepper=unit=>unit===state.units[state.activeUnit]||!!unit.launching;
   // 1ショット1回のパネルの使用済みキー。発射中のキャラは手番キャラとは別に数える（描画の使用済み表示は手番キャラの分だけ）。
+  // ただし加速パネル・撃種加速パネル・撃種変化パネルは v22 から共通キー（パネル番号）：発射中のキャラが踏んでも使用済みになり、手番キャラも含めそのショットではもう反応しない。
   const panelUseKey=(unit,i)=>unit.launching?'L'+unit.id+':'+i:i;
   function applyHeartPanels(unit){
     if(state.phase==='gameover'||state.phase==='victory')return;
@@ -210,6 +212,7 @@ function touchPowerUpWalls(unit,sides){
     if(state.heartFruits.length<HEART_FRUIT.maxCount&&roll<heartFruitChance())spawnHeartFruit();
   }
   function applyHeartFruits(unit){
+    applyStageItems(unit); // ステージアイテム（加速ブーツ・剣・短縮時計）もハートフルーツと同じタイミングで取る（v26）
     if(state.phase==='gameover'||state.phase==='victory'||!state.heartFruits?.length)return;
     for(const f of state.heartFruits.slice()){
       if(distance(unit,f)>unit.r+f.r)continue;
@@ -219,6 +222,75 @@ function touchPowerUpWalls(unit,sides){
       ring(f.x,f.y,'#ef8fb0',80,.5);burst(f.x,f.y,f.level>=3?'#f0cf5c':'#f2a3bf',14,150);
       tone(660,.12,'sine',.035,0,880);tone(880,.16,'sine',.03,.08,1100);
     }
+  }
+  // ---------------------------------------------------------------------------
+  // STAGE ITEMS（v26）— 加速ブーツ・剣・短縮時計。自ターン終了時に種類ごとに独立して抽選（各15%）し、壁沿いへ出現。
+  // ハートフルーツ・他のアイテムと確率を取り合わない。チームHPで確率は変わらない。同じ種類は同時に1個まで。取るまで残る（エリアが変わると消える）。
+  // 設定は data.js の STAGE_ITEMS。
+  // ---------------------------------------------------------------------------
+  const STAGE_ITEM_KINDS=['boots','sword','clock'];
+  const stageItemTextPos=f=>({x:f.x+(f.side==='left'?34:f.side==='right'?-34:0),y:f.y+(f.side==='top'?40:f.side==='bottom'?-40:-34)});
+  function stageItemAt(kind,side,along){
+    const r=STAGE_ITEMS.radius;
+    return {id:++state.stageItemSeq,kind,side,r,x:side==='left'?FIELD.left+r:side==='right'?FIELD.right-r:along,y:side==='top'?FIELD.top+r:side==='bottom'?FIELD.bottom-r:along};
+  }
+  function placeStageItem(f){
+    const def=STAGE_ITEMS[f.kind];state.stageItems.push(f);
+    ring(f.x,f.y,def.color,55,.6);burst(f.x,f.y,def.color,8,90);
+    const t=stageItemTextPos(f);floatingText(t.x,t.y,def.label,def.color,12);
+    return f;
+  }
+  function spawnStageItem(kind){
+    state.stageItems??=[];
+    const m=STAGE_ITEMS.wallMargin,sides=['top','bottom','left','right'];
+    for(let attempt=0;attempt<20;attempt++){
+      const side=sides[Math.floor(Math.random()*sides.length)],horizontal=side==='top'||side==='bottom';
+      const lo=(horizontal?FIELD.left:FIELD.top)+m,hi=(horizontal?FIELD.right:FIELD.bottom)-m;
+      const f=stageItemAt(kind,side,lo+Math.random()*(hi-lo));
+      // ハートフルーツ・他のアイテム・味方と重ならない位置だけ採用
+      if([...(state.heartFruits||[]),...state.stageItems].some(o=>distance(o,f)<o.r+f.r+16))continue;
+      if(state.units.some(u=>distance(u,f)<u.r+f.r+6))continue;
+      return placeStageItem(f);
+    }
+    return null;
+  }
+  // 指定した壁の位置にアイテムを置く（v26d：エボニー＆アイボリーのショットスキル）。種類は場に無いものから選び、全部あればランダム。
+  function spawnStageItemOnWall(side,along){
+    state.stageItems??=[];
+    const m=STAGE_ITEMS.wallMargin,horizontal=side==='top'||side==='bottom';
+    along=clamp(along,(horizontal?FIELD.left:FIELD.top)+m,(horizontal?FIELD.right:FIELD.bottom)-m);
+    const missing=STAGE_ITEM_KINDS.filter(k=>!state.stageItems.some(f=>f.kind===k)),pool=missing.length?missing:STAGE_ITEM_KINDS;
+    return placeStageItem(stageItemAt(pool[Math.floor(Math.random()*pool.length)],side,along));
+  }
+  function endOfTurnStageItems(){
+    state.stageItems??=[];
+    const rolls=STAGE_ITEM_KINDS.map(()=>Math.random()); // 抽選は種類ごとに独立
+    STAGE_ITEM_KINDS.forEach((kind,i)=>{if(rolls[i]<STAGE_ITEMS[kind].chance&&!state.stageItems.some(f=>f.kind===kind))spawnStageItem(kind);});
+  }
+  function applyStageItems(unit){
+    if(state.phase==='gameover'||state.phase==='victory'||!state.stageItems?.length)return;
+    for(const f of state.stageItems.slice()){
+      if(distance(unit,f)>unit.r+f.r)continue;
+      state.stageItems.splice(state.stageItems.indexOf(f),1);
+      const def=STAGE_ITEMS[f.kind],t=stageItemTextPos(f);
+      if(f.kind==='boots'){
+        unit.vx*=def.speed;unit.vy*=def.speed;unit.boostTime=1.1;
+        floatingText(t.x,t.y,'SPEED UP','#249a69',16);
+      }else if(f.kind==='sword'){
+        unit.itemSword={turn:state.turn}; // そのキャラの次の手番が終わるまで（取り直すと期限を更新。重複しない）
+        floatingText(t.x,t.y,'ATK ×'+def.mult,'#bc8130',16);
+      }else{
+        const before=state.skillCharge;state.skillCharge=clamp(state.skillCharge+def.charge,0,100);
+        floatingText(t.x,t.y,'BURST +'+Math.round(state.skillCharge-before)+'%','#2f6bc0',16);
+      }
+      ring(f.x,f.y,def.color,80,.5);burst(f.x,f.y,def.color,14,150);tone(720,.1,'triangle',.03,0,980);
+    }
+  }
+  // 剣：取ったキャラの直殴り・友情の倍率（battle.js の damageEnemy から呼ばれる）
+  const stageItemSwordMultiplier=owner=>owner?.itemSword?STAGE_ITEMS.sword.mult:1;
+  // 手番終了時（controls.js）：取ったターンより後の、そのキャラ自身の手番が終わったら剣の効果を消す
+  function expireStageItemSword(unit){
+    if(unit?.itemSword&&state.turn>unit.itemSword.turn){unit.itemSword=null;floatingText(unit.x,unit.y-50,'SWORD END','#a7742a',12);}
   }
   function activeLineColor(lines){
     return state.waveTurn%2===0 && lines.some(line=>line.color==='gold') ? 'gold' : 'silver';
@@ -275,8 +347,8 @@ function touchPowerUpWalls(unit,sides){
     unit.warpCooldown=Math.max(0,(unit.warpCooldown||0)-dt);
     if(!state.boostPanelsUsed)state.boostPanelsUsed=new Set();
     touchTypeBoosts(unit);touchLaunchers(unit);
-    (g.boosts||[]).forEach((p,i)=>{if(panelTouch(unit,p)&&!state.boostPanelsUsed.has(panelUseKey(unit,i))){
-      state.boostPanelsUsed.add(panelUseKey(unit,i));const speed=Math.hypot(unit.vx,unit.vy)||1;const boosted=speed*2;unit.vx*=2;unit.vy*=2;unit.boostTime=1.1;ring(p.x,p.y,'#35bf86',100,.5);burst(p.x,p.y,'#35bf86',18,240);floatingText(p.x,p.y-35,'BOOST '+Math.round(boosted),'#249a69',16);
+    (g.boosts||[]).forEach((p,i)=>{if(panelTouch(unit,p)&&!state.boostPanelsUsed.has(i)){
+      state.boostPanelsUsed.add(i);const speed=Math.hypot(unit.vx,unit.vy)||1;const boosted=speed*2;unit.vx*=2;unit.vy*=2;unit.boostTime=1.1;ring(p.x,p.y,'#35bf86',100,.5);burst(p.x,p.y,'#35bf86',18,240);floatingText(p.x,p.y-35,'BOOST '+Math.round(boosted),'#249a69',16);
     }});
     for(const pair of g.warps||[])if([pair.a,pair.b].some(p=>distance(unit,p)<=pair.r))superOnce(unit,'saw',()=>{const heal=Math.min(1500,state.maxHp-state.hp);state.hp+=heal;ring(unit.x,unit.y,'#45d99b',70,.5);floatingText(unit.x,unit.y-40,'HEAL +'+heal,'#35b981',14);});
     if(unit.warpCooldown>0||hasAbility(unit,'aw'))return;
@@ -310,8 +382,8 @@ function touchPowerUpWalls(unit,sides){
     if(state.phase!=='moving'||!isPanelStepper(unit))return;
     state.typePanelsUsed??=new Set();
     (state.waves[state.wave].gimmicks?.typePanels||[]).forEach((p,i)=>{
-      if(state.typePanelsUsed.has(panelUseKey(unit,i))||!panelTouch(unit,p))return;
-      state.typePanelsUsed.add(panelUseKey(unit,i));
+      if(state.typePanelsUsed.has(i)||!panelTouch(unit,p))return;
+      state.typePanelsUsed.add(i);
       unit.shotType=isPiercing(unit)?'reflect':'pierce';
       floatingText(p.x,p.y-36,'撃種変化 → '+(unit.shotType==='pierce'?'貫通':'反射'),'#3f5fae',15);ring(p.x,p.y,'#6f8fd0',70,.45);burst(p.x,p.y,'#e8985a',14,200);tone(620,.06,'sine',.02);
     });
@@ -337,6 +409,7 @@ function touchPowerUpWalls(unit,sides){
       const hit=boxNormal(unit,b);if(!hit)continue;const {nx,ny,push}=hit;
       unit.x+=nx*push;unit.y+=ny*push;
       const dot=unit.vx*nx+unit.vy*ny;if(dot>=0)continue;
+      if(c.spark)sparkContainerHit(unit,i,c); // スパークコンテナ：コンテナの中心で爆発（このファイル末尾）
       if(c.cannon){
         const speed=Math.hypot(unit.vx,unit.vy);
         queueEffect({type:'cannonOrb',side:'ally',color:unit.color,ownerId:unit.id,x:c.x,y:c.y,vx:unit.vx/speed*280,vy:unit.vy/speed*280,
@@ -455,7 +528,7 @@ function touchPowerUpWalls(unit,sides){
   }
   // 減速床（v19・新メインギミック）：黄色の電撃をまとう楕円に近い円。触れると減速する（減速壁より強い）。
   // 一度触れた減速床はそのターン（ショット）の間は効果がなくなり、暗い見た目になる（v19 調整。state.slowFloorUsed：床番号→使ったターン）。
-  // アンチ減速床で無効、超アンチ減速床は無効＋1ショット1回加速。アンチ持ちが触れても、その床はそのターン使用済みになる。
+  // アンチ減速床で無効、超アンチ減速床は無効＋1ショット1回加速。アンチ持ちが触れても床の状態はそのまま（使用済みにならない。v22 変更）。
   // ステージデータ：gimmicks.slowFloors:[{x,y,r,retention?}]（retention＝接触後に残る速度の割合。既定 SLOW_FLOOR.retention）
   const SLOW_FLOOR={retention:.1,squash:.84,touch:.55};
   const slowFloorTouch=(unit,p)=>Math.hypot((unit.x-p.x)/(p.r+unit.r*SLOW_FLOOR.touch),(unit.y-p.y)/(p.r*SLOW_FLOOR.squash+unit.r*SLOW_FLOOR.touch))<=1;
@@ -469,9 +542,9 @@ function touchPowerUpWalls(unit,sides){
       if(state.slowFloorContacts.has(key))return;
       state.slowFloorContacts.set(key,state.clock);
       if(slowFloorUsed(i))return; // このターンはもう使われた床
-      (state.slowFloorUsed??=new Map()).set(i,state.turn);(state.slowFloorFlashes??=new Map()).set(i,state.clock);
       superOnce(unit,'sasf',()=>superAccelerate(unit));
-      if(hasAbility(unit,'asf')){floatingText(unit.x,unit.y-38,'ANTI SLOW','#a68a12',11);return;}
+      if(hasAbility(unit,'asf')){floatingText(unit.x,unit.y-38,'ANTI SLOW','#a68a12',11);return;} // アンチ持ちは床の状態を変えない（v22）
+      (state.slowFloorUsed??=new Map()).set(i,state.turn);(state.slowFloorFlashes??=new Map()).set(i,state.clock);
       const rr=bubblyRelax(unit,p.retention??SLOW_FLOOR.retention);unit.vx*=rr;unit.vy*=rr;
       ring(p.x,p.y,'#f3d33a',p.r+26,.4);burst(p.x,p.y,'#ffe35a',10,170);floatingText(unit.x,unit.y-38,'SLOW FLOOR','#b8960c',12);tone(180,.12,'sawtooth',.02,0,90);
     });
@@ -602,7 +675,6 @@ function touchPowerUpWalls(unit,sides){
     ultimateAllyContact(unit,ally); // 最後に触れた味方（マエストロ・v19）
     if(state.touchedAllies.has(ally.id))return;
     state.touchedAllies.add(ally.id);
-    if(state.touchedAllies.size===1)ultimateAllyTouch(unit,ally);
     ultimateEachAllyTouch(unit,ally); // ヤクモ・マエストロ（v19）
     const allyBoost=state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier;
     if(allyBoost&&state.touchedAllies.size===1){floatingText(unit.x,unit.y-55,'ATK ×'+allyBoost,'#368fc6',18);ring(unit.x,unit.y,'#6edbea',70,.5);}
@@ -659,6 +731,8 @@ function touchPowerUpWalls(unit,sides){
         }
         ultimateWallTouch(unit);
         noteWallTouch(unit);
+        raijinDrumWallTouch(unit); // 雷神の太鼓：鼓の共鳴（friendship2.js の (8)）
+        sparkWallHit(unit,hitSides); // スパークウォール：爆発するか、壁タッチ回数（レベル）を進める（このファイル末尾）
         for(const side of hitSides)placeLaserGen(side,unit);
         applyDamageWalls(unit);
     applyHeartPanels(unit);
@@ -857,8 +931,8 @@ function flipTypeBoosts(){for(const p of state.typeBoosts||[]){if(!p.stepped)con
 function touchTypeBoosts(unit){
   state.typeBoostUsed??=new Set();
   for(const p of state.typeBoosts||[]){
-    if(state.typeBoostUsed.has(panelUseKey(unit,p.id))||!panelTouch(unit,p))continue;
-    state.typeBoostUsed.add(panelUseKey(unit,p.id));p.stepped=true;
+    if(state.typeBoostUsed.has(p.id)||!panelTouch(unit,p))continue;
+    state.typeBoostUsed.add(p.id);p.stepped=true;
     const c=TYPE_BOOST.colors[p.color],match=(unit.shotType==='pierce'?'pierce':'reflect')===c.type;
     if(match){unit.vx*=TYPE_BOOST.accel;unit.vy*=TYPE_BOOST.accel;unit.boostTime=1.1;ring(p.x,p.y,c.main,100,.5);burst(p.x,p.y,c.main,18,240);floatingText(p.x,p.y-35,'TYPE BOOST','#'+(p.color==='red'?'c43a35':'2c62c0'),15);}
     else{const rr=bubblyRelax(unit,TYPE_BOOST.slow);unit.vx*=rr;unit.vy*=rr;ring(p.x,p.y,'#7d8794',70,.4);floatingText(p.x,p.y-35,'SLOW','#66707c',14);}
@@ -873,6 +947,7 @@ function touchTypeBoosts(unit){
 // ・次のターン、手番キャラが発射されると同時に、パネルの上のキャラも手番キャラと反対方向へ発射される（パネルから動くのは1回だけ）。
 //   速さは手番キャラと同じ引っぱりの強さで、発射されるキャラ自身のスピードを使う。
 // ・発射されたキャラは手番キャラと同じように、味方に触れて友情を発動でき、パネルを踏め、敵を殴れる。アンチブロックも発射中は無効。
+//   加速パネル・撃種加速パネル・撃種変化パネルは発射中のキャラが踏んでも使用済みになる（手番キャラと共通。v22）。
 //   ただしランチャーパネルだけは踏まない（触れても反応しない。v14）。
 // ・ショット中は「最後に踏んだランチャーパネル」に印（回転する破線の枠）を付ける（v14／v15で枠だけに）。台座は他のパネルと同じ薄いグレー（v15）。
 // 移動・衝突は simulation.js の stepUnitPhysics(unit,dt,true) を共用する。
@@ -951,3 +1026,60 @@ function launcherOnShotEnd(){
   }
 }
 
+// ===========================================================================
+// スパークウォール／スパークコンテナ（v23・S-4〜。定数は data.js の SPARK_WALL、描画は rendering.js 末尾）
+//   ・外周の壁に触れた回数（state.spark.count）でレベルが上がる（0回=Lv.1 … 4回以上=Lv.5）。レベルは全スパークウォール・スパークコンテナで共有。
+//   ・未使用のスパークウォールの区間に触れると、接触点で爆発（区間ごとに1ショット1回）。スパークコンテナに触れると、コンテナの中心で爆発（コンテナごとに1ショット1回）。
+//   ・爆発したらカウントを0に戻す（スパーク専用のカウンタ。他の壁カウントには影響しない）。爆発させた接触は壁タッチ回数に数えない。
+//   ・使用済みの区間は通常の壁として扱い、タッチ回数に数える。コンテナへの反射は壁ではないので数えない。
+//   ・手番キャラだけが対象（ランチャーで発射されたキャラは通常の壁・固い箱として扱う）。ショット開始時（と次の手番の準備時）にリセット。
+// ===========================================================================
+function resetSparkShot(){state.spark={count:0,used:new Set(),usedContainers:new Set()};}
+function sparkLevel(){return Math.min(SPARK_WALL.maxTouches,state.spark?.count||0)+1;}
+function sparkLevelInfo(level=sparkLevel()){
+  const m=state.waves[state.wave].sparkMultipliers||state.stage.sparkMultipliers||SPARK_WALL.defaultMultipliers,i=level-1;
+  return {level,mult:m[Math.min(i,m.length-1)]??1,radius:(state.waves[state.wave].sparkRadii||state.stage.sparkRadii||SPARK_WALL.radii)[i]};
+}
+const currentSparkWalls=()=>state.waves?.[state.wave]?.gimmicks?.sparkWalls||[];
+function sparkWallHit(unit,hitSides){
+  if(unit.launching)return;
+  const walls=currentSparkWalls(),hasContainers=(state.areaContainers||[]).some(c=>c.spark);
+  if(!walls.length&&!hasContainers)return;
+  state.spark??={count:0,used:new Set(),usedContainers:new Set()};
+  for(const side of hitSides){
+    const along=side==='left'||side==='right'?unit.y:unit.x;
+    const index=walls.findIndex((w,i)=>w.side===side&&!state.spark.used.has(i)&&along>=w.start&&along<=w.end);
+    if(index<0)continue;
+    state.spark.used.add(index);
+    const p={x:side==='left'?FIELD.left:side==='right'?FIELD.right:unit.x,y:side==='top'?FIELD.top:side==='bottom'?FIELD.bottom:unit.y};
+    sparkExplode(unit,p);
+    return; // 爆発させた接触は壁タッチ回数に数えない
+  }
+  const before=sparkLevel();state.spark.count++;const after=sparkLevel();
+  if(after>before){
+    const info=sparkLevelInfo(after);
+    floatingText(clamp(unit.x,FIELD.left+70,FIELD.right-70),clamp(unit.y-66,FIELD.top+20,FIELD.bottom-20),'SPARK Lv.'+after+' ×'+info.mult,sparkColor(after),13);
+    tone(520+after*90,.07,'square',.016,0,820+after*90);
+  }
+}
+function sparkContainerHit(unit,index,c){
+  if(unit.launching)return;
+  state.spark??={count:0,used:new Set(),usedContainers:new Set()};
+  if(state.spark.usedContainers.has(index))return; // 使用済みはただの固い箱
+  state.spark.usedContainers.add(index);
+  sparkExplode(unit,{x:c.x,y:c.y});
+}
+function sparkColor(level){return level>=5?SPARK_WALL.maxColors[0]:SPARK_WALL.colors[level-1];}
+function sparkExplode(unit,p){
+  // 直殴り倍率（ステージの directMultiplier）も乗せる（ユーザー指定 12/08）
+  const info=sparkLevelInfo(),direct=state.waves[state.wave].directMultiplier??state.stage.directMultiplier??1;
+  const damage=Math.round(effectiveAttack(unit)*(state.atkUp||1)*info.mult*direct);
+  state.spark.count=0; // 残りのスパークウォール・コンテナのレベルをリセット
+  queueEffect({type:'sparkBlast',side:'ally',ownerId:unit.id,x:p.x,y:p.y,radius:info.radius,level:info.level,age:0,life:SPARK_WALL.blastLife,seed:Math.random()*TAU});
+  withDamageOwner(unit,()=>{
+    for(const en of state.enemies.filter(targetable))if(enemyGap(en,p,p)<=info.radius)damageEnemy(en,damage,true,{owner:unit,charge:1.2,hit:{x:p.x,y:p.y,radius:info.radius}});
+  });
+  floatingText(p.x+(p.x<=FIELD.left+1?70:p.x>=FIELD.right-1?-70:0),p.y+(p.y<=FIELD.top+1?44:p.y>=FIELD.bottom-1?-44:-30),'SPARK Lv.'+info.level+' ×'+info.mult,sparkColor(info.level),info.level>=5?19:15);
+  state.shake=Math.max(state.shake,3+info.level*1.6);
+  tone(160-info.level*12,.3+info.level*.05,'sawtooth',.03+info.level*.005,0,60);
+}
