@@ -133,7 +133,7 @@ const stageDeep5={id:'5',category:'deep',floor:5,name:'第5層',switchMultiplier
    [c7Attack('wayLaser',{count:12,mult:.15,countdown:1,interval:2}),c7Attack('dropBomb',{count:3,radius:100,mult:.18,countdown:2,interval:3}),c7Attack('meteor',{count:5,mult:.18,countdown:3,interval:3})],
    [c7Attack('pierce',{count:8,mult:.17,countdown:1,interval:2}),c7Attack('spread',{ways:16,volleys:2,mult:.12,countdown:2,interval:3}),c7Attack('plusLaser',{hits:3,mult:.2,countdown:3,interval:3})]
   ];
-  if(a.mid)enemies.push(c7Mid('mid',...a.mid,1100000,[-Math.PI/2],bossAttacks[0],{shape:'polygon',sides:5,r:76}));
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid,1100000,[-Math.PI/2],bossAttacks[0],{shape:'polygon',sides:4,r:76}));
   if(a.boss)enemies.push(c7Boss('第5層の守護者',...a.boss,i===3?1500000:2000000,'#b0703a',bossAttacks[i-2],{shape:'polygon',sides:6,r:94,weakAngles:[i===3?-Math.PI/2:Math.PI/2],weakPoint:{angle:i===3?-Math.PI/2:Math.PI/2,radius:15}}));
   const [bx,by,bw,bh]=a.bar;
   return {name:i<3?'道中'+(i+1):'ボス'+(i-2),step:'DEPTH 5 / '+(i+1),...(a.boss?{bossPhase:i-2}:{}),enemies,
@@ -258,7 +258,7 @@ pushDeep({id:'9',category:'deep',floor:9,name:'第9層',weakMultiplier:6,
  waves:deep9Layouts.map((a,i)=>{
   const enemies=a.mob.map(([x,y,angle],j)=>c8Mob('mob-'+j,i+j,x,y,50000+i*6000,{...DEEP_SQUARE,tint:c8MobTint(i+j),r:40,weakEnabled:true,weakPoint:{angle,radius:15}}));
   enemies.push(c8Mob('pillar',0,...a.blue,50000000,{shape:'polygon',sides:5,r:50,tint:'#3d6fd0',weakEnabled:false,retreatWhenAlone:true,
-   attacks:[{kind:'flarePillar',minCount:1,maxCount:3,radius:170,pillarCount:1,flareDamage:2500,countdown:1,interval:1}]}));
+   attacks:[{kind:'flarePillar',minCount:1,maxCount:3,radius:125,pillarCount:1,flareDamage:2500,countdown:1,interval:1}]}));
   if(a.boss)enemies.push(c7Boss('第9層の守護者',a.boss[0],a.boss[1],i===3?220000:400000,'#b0453a',deep9Attacks[i-3],{...DEEP_SQUARE,r:90,weakAngles:[a.boss[2]],weakPoint:{angle:a.boss[2],radius:15}}));
   return deepArea(i,9,{enemies});
  })});
@@ -438,4 +438,105 @@ pushDeep({id:'14',category:'deep',floor:14,name:'第14層',noWeakPoints:true,dir
    [...deep14Attacks[i-3],...(a.boss.move?[{kind:'move',path:[{x:a.boss.move[0],y:a.boss.move[1]}],countdown:4,interval:4}]:[])],{...DEEP_SQUARE,r:80,weakEnabled:false,hardenThreshold:10000000}));
   return deepArea(i,14,{enemies,gimmicks:{slowFloors:a.floor.map(([x,y])=>({x,y,r:32})),containers:a.cont.map(([x,y,n])=>({x,y,r:33,n})),
    powerUpWalls:a.walls.map(([side,start,end])=>({side,start,end}))}});
+ })});
+
+// ---- 第15層：ワープ・ダメージライン・味方に触れると攻撃力アップ（50）・直殴り倍率アップ（30）・弱点倍率アップ（12） ----
+// 配置はユーザーの設計図どおり（図の白枠を盤面へ換算）。敵・中ボス・ボスはすべて四角。図の小さな色付きの円はワープ（同じ色どうしがつながる：紫・青・紺の順）。
+// 雑魚は図の黄色の位置に最初から弱点を持つ。道中2とボス戦は雑魚を全滅させるとクロスドクロで中ボス・ボスに弱点が付く（ボス1は2か所をターンごとに交互）。
+// HP：直殴り30倍×味方タッチ50倍×弱点12倍。味方に触れてから弱点に当てると1発で雑魚を倒せる強さを基準に、ボス1≒2.5ターン・ボス2≒3〜4ターン分（仮の値）。
+// mob=[x,y,弱点の向き R/D/U/L]、block=[x,y,幅,高さ]、lines=[x1,y1,x2,y2]、warps=[[入口],[出口]]、mid／boss.weak=付与される弱点の向き。
+const deep15MobAttack=n=>[
+ ()=>c7Attack('spread',{ways:12,volleys:2,mult:.14,countdown:1,interval:2}),
+ ()=>c7Attack('homing',{count:5,mult:.16,countdown:2,interval:2}),
+ ()=>c7Attack('reflectLaser',{bounces:2,mult:.18,countdown:2,interval:3}),
+ ()=>c7Attack('explosion',{radius:130,maxHits:3,mult:.2,countdown:1,interval:3}),
+ ()=>c7Attack('wayLaser',{count:8,mult:.13,countdown:3,interval:3}),
+ ()=>c7Attack('meteor',{count:3,mult:.18,countdown:2,interval:3})
+][n%6]();
+const deep15Attacks={
+ mid:()=>[c7Attack('homing',{count:10,mult:.17,countdown:1,interval:2}),c7Attack('wayLaser',{count:16,mult:.14,countdown:2,interval:3}),c7Attack('poisonSpread',{ways:20,volleys:2,mult:.11,countdown:3,interval:3})],
+ boss:[
+  ()=>[c7Attack('reflectCross',{bounces:2,mult:.18,countdown:1,interval:2}),c7Attack('homing',{count:12,mult:.17,countdown:2,interval:3}),c7Attack('meteor',{count:6,mult:.19,countdown:3,interval:3}),c7Attack('spread',{ways:20,volleys:3,mult:.12,countdown:4,interval:4})],
+  ()=>[c7Attack('pierce',{count:10,mult:.19,countdown:1,interval:2}),c7Attack('dropBomb',{count:4,radius:120,mult:.2,countdown:2,interval:3}),c7Attack('wayLaser',{count:16,mult:.15,countdown:3,interval:3}),c7Attack('explosion',{radius:170,maxHits:4,mult:.21,countdown:4,interval:4})]
+ ]
+};
+const deep15Layouts=[
+ {mob:[[72,248,'R'],[314,248,'L'],[310,429,'R'],[549,429,'L']],blocks:[[276,303,76,72]],lines:[[28,142,592,142],[28,512,592,512]],
+  warps:[[[68,356],[387,322]],[[156,324],[463,367]],[[238,364],[553,329]]]},
+ {mob:[[308,107,'D'],[308,429,'U'],[180,472,'R'],[431,472,'L']],mid:{at:[308,571],weak:['D']},blocks:[],lines:[[28,258,592,258]],
+  warps:[[[192,338],[532,629]],[[504,125],[112,613]],[[124,110],[430,334]]]},
+ {mob:[[72,363,'U'],[166,363,'D'],[259,363,'U'],[356,363,'D'],[452,363,'U'],[549,363,'D']],blocks:[[28,28,74,69],[520,642,72,70]],lines:[[120,28,120,675],[500,28,500,675]],
+  warps:[[[399,73],[222,688]],[[67,259],[556,486]],[[267,204],[352,540]]]},
+ {mob:[[72,553,'R'],[549,553,'L'],[151,673,'R'],[476,673,'L']],boss:{at:[435,172],weak:['U','R']},blocks:[],lines:[[28,53,592,53],[28,421,592,421]],
+  warps:[[[490,352],[208,585]],[[132,124],[310,507]],[[287,276],[420,593]]]},
+ {mob:[[188,148,'R'],[403,148,'L'],[492,148,'D'],[312,410,'D'],[493,410,'U'],[312,672,'U']],boss:{at:[177,456],weak:['L']},blocks:[[363,370,76,72]],lines:[[176,28,176,668],[446,28,446,668]],
+  warps:[[[301,154],[533,656]],[[493,265],[102,646]],[[93,267],[317,548]]]}
+];
+pushDeep({id:'15',category:'deep',floor:15,name:'第15層',directMultiplier:30,weakMultiplier:12,allyTouchMultiplier:50,
+ gimmickOrder:['ワープ','ダメージライン','味方に触れると攻撃力アップ（50）','直殴り倍率アップ（30倍）','弱点倍率アップ（12倍）'],
+ hint:'同じ色のワープどうしがつながっている。ダメージラインに注意。味方に触れると攻撃力50倍・直殴り倍率30倍・弱点倍率12倍。味方に触れてから雑魚の弱点を狙おう。道中2とボス戦は雑魚を全滅させると中ボス・ボスに弱点が付く（ボス1の弱点は2か所が交互に出る）。',
+ waves:deep15Layouts.map((a,i)=>{
+  const mobKeys=a.mob.map((_,j)=>'mob-'+j);
+  const enemies=a.mob.map(([x,y,side],j)=>c8Mob(mobKeys[j],i+j,x,y,50000000,{...DEEP_SQUARE,r:42,tint:'#ff7c80',weakEnabled:true,weakPoint:{angle:c9Ang[side],radius:15},
+   ...(a.mid||a.boss?{crossSkull:'deep15Weak'}:{}),attacks:[deep15MobAttack(i+j)]}));
+  const big={...DEEP_SQUARE,weakEnabled:false,weakPoint:null};
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,180000000,[],deep15Attacks.mid(),{...big,r:76}));
+  if(a.boss)enemies.push(c7Boss('第15層の守護者',...a.boss.at,i===3?360000000:570000000,'#548235',deep15Attacks.boss[i-3](),{...big,r:88}));
+  const holder=a.mid||a.boss,target=a.mid?'mid':'boss';
+  return deepArea(i,15,{enemies,
+   ...(holder?{crossSkulls:[{id:'deep15Weak',members:mobKeys,effects:[{type:'grantWeak',targets:[target],angle:c9Ang[holder.weak[0]],angles:holder.weak.map(side=>c9Ang[side]),radius:16}]}]}:{}),
+   gimmicks:{warps:c7Warps(...a.warps),damageLines:a.lines.map(([x1,y1,x2,y2])=>({...damageLine(x1,y1,x2,y2),damage:1000})),
+    ...(a.blocks.length?{blocks:a.blocks.map(([x,y,w,h])=>({x,y,w,h}))}:{})}});
+ })});
+
+// ---- 第16層：減速壁（4面）・フレアピラー・スピードが下がるにつれて攻撃力アップ・撃種加速パネル・撃種変化パネル・防御ダウン（5）・直殴り倍率アップ（40） ----
+// 配置はユーザーの設計図どおり（図の白枠を盤面へ換算）。敵・中ボス・ボスはすべて四角。
+// 新ギミック「スピードが下がるにつれて攻撃力アップ」（slowPower、処理は simulation.js の末尾）：直殴りの瞬間の速度で Lv.1 ×2／Lv.2 ×4／Lv.3 ×10。
+// ピンク＝雑魚。全滅させるとクロスドクロで他の敵（青い敵を除く：オレンジの敵・中ボス・ボス）の防御が5倍ダウン。オレンジの敵・中ボス・ボスは図の黄色の位置に弱点（2か所ある時はターンごとに交互）。
+// 青＝毎ターン2〜4本のフレアピラー（うち2本はキャラを狙う。大きさは S-2・第13層と同じ標準の半径125）。倒せない高HPで、他の敵が全滅すると撤退（第12・13層の青と同じ扱い。Claude の判断）。
+// HP：直殴り40倍×速度の倍率（減速壁で Lv.2〜3 になりやすい）×防御ダウン5倍の火力から、第6〜15層と同じ目安（仮の値）。
+// pink／blue／orange=[x,y]、tb=撃種加速パネル[x,y,最初の色]、tp=撃種変化パネル[x,y]、blocks=[x,y,幅,高さ]、weak=弱点の向き。
+const deep16MobAttack=n=>[
+ ()=>c7Attack('plusLaser',{hits:2,mult:.15,countdown:1,interval:3}),
+ ()=>c7Attack('homing',{count:6,mult:.15,countdown:2,interval:2}),
+ ()=>c7Attack('poisonSpread',{ways:12,volleys:1,mult:.12,countdown:2,interval:3}),
+ ()=>c7Attack('dropBomb',{count:2,radius:100,mult:.18,countdown:1,interval:3}),
+ ()=>c7Attack('reflectCross',{bounces:2,mult:.15,countdown:3,interval:3}),
+ ()=>c7Attack('spread',{ways:16,volleys:2,mult:.12,countdown:2,interval:2})
+][n%6]();
+const deep16Attacks={
+ orange:[
+  ()=>[c7Attack('crossLaser',{bounces:2,mult:.17,countdown:1,interval:2}),c7Attack('homing',{count:8,mult:.16,countdown:2,interval:3})],
+  ()=>[c7Attack('meteor',{count:5,mult:.18,countdown:1,interval:2}),c7Attack('wayLaser',{count:12,mult:.14,countdown:2,interval:3})]
+ ],
+ mid:()=>[c7Attack('reflectLaser',{bounces:3,mult:.18,countdown:1,interval:2}),c7Attack('meteor',{count:6,mult:.18,countdown:2,interval:3}),c7Attack('spread',{ways:16,volleys:3,mult:.12,countdown:3,interval:3})],
+ boss:[
+  ()=>[c7Attack('homing',{count:12,mult:.17,countdown:1,interval:2}),c7Attack('plusLaser',{hits:3,mult:.2,countdown:2,interval:3}),c7Attack('poisonSpread',{ways:20,volleys:2,mult:.11,countdown:3,interval:3}),c7Attack('explosion',{radius:160,maxHits:4,mult:.21,countdown:4,interval:4})],
+  ()=>[c7Attack('pierce',{count:10,mult:.19,countdown:1,interval:2}),c7Attack('crossLaser',{bounces:2,mult:.2,countdown:2,interval:3}),c7Attack('dropBomb',{count:4,radius:120,mult:.2,countdown:3,interval:3}),c7Attack('wayLaser',{count:16,mult:.15,countdown:4,interval:4})]
+ ]
+};
+const deep16Layouts=[
+ {pink:[[214,199],[447,270],[171,415],[391,476]],blue:[[542,103]],orange:[{at:[309,346],weak:['L','R']}],tb:[[304,205,'blue'],[166,343,'red'],[447,343,'blue'],[304,480,'red']],tp:[],blocks:[]},
+ {pink:[[85,119],[535,119]],blue:[[318,132]],orange:[{at:[312,360],weak:['D']}],tb:[[174,429,'red'],[451,429,'blue']],tp:[[318,644]],blocks:[[143,28,338,342]]},
+ {pink:[[305,96],[401,165],[148,597],[244,667]],blue:[[73,374]],orange:[],mid:{at:[451,370],weak:['R']},tb:[[104,273,'blue'],[559,272,'red'],[104,470,'red'],[559,470,'blue']],tp:[[279,370]],blocks:[]},
+ {pink:[[550,67],[198,231],[435,495],[74,673]],blue:[[547,673]],orange:[],boss:{at:[314,363],weak:['L','R']},tb:[[314,143,'blue'],[76,304,'red'],[548,439,'red'],[314,597,'blue']],tp:[],blocks:[]},
+ {pink:[[72,134],[549,134],[131,567],[477,567]],blue:[[306,84]],orange:[],boss:{at:[306,569],weak:['D']},tb:[[146,433,'blue'],[467,433,'red']],tp:[[306,277]],blocks:[[220,426,172,52]]}
+];
+const DEEP16_DEF_DOWN=5;
+pushDeep({id:'16',category:'deep',floor:16,name:'第16層',directMultiplier:40,slowPower:[2,4,10],
+ gimmickOrder:['減速壁','フレアピラー','スピードが下がるにつれて攻撃力アップ','撃種加速パネル','撃種変化パネル','防御ダウン（5倍）','直殴り倍率アップ（40倍）'],
+ hint:'4面すべてが減速壁。直殴りの瞬間のスピードが遅いほど攻撃力アップ（300以上：なし／180〜299：Lv.1 ×2／80〜179：Lv.2 ×4／79以下：Lv.3 ×10）。直殴り倍率40倍。ピンクの雑魚を全滅させると、青い敵以外の防御が5倍ダウン。青い敵は毎ターン2〜4本のフレアピラーを出し、他の敵が全滅すると撤退する。',
+ waves:deep16Layouts.map((a,i)=>{
+  const pinkKeys=a.pink.map((_,j)=>'mob-'+j),orangeKeys=a.orange.map((_,j)=>'orange-'+j);
+  const weakOf=sides=>({weakEnabled:true,weakAngles:sides.map(side=>c9Ang[side]),weakPoint:{angle:c9Ang[sides[0]],radius:15}});
+  const enemies=a.pink.map(([x,y],j)=>c8Mob(pinkKeys[j],i+j,x,y,200000,{...DEEP_SQUARE,r:42,tint:'#ff7c80',weakEnabled:false,crossSkull:'deep16Def',attacks:[deep16MobAttack(i+j)]}));
+  enemies.push(...a.blue.map(([x,y],j)=>c8Mob('blue-'+j,j,x,y,500000000000,{...DEEP_SQUARE,r:42,tint:'#2e75b6',weakEnabled:false,retreatWhenAlone:true,
+   attacks:[{kind:'flarePillar',minCount:2,maxCount:4,aimed:2,radius:125,pillarCount:1,flareDamage:2000,countdown:1,interval:1}]})));
+  enemies.push(...a.orange.map((o,j)=>c8Mob(orangeKeys[j],j,...o.at,60000000,{...DEEP_SQUARE,r:76,tint:'#ed7d31',...weakOf(o.weak),attacks:deep16Attacks.orange[i%2]()})));
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,18000000,a.mid.weak.map(side=>c9Ang[side]),deep16Attacks.mid(),{...DEEP_SQUARE,r:76,...weakOf(a.mid.weak)}));
+  if(a.boss)enemies.push(c7Boss('第16層の守護者',...a.boss.at,i===3?34000000:68000000,'#c00000',deep16Attacks.boss[i-3](),{...DEEP_SQUARE,r:88,...weakOf(a.boss.weak)}));
+  const targets=[...orangeKeys,...(a.mid?['mid']:[]),...(a.boss?['boss']:[])];
+  return deepArea(i,16,{enemies,crossSkulls:[{id:'deep16Def',members:pinkKeys,effects:[{type:'defenseDown',targets,multiplier:DEEP16_DEF_DOWN}]}],
+   gimmicks:{slowWalls:['left','right','top','bottom'].map(c6Slow),typeBoosts:a.tb.map(([x,y,color])=>({x,y,r:27,color})),
+    ...(a.tp.length?{typePanels:c7Type(a.tp)}:{}),...(a.blocks.length?{blocks:a.blocks.map(([x,y,w,h])=>({x,y,w,h}))}:{})}});
  })});

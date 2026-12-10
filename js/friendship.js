@@ -701,7 +701,8 @@ function drawResonance(e){
 const BLAST_HOMING_RADII=[0,66,98,135,188]; // 爆風半径を約1.5倍。威力は共通。
 function spawnRevisedFriendship(ally,f,damage){
  const e={type:f.kind,side:'ally',ownerId:ally.id,owner:ally,color:ally.color,damage,age:0,shots:[],bursts:[],counts:new Map(),emitted:0,count:Math.max(1,Math.floor(f.count??3)),resonated:false};
- if(f.kind==='blastHoming')e.shots.push({x:ally.x,y:ally.y,level:4,age:0,angle:-Math.PI/2,curve:0,trail:[]});
+ // f.count：最初に放つ爆裂弾の数（v26n：爆裂ホーミング2。未指定は1）。複数の時は上向きから左右へ広げて放つ
+ if(f.kind==='blastHoming'){const n=Math.max(1,Math.floor(f.count??1));for(let i=0;i<n;i++)e.shots.push({x:ally.x,y:ally.y,level:4,age:0,angle:-Math.PI/2+(i-(n-1)/2)*.9,curve:0,trail:[]});}
  queueEffect(e);
 }
 function revisedDamage(e,enemy,m,r=1){damageEnemy(enemy,e.damage*m,true,{owner:e.owner,hit:{x:enemy.x,y:enemy.y,radius:r}});}

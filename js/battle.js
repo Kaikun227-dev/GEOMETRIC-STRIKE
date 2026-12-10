@@ -122,7 +122,7 @@
     const positions = FORMATION_POSITIONS[team.length] || FORMATION_POSITIONS[MAX_TEAM];
     return team.map((charId, i) => {
       const c = chipCharacter(CHAR_BY_ID[charId],team);
-      return { ...c, atk: c.atk + (stageSettings.powerBonus ? 3000 : 0), id: i, charId, ultimate: isUltimateCharacter(charId), x: positions[i][0], y: positions[i][1], r: UNIT_RADIUS, vx: 0, vy: 0, photons: 0 };
+      return { ...c, color: normalizeHexColor(c.color), atk: c.atk + (stageSettings.powerBonus ? 3000 : 0), id: i, charId, ultimate: isUltimateCharacter(charId), x: positions[i][0], y: positions[i][1], r: UNIT_RADIUS, vx: 0, vy: 0, photons: 0 };
     });
   }
 

@@ -67,7 +67,12 @@ const ULTIMATE_CHARACTERS={
   fujin:{
     shot:{name:'風雷招来',text:'感電状態の敵に触れると自身がバブリー状態になる。停止後、画面全体に電撃を3回走らせて全ての敵にダメージを与える（威力420・感電属性）'},
     support:{name:'追い風',text:'敵に触れた時、1度だけ加速する'}},
+  // v26n：メビウス（解放条件なし）。スキル名は Claude の仮決め
+  mebius:{
+    shot:{name:'無限の刃',text:'最初に敵に触れた際、自身はアイテム「剣」の効果を獲得する'},
+    support:{name:'循環の力',text:'全ての壁に触れた時、攻撃力（直殴り）が20%アップする'}},
 };
+const ULTIMATE_MEBIUS={atk:1.2}; // ショットスキルの剣は simulation.js のステージアイテム「剣」と同じ効果（そのキャラの次の手番が終わるまで）
 const ULTIMATE_BOMB={power:320,radius:140,maxHits:3};
 const ULTIMATE_SUPPORT_HEAL=500,ULTIMATE_WALL_HEAL=2000,ULTIMATE_ATK_UP=1.2,ULTIMATE_ATK_TOUCHES=3,ULTIMATE_BUBBLY_TURNS=4;
 const ULTIMATE_AEGIS={chance:.6,support:1.1},ULTIMATE_OMEGA={speed:1.3,hpRatio:.5};
@@ -108,7 +113,7 @@ function ultimateHeal(unit,amount,label,color){const heal=Math.min(amount,state.
 // ショット開始時：1ショットごとの状態をリセット（state.skillShot は確定済み）
 function ultimateOnLaunch(unit){
   for(const u of state.units)u.ultAtkUp=1;
-  state.ult={eruChance:ULTIMATE_ERU.chance,maxwellChance:ULTIMATE_MAXWELL.chance,touched:new Set(),bombFired:false,wallHealed:false,supportHealed:false,supportAccel:false,aegisChance:ULTIMATE_AEGIS.chance,invincibleNote:0,lastAlly:null,yakumoAccel:false,omegaAccel:false,fujinAccel:false};
+  state.ult={eruChance:ULTIMATE_ERU.chance,maxwellChance:ULTIMATE_MAXWELL.chance,touched:new Set(),bombFired:false,wallHealed:false,supportHealed:false,supportAccel:false,aegisChance:ULTIMATE_AEGIS.chance,invincibleNote:0,lastAlly:null,yakumoAccel:false,omegaAccel:false,fujinAccel:false,mebiusSword:false,mebiusAtk:false};
 }
 const ultState=unit=>state.ult||(ultimateOnLaunch(unit),state.ult);
 // 発射速度の倍率（オメガのサポート：アルティメット以外の味方は、HP50%以上でスピード1.3倍）
@@ -137,6 +142,9 @@ function ultimateEnemyTouch(unit,enemy){
   // 風神＆雷神（v26e）：ショットスキル＝感電状態の敵に触れると自身がバブリー（そのターン）。サポート＝敵に触れた時に1度だけ加速
   if(ultimateSkillOn(unit,'fujin')&&!unit.launching&&enemy.shockTurns>0&&!unit.bubblyGift){unit.bubblyGift=true;floatingText(unit.x,unit.y-70,'BUBBLY','#3aa7d8',15);ring(unit.x,unit.y,'#7fd8ff',70,.45);}
   if(supportActive('fujin')&&supportTarget(unit)&&!unit.launching&&unit===activeMover()&&!s.fujinAccel){s.fujinAccel=true;superAccelerate(unit);}
+  if(ultimateSkillOn(unit,'mebius')&&!unit.launching&&unit===activeMover()&&!s.mebiusSword){ // メビウスのショットスキル（v26n）
+    s.mebiusSword=true;unit.itemSword={turn:state.turn};floatingText(unit.x,unit.y-70,'SWORD ×'+STAGE_ITEMS.sword.mult,'#bc8130',15);ring(unit.x,unit.y,'#e0a84a',70,.45);
+  }
   if(supportActive('eclipse')&&supportTarget(unit)&&!s.supportHealed){s.supportHealed=true;ultimateHeal(unit,ULTIMATE_SUPPORT_HEAL,'SUPPORT HEAL','#7a5cc0');}
 }
 // 弱点に触れた時（直殴りで弱点ダメージが入った瞬間。battle.js の damageEnemy から呼ばれる）
@@ -163,6 +171,9 @@ function ultimateWallTouch(unit){
   if(ultimateSkillOn(unit,'eru')&&!unit.launching&&Math.random()<s.eruChance){s.eruChance/=2;superAccelerate(unit);} // エルのショットスキル（v26b）
   if(ultimateSkillOn(unit,'omega')&&!s.omegaAccel){s.omegaAccel=true;superAccelerate(unit);} // オメガのショットスキル（v22）：壁に触れると1ショット1回加速
   if(ultimateSkillOn(unit,'blossom')&&!s.wallHealed){s.wallHealed=true;ultimateHeal(unit,ULTIMATE_WALL_HEAL,'BLOSSOM HEAL','#e0558a');}
+  if(supportActive('mebius')&&supportTarget(unit)&&!unit.launching&&unit===activeMover()&&!s.mebiusAtk&&(state.wallSides?.size||0)>=4){ // メビウスのサポート（v26n）：そのショットの間、攻撃力+20%
+    s.mebiusAtk=true;unit.ultAtkUp=(unit.ultAtkUp||1)*ULTIMATE_MEBIUS.atk;floatingText(unit.x,unit.y-84,'ATK +20%','#2f9a85',14);ring(unit.x,unit.y,'#3fb9a0',70,.45);
+  }
   if(supportActive('blossom')&&supportTarget(unit)&&!s.supportAccel&&(state.wallSides?.size||0)>=4){s.supportAccel=true;superAccelerate(unit);}
 }
 function giveUltimateBarrier(ally,amount,color){

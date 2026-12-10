@@ -82,6 +82,7 @@
     queueEffect({
       type: 'explosion', side, poison:!!o.poison, x: center.x, y: center.y, radius: o.radius, damage: o.damage, color: o.color,
       entries, tick: 0, maxTick, wait: 0.14, interval: 0.13, pulse: 0, age: 0, soundGap: o.soundGap || 0,
+      induced: o.noInduce ? new Set(state.units.map(u => u.id)) : undefined, // noInduce：味方の友情を誘発しない爆発（v26o グリッターボール）
     });
   }
 

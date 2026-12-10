@@ -2664,3 +2664,96 @@ drawNewFriendship=function(e){
   if(e.type==='raijinDrum')drawRaijinDrum(e);else if(e.type==='fujinWindmill')drawFujinWindmill(e);else drawFujinStorm(e);
   ctx.restore();
 };
+
+// ===========================================================================
+// (9) v26n：グリッターボール（12/10）
+// ===========================================================================
+// ユーザー指定：触れた壁の面数に応じて威力が増す光の玉。発動した時点では発動キャラの位置で待機し、手番キャラ（触れた味方）が停止したら
+// その停止位置へ向かって放たれる。手番キャラが停止までに触れた壁の面数（state.wallSides、1〜4面）で威力が上がり、最大5倍。
+// 12/10 ユーザー指定（参考画像あり）：敵に当たったらすぐに爆発（貫通しない）。爆発は大きな半透明の光の球。範囲内の敵それぞれに1回ダメージ。
+// 12/10 追記：停止位置は投げる方向を決めるだけ（そこでは爆発しない）。敵に当たらなければそのまま飛んで画面外で消える。
+// 爆発は従来の爆発（attacks.js の spawnExplosion。ウォールミサイル等と同じ見た目）。
+// mults：触れた壁の面数 0〜4 の倍率（0面は等倍。4面で5倍）。玉の大きさ r0＋面数×rStep、爆発の半径 blast＋面数×blastStep
+const GLITTER_BALL={mults:[1,2,3,4,5],speed:1100,r0:24,rStep:4,blast:150,blastStep:15,sparkleGap:.04,sparkleMax:24};
+NEW_COMBOS.push('glitterBall');
+function glitterRgb(hex){const h=String(hex).replace('#','').slice(0,6);return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16)||0);}
+const glitterRgba=(rgb,a,mix=0)=>'rgba('+rgb.map(v=>Math.round(v+(255-v)*mix)).join(',')+','+a+')'; // mix：白に寄せる割合
+const v26nSpawnPrevious=spawnNewFriendship;
+spawnNewFriendship=function(owner,f,carrier,damage){
+  if(f.kind!=='glitterBall')return v26nSpawnPrevious(owner,f,carrier,damage);
+  queueEffect({type:'glitterBall',side:'ally',owner,ownerId:owner.id,carrier,x:owner.x,y:owner.y,color:owner.color,rgb:glitterRgb(owner.color),damage,age:0,
+    waiting:true,walls:0,mult:1,r:GLITTER_BALL.r0,sparkles:[],sparkleWait:0,trail:[],pop:-1,seed:Math.random()*TAU});
+  tone(880,.1,'triangle',.025,0,1400);return true;
+};
+// 爆発：従来の爆発（spawnExplosion）。範囲内の敵それぞれに1回ダメージ
+function glitterExplode(e){
+  const C=GLITTER_BALL;e.pop=0;e.trail=[];
+  withDamageOwner(e.owner,()=>spawnExplosion('ally',{x:e.x,y:e.y},v19Living(),{radius:C.blast+e.walls*C.blastStep,maxHits:1,damage:e.damage*e.mult,color:e.color,noInduce:true})); // 味方の友情は誘発しない
+  tone(1500,.1,'triangle',.02,0,2200);
+}
+const v26nUpdatePrevious=updateNewFriendship;
+updateNewFriendship=function(e,dt){
+  if(e.type!=='glitterBall')return v26nUpdatePrevious(e,dt);
+  const C=GLITTER_BALL;
+  for(const g of e.sparkles){g.x+=g.vx*dt;g.y+=g.vy*dt;g.vx*=.95;g.vy*=.95;g.life-=dt;}e.sparkles=e.sparkles.filter(g=>g.life>0);
+  if(e.pop>=0)return false; // 爆発は spawnExplosion の効果として描かれる
+  e.sparkleWait-=dt;while(e.sparkleWait<=0&&e.sparkles.length<C.sparkleMax){e.sparkleWait+=C.sparkleGap;const a=Math.random()*TAU,rr=e.r*(.8+Math.random()*.5),sp=30+Math.random()*80,life=.3+Math.random()*.35;e.sparkles.push({x:e.x+Math.cos(a)*rr,y:e.y+Math.sin(a)*rr,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life,max:life,size:1.5+Math.random()*2.5});}
+  if(e.waiting){
+    // 手番キャラが止まるまで発動キャラの位置で待機。触れた壁の面数に合わせて大きく・明るくなる
+    e.x=e.owner.x;e.y=e.owner.y;
+    const walls=Math.min(4,state.wallSides?.size||0);
+    if(walls>e.walls){e.walls=walls;ring(e.x,e.y,e.color,C.r0+walls*C.rStep+26,.35);tone(700+walls*160,.07,'triangle',.022,0,1300);}
+    e.mult=C.mults[e.walls];e.r=C.r0+e.walls*C.rStep;
+    if(state.phase==='moving'&&!state.unitStopped)return true;
+    const mover=state.units[state.activeUnit]||e.carrier;
+    e.waiting=false;
+    const d=Math.hypot(mover.x-e.x,mover.y-e.y),a=d<1?v19Angle(e.carrier):Math.atan2(mover.y-e.y,mover.x-e.x); // 停止位置は向きの参照のみ
+    e.vx=Math.cos(a)*C.speed;e.vy=Math.sin(a)*C.speed;
+    tone(990,.16,'sine',.03,0,1700);
+  }
+  const step=C.speed*dt,ux=e.vx/C.speed,uy=e.vy/C.speed;
+  // 細かく進めて、最初に触れた敵の位置で爆発（12/10 ユーザー指定：当たったらすぐ爆発）
+  let moved=0;
+  const steps=Math.ceil(step/8);
+  for(let i=0;i<steps;i++){
+    const d=Math.min(8,step-moved),from={x:e.x,y:e.y};e.x+=ux*d;e.y+=uy*d;moved+=d;
+    if(v19Living().some(en=>enemyGap(en,from,e)<=e.r)){glitterExplode(e);return true;}
+  }
+  e.trail.unshift({x:e.x,y:e.y});if(e.trail.length>8)e.trail.pop();
+  return !(e.x<FIELD.left-e.r||e.x>FIELD.right+e.r||e.y<FIELD.top-e.r||e.y>FIELD.bottom+e.r); // 敵に当たらなければ画面外で消える
+};
+// 見た目（12/10 ユーザーの参考画像）：玉＝白く輝く芯から光の筋が放射状に伸びる光球（持ち主の色）。
+function glitterFlare(e,x,y,R,n,alpha){
+  // 放射状の光の筋（細い三角形。長さが揺らぐ）
+  const t=state.clock;
+  for(let i=0;i<n;i++){
+    const a=e.seed+i*TAU/n+t*.8,L=R*(1.05+.45*Math.abs(Math.sin(t*9+i*2.3))),w=R*.09;
+    ctx.globalAlpha=alpha*(i%2?.55:.9);ctx.fillStyle=i%2?glitterRgba(e.rgb,1,.5):'#ffffff';
+    ctx.beginPath();ctx.moveTo(x+Math.cos(a+Math.PI/2)*w,y+Math.sin(a+Math.PI/2)*w);ctx.lineTo(x+Math.cos(a)*L,y+Math.sin(a)*L);ctx.lineTo(x+Math.cos(a-Math.PI/2)*w,y+Math.sin(a-Math.PI/2)*w);ctx.closePath();ctx.fill();
+  }
+}
+function drawGlitterBall(e){
+  const C=GLITTER_BALL,rgb=e.rgb,t=state.clock;
+  for(const g of e.sparkles){const k=g.life/g.max;ctx.globalAlpha=k;ctx.fillStyle=k>.5?'#ffffff':e.color;ctx.beginPath();ctx.arc(g.x,g.y,g.size*k+.8,0,TAU);ctx.fill();}
+  const R=e.r;
+  for(let i=e.trail.length-1;i>=1;i--){const q=e.trail[i],k=1-i/e.trail.length;ctx.globalAlpha=k*.35;ctx.fillStyle=glitterRgba(rgb,1,.3);ctx.beginPath();ctx.arc(q.x,q.y,R*(.4+k*.5),0,TAU);ctx.fill();}
+  // 外側のぼんやりした光
+  const halo=ctx.createRadialGradient(e.x,e.y,R*.3,e.x,e.y,R*2.3);
+  halo.addColorStop(0,glitterRgba(rgb,.55,.3));halo.addColorStop(1,glitterRgba(rgb,0,0));
+  ctx.globalAlpha=.85+.15*Math.sin(t*12);ctx.fillStyle=halo;ctx.beginPath();ctx.arc(e.x,e.y,R*2.3,0,TAU);ctx.fill();
+  // 光球本体（中心は白、外へ持ち主の色）
+  const body=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,R);
+  body.addColorStop(0,'#ffffff');body.addColorStop(.3,glitterRgba(rgb,1,.7));body.addColorStop(.75,glitterRgba(rgb,.9,.15));body.addColorStop(1,glitterRgba(rgb,.15,0));
+  ctx.globalAlpha=1;ctx.fillStyle=body;ctx.beginPath();ctx.arc(e.x,e.y,R,0,TAU);ctx.fill();
+  glitterFlare(e,e.x,e.y,R*.95,12,1);
+  ctx.globalAlpha=1;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(e.x,e.y,R*.28,0,TAU);ctx.fill();
+  // 触れた壁の面数ぶんの光の輪
+  ctx.strokeStyle=glitterRgba(rgb,.8,.5);ctx.lineWidth=2;
+  for(let i=0;i<e.walls;i++){ctx.globalAlpha=.7;ctx.beginPath();ctx.arc(e.x,e.y,R*1.35+i*6,t*3+i,t*3+i+TAU*.65);ctx.stroke();}
+  ctx.globalAlpha=1;
+}
+const v26nDrawPrevious=drawNewFriendship;
+drawNewFriendship=function(e){
+  if(e.type!=='glitterBall')return v26nDrawPrevious(e);
+  ctx.save();drawGlitterBall(e);ctx.restore();
+};

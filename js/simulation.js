@@ -655,7 +655,7 @@ function touchPowerUpWalls(unit,sides){
     if(unit.battleStyle==='power'&&!state.powerHitUsed){state.powerHitUsed=true;styleMultiplier=2;floatingText(unit.x,unit.y-38,'POWER ×2',unit.color,14);}
     const switchMultiplier=powerSwitchMultiplier();
     const waterBoost=state.waterPower?3:1;state.waterPower=false;
-    return waterMultiplier()*waterBoost*baseDamage*(state.waves[state.wave].directMultiplier??state.stage.directMultiplier??1)*(effectiveAttack(unit)/1000)*(state.skillShot&&!unit.launching?2.4:1)*styleMultiplier*(1+(state.swordBonus||0))*(state.atkUp||1)*wallBoostMultiplier(unit)*switchMultiplier*ultimateDirectMultiplier(unit)*(photonMultiplier??consumePhoton(unit));
+    return waterMultiplier()*waterBoost*baseDamage*(state.waves[state.wave].directMultiplier??state.stage.directMultiplier??1)*(effectiveAttack(unit)/1000)*(state.skillShot&&!unit.launching?2.4:1)*styleMultiplier*(1+(state.swordBonus||0))*(state.atkUp||1)*wallBoostMultiplier(unit)*switchMultiplier*ultimateDirectMultiplier(unit)*slowPowerMultiplier(unit)*(photonMultiplier??consumePhoton(unit));
   }
   // キューブ状態：手番以外の味方は正方形の当たり判定を持つ（移動中の味方は反射し、友情は接触で発動）。
   function cubeActive(){return !!(state.waves[state.wave].cube??state.stage.cube??stageSettings.cube);}
@@ -1083,3 +1083,20 @@ function sparkExplode(unit,p){
   state.shake=Math.max(state.shake,3+info.level*1.6);
   tone(160-info.level*12,.3+info.level*.05,'sawtooth',.03+info.level*.005,0,60);
 }
+
+// ===========================================================================
+// スピードが下がるにつれて攻撃力アップ（新ギミック・ディープ第16層、ギミック欄は青文字）
+// 直殴りの瞬間のキャラの速度で段階が決まり、その段階の倍率が直殴り（攻撃力）に乗る。友情コンボには乗らない。
+// 速度はキャラのスピード表記と同じ単位（px/秒 ÷ 11。引っ張り最大の発射速度＝スピード×11 px/秒）。
+//   300以上＝なし、180〜299＝Lv.1、80〜179＝Lv.2、79以下＝Lv.3。倍率はステージ（またはエリア）の slowPower=[Lv.1,Lv.2,Lv.3]（第16層は 2／4／10倍）。
+// 手番キャラもランチャーで発射されたキャラも、それぞれ自分の速度で判定する。表示は rendering.js 末尾の drawSlowPowerBadge。
+// ===========================================================================
+const SLOW_POWER={speedUnit:11,thresholds:[300,180,80],colors:['#5b9be0','#2f6fd1','#1c3fa8']};
+function slowPowerTable(){const w=state.waves?.[state.wave];return w?.slowPower??state.stage?.slowPower??null;}
+function unitSpeedValue(unit){return Math.hypot(unit.vx||0,unit.vy||0)/SLOW_POWER.speedUnit;}
+function slowPowerLevel(unit){
+  if(!slowPowerTable()||!unit)return 0;
+  const speed=unitSpeedValue(unit),[t1,t2,t3]=SLOW_POWER.thresholds;
+  return speed>=t1?0:speed>=t2?1:speed>=t3?2:3;
+}
+function slowPowerMultiplier(unit){const level=slowPowerLevel(unit);return level?slowPowerTable()[level-1]??1:1;}

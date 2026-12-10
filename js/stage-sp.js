@@ -74,7 +74,7 @@ const stageS2={id:'S-2',category:'special',name:'蒼炎に繋がれた星炉',al
   enemies.push(...a.pink.map(pink));reserves.push(...(a.reservePink||[]).map(pink));
   const blue=(p,j)=>mob('blue-'+j,p,1e12,{shape:'polygon',sides:5,tint:'#367eb8',cannotBeDefeated:true,retreatWhenAlone:true,weakEnabled:true,
    convergenceWeak:{angles:[0],internal:true,startLevel:2,multipliers:[50,50,50]},
-   attacks:[{kind:'flarePillar',pillarCount:1,radius:125,flareDamage:1500,countdown:1,interval:1}]});
+   attacks:[{kind:'flarePillar',pillarCount:1,radius:155,flareDamage:1500,countdown:1,interval:1}]});
   enemies.push(...a.blue.map(blue));reserves.push(...(a.reserveBlue||[]).map(blue));
   const dark=(p,j)=>mob('dark-'+j,p,1e12,{r:30,shape:'square',sides:4,tint:'#7935a2',damageLink:true,cannotBeDefeated:true,retreatWhenAlone:true,attacks:[c7Attack('poisonSpread',{mult:.12,countdown:1,interval:2})]});
   enemies.push(...a.dark.map(dark));reserves.push(...(a.reserveDark||[]).map(dark));
@@ -83,10 +83,10 @@ const stageS2={id:'S-2',category:'special',name:'蒼炎に繋がれた星炉',al
   enemies.push(...a.gray.map((p,j)=>mob('gray-'+j,p,12500000+i*300000,{r:54,tint:'#888a98',weakEnabled:true,internalWeak:true,attacks:[{kind:'revive',targets:purpleKeys,countdown:2,interval:2},c7Attack('homing',{count:8,mult:.18,countdown:1,interval:3})]})));
   if(a.mid||a.boss){
    const point=a.mid||a.boss,patterns=[
-    [c7Attack('homing',{count:8,mult:.17,countdown:1,interval:2}),c7Attack('reflectCross',{mult:.16,countdown:2,interval:3})],
+    [c7Attack('homing',{count:12,mult:.17,countdown:1,interval:2}),c7Attack('reflectCross',{mult:.16,countdown:2,interval:3})],
     [c7Attack('dropBomb',{count:4,mult:.2,countdown:1,interval:3}),c7Attack('wayLaser',{count:12,mult:.15,countdown:2,interval:3})],
-    [c7Attack('poisonSpread',{mult:.1,countdown:1,interval:2}),c7Attack('meteor',{count:6,mult:.18,countdown:2,interval:3})],
-    [c7Attack('pierce',{count:8,mult:.16,countdown:1,interval:2}),c7Attack('reflectCross',{bounces:4,mult:.16,countdown:2,interval:3})]
+    [c7Attack('poisonSpread',{mult:0.06,countdown:1,interval:3}),c7Attack('meteor',{count:6,mult:.18,countdown:2,interval:2})],
+    [c7Attack('pierce',{count:12,mult:.16,countdown:1,interval:2}),c7Attack('reflectCross',{bounces:4,mult:.16,countdown:2,interval:3})]
    ][a.mid?0:i-4];
    const extra={r:a.boss?90:77,shape:a.boss?'polygon':'circle',sides:a.boss?8:0,weakEnabled:false,damageLink:true,...(point[2]?{gravity:point[2]*.94}:{}),...(i>=6?{startTransparent:true,stealthManaged:true}:{})};
    const attacks=[...patterns,c7Attack('allRangeBullet',{count:a.mid?100:200,countdown:4,interval:3}),c8Mines(8,1,3)];
@@ -209,8 +209,8 @@ const special4Layouts=[
   floor:[[309,116],[129,286],[489,403],[54,552],[175,555],[301,555],[422,555],[548,555]],spark:[[398,250],[187,467]],walls:[],blocks:[]},
  {name:'風の環と火花の枠',red:[],purple:[[828,100],[1270,100],[828,689],[1270,697]],blue:[[1048,383]],yellow:[],
   floor:[[1048,250],[938,294],[1149,292],[894,383],[1202,384],[930,475],[1164,475],[1045,515]],spark:[],
-  walls:[['top',755,1341],['left',8,302],['right',467,760],['bottom',755,1341]],blocks:[]},
- {name:'雷核の追跡',red:[[295,279],[194,387],[397,387],[295,494]],purple:[[67,87],[513,700]],blue:[],yellow:[],
+  walls:[['top',1075,1341],['left',8,302],['right',467,760],['bottom',755,1021]],blocks:[]},
+ {name:'雷核の追跡',red:[[295,279],[194,387],[397,387],[295,494]],purple:[[207,87],[393,700]],blue:[],yellow:[],
   mid:{at:[473,152],weak:[[473,73],[473,234]],move:[128,640]},
   floor:[[294,129],[178,275],[415,275],[63,386],[536,386],[178,493],[415,493],[295,664]],spark:[[296,386]],walls:[['top',303,593],['bottom',6,293]],blocks:[]},
  {name:'収束する双璧',red:[],purple:[[832,630],[1257,627]],blue:[[1045,718]],yellow:[[881,205,[881,125],[881,281]],[1229,368,[1229,288],[1229,446]]],
@@ -223,24 +223,24 @@ const special4Layouts=[
  {name:'火花王・昇る雷核',red:[],purple:[],blue:[],yellow:[[155,235,[74,235],[231,235]],[440,535,[363,535],[517,535]]],
   boss:{at:[293,632],weak:[[194,632],[393,632]],move:[293,134]},
   floor:[[102,85],[514,182],[408,366],[169,414],[103,591],[487,661]],spark:[[557,47],[293,385],[44,723]],walls:[['left',10,332],['right',437,762]],blocks:[]},
- {name:'火花王・雷光の檻',red:[[1237,262],[874,564]],purple:[[902,413],[1203,411]],blue:[[1052,414]],yellow:[[1057,592,[1057,513],[1057,668]]],
+ {name:'火花王・雷光の檻',red:[[1237,262],[874,564]],purple:[[902,413],[1203,411]],blue:[],yellow:[[1057,592,[1057,513],[1057,668]]],
   boss:{at:[1048,178],weak:[[980,102],[1125,248]],converge:true,move:[1225,632]},
-  floor:[[848,113],[1249,119],[912,281],[1133,338],[826,649],[945,694],[1124,710],[1285,638]],spark:[],
-  walls:[['top',757,1341],['bottom',757,1341],['left',10,762],['right',10,762]],blocks:[[767,320,820,507],[1282,321,1330,508]]}
+  floor:[[848,113],[1249,119],[912,281],[1133,338],[826,649],[945,694],[1124,710],[1285,638]],spark:[[1052,414]],
+  walls:[['top',957,1151],['bottom',957,1151],['left',10,762],['right',10,762]],blocks:[[767,320,820,507],[1282,321,1330,508]]}
 ];
 // スパイラルレイ（敵）：中ボス6方向・ボス12方向。毒霧：青は毎ターン、中ボス・ボスは2ターンごと（ENEMY_ATTACKS.poisonFog：盤面全体・ウィンド扱い）
-const S4_SPIRAL={mid:c7Attack('spiralRay',{count:6,countdown:1,interval:2}),boss:c7Attack('spiralRay',{count:12,countdown:1,interval:2})};
+const S4_SPIRAL={mid:c7Attack('spiralRay',{count:6,countdown:1,interval:3}),boss:c7Attack('spiralRay',{count:12,countdown:1,interval:3})};
 const s4Fog=(countdown,interval)=>c7Attack('poisonFog',{countdown,interval});
 // 中ボス・ボスの攻撃パターンは移動を含めて4つまで（ユーザー指定 12/08）
-const S4_MID_ATTACKS=[S4_SPIRAL.mid,s4Fog(2,2),c7Attack('homing',{count:8,mult:.17,countdown:2,interval:3})]; // ＋移動
+const S4_MID_ATTACKS=[S4_SPIRAL.mid,s4Fog(2,2),c7Attack('homing',{count:12,mult:.17,countdown:2,interval:2})]; // ＋移動
 const S4_BOSS_ATTACKS=[
- [S4_SPIRAL.boss,s4Fog(2,2),c7Attack('wayLaser',{count:16,hits:2,width:24,mult:.14,countdown:2,interval:3}),c7Attack('meteor',{count:6,mult:.19,countdown:3,interval:3})],
- [{...S4_SPIRAL.boss,countdown:2},s4Fog(1,2),c7Attack('pierce',{count:8,mult:.18,countdown:1,interval:2})], // ＋移動
- [S4_SPIRAL.boss,s4Fog(2,2),c7Attack('reflectLaser',{bounces:3,mult:.19,countdown:2,interval:3})] // ＋移動
+ [S4_SPIRAL.boss,s4Fog(1,2),c7Attack('wayLaser',{count:16,hits:2,width:24,mult:.14,countdown:2,interval:3}),c7Attack('meteor',{count:5,mult:.19,countdown:3,interval:2})],
+ [{...S4_SPIRAL.boss,countdown:2},s4Fog(1,2),c7Attack('pierce',{count:16,mult:.12,countdown:1,interval:2})], // ＋移動
+ [S4_SPIRAL.boss,s4Fog(1,2),c7Attack('reflectLaser',{bounces:3,mult:.19,countdown:2,interval:3})] // ＋移動
 ];
 // 赤い雑魚の攻撃（並び順で入れ替えて変化をつける）
 const S4_RED_ATTACKS=[
- c7Attack('homing',{count:4,mult:.16,countdown:1,interval:2}),c7Attack('spread',{ways:8,volleys:2,mult:.13,countdown:2,interval:2}),
+ c7Attack('homing',{count:6,mult:.16,countdown:1,interval:2}),c7Attack('spread',{ways:8,volleys:2,mult:.13,countdown:2,interval:2}),
  c7Attack('pierce',{count:4,mult:.16,countdown:2,interval:3}),c7Attack('meteor',{count:3,mult:.17,countdown:1,interval:3}),c7Attack('reflectLaser',{bounces:2,mult:.17,countdown:2,interval:3})
 ];
 const S4_SQUARE={shape:'square',sides:4},S4_HEX={shape:'polygon',sides:6},S4_OCT={shape:'polygon',sides:8};
@@ -255,15 +255,17 @@ const stageS4={id:'S-4',category:'special',name:'迸る火花の回廊',directMu
   const redKeys=a.red.map((_,j)=>'red-'+j),yellowKeys=a.yellow.map((_,j)=>'yellow-'+j),purpleKeys=a.purple.map((_,j)=>'purple-'+j);
   const reviveTargets=[...redKeys,...purpleKeys]; // 黄色・青・中ボス・ボスは蘇生しない
   enemies.push(...a.red.map((p,j)=>c8Mob(redKeys[j],i+j,...P(p,42),500000,{...S4_SQUARE,r:42,tint:'#ef7b7f',weakEnabled:false,attacks:[S4_RED_ATTACKS[(i+j)%S4_RED_ATTACKS.length]]})));
-  const stealthTurn=target&&S4_STEALTH_AREAS.includes(i)?[{kind:'effect',countdown:1,interval:1,effects:[{type:'transparent',targets:[target],keep:true}]}]:[];
+  const keepBossHidden=()=>({kind:'effect',countdown:1,interval:1,effects:[{type:'transparent',targets:[target],keep:true}]});
+  const stealthTurn=target&&S4_STEALTH_AREAS.includes(i)?[keepBossHidden()]:[];
+  const yellowStealthTurn=target&&i===7?[keepBossHidden()]:[];
   enemies.push(...a.purple.map((p,j)=>c8Mob(purpleKeys[j],j,...P(p,42),1000000,{...S4_SQUARE,r:42,tint:'#c39af5',weakEnabled:false,
    attacks:[{kind:'revive',targets:reviveTargets.filter(k=>k!==purpleKeys[j]),limit:2,countdown:2,interval:2},...stealthTurn,
     c7Attack(j%2?'wayLaser':'spread',j%2?{count:8,mult:.13,countdown:1,interval:3}:{ways:10,volleys:1,mult:.13,countdown:1,interval:3})]})));
-  enemies.push(...a.blue.map(([x,y],j)=>c8Mob('blue-'+j,j,...P([x,y],42),15000000,{...S4_HEX,r:42,tint:'#2e75b6',weakEnabled:false,cannotBeDefeated:true,retreatWhenAlone:true,
+  enemies.push(...a.blue.map(([x,y],j)=>c8Mob('blue-'+j,j,...P([x,y],42),150000000000,{...S4_HEX,r:42,tint:'#2e75b6',weakEnabled:false,cannotBeDefeated:true,retreatWhenAlone:true,
    attacks:[s4Fog(1,1),c7Attack('homing',{count:3,mult:.15,countdown:2,interval:2})]})));
   enemies.push(...a.yellow.map(([x,y,w1,w2],j)=>c8Mob(yellowKeys[j],j,...P([x,y],70),80000000,{...S4_OCT,r:70,tint:'#f2cf1d',hardenThreshold:40000000,
    ...S4_CONVERGE([angleOf([x,y],w1),angleOf([x,y],w2)]),
-   attacks:[c7Attack(j%2?'meteor':'reflectCross',j%2?{count:4,mult:.18,countdown:1,interval:2}:{bounces:2,mult:.16,countdown:1,interval:2}),c7Attack('wayLaser',{count:8,mult:.14,countdown:2,interval:3})]})));
+   attacks:[...yellowStealthTurn,c7Attack(j%2?'meteor':'reflectCross',j%2?{count:4,mult:.18,countdown:1,interval:2}:{bounces:2,mult:.16,countdown:1,interval:2}),c7Attack('wayLaser',{count:8,mult:.14,countdown:2,interval:3})]})));
   const moveTo=b=>b.move?[{kind:'move',path:[{x:P(b.move,b===a.mid?76:88)[0],y:P(b.move,b===a.mid?76:88)[1]}],countdown:4,interval:4}]:[];
   const stealth=target&&S4_START_STEALTH_AREAS.includes(i)?{startTransparent:true,stealthManaged:true}:{};
   if(a.mid){const angles=a.mid.weak.map(w=>angleOf(a.mid.at,w));

@@ -243,8 +243,8 @@
     state.phase = 'wave';
     state.phaseTimer = 1.7;
     const retreat=state.waves[state.wave].bossPhase===1;
-    state.notice = { title: retreat?'BOSS RETREAT':'WAVE CLEAR', sub: retreat?'ボスが撤退！ 追いかけて決着をつけよう / HP +1,500':'HP +1,500 / 次のフィールドへ', remaining: 1.7, max: 1.7 };
-    state.hp = Math.min(state.maxHp, state.hp + 1500);
+    state.notice = { title: retreat?'BOSS RETREAT':'WAVE CLEAR', sub: retreat?'ボスが撤退！ 追いかけて決着をつけよう / HP +5,000':'HP +5,000 / 次のフィールドへ', remaining: 1.7, max: 1.7 };
+    state.hp = Math.min(state.maxHp, state.hp + 7500);
     updateUI();
   }
 
