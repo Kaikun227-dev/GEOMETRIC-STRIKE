@@ -25,7 +25,8 @@ const STAGE_DIFFICULTIES={
 
 // ===== ボス・中ボスの画像差し替え =====
 // 見た目だけを差し替える（形・半径・弱点の位置は元のまま）。共通ステージ設定「画像差し替え」がオンのときに表示。
-// 書式：'ステージid':[中ボスの画像, ボスの画像]（images フォルダ内のファイル名、拡張子 .png なし。null は差し替えなし）
+// 書式：'ステージid':[中ボスの画像, ボスの画像]（ファイル名のみ、拡張子 .png なし。null は差し替えなし）
+// 画像は images 内のサブフォルダから読む：ノーマル＝stages、ディープ＝deep1、スペシャル＝sp（STAGE_IMAGE_FOLDERS）。キャラのボール絵は images/ball1（data.js）。
 const STAGE_ENEMY_IMAGES={
  'S-1':['setuna1','setuna2'],'S-2':['philo1','philo2'],
  'S-3':['reku1','reku2'],'S-4':['hurai1','hurai2'],
@@ -37,23 +38,26 @@ const STAGE_ENEMY_IMAGES={
  '1':['avalon1','avalon2'],'2':[null,'nirai'],'3':['syan1','syan2'],
 '4':['eden1','eden2'],'5':['yomi1','yomi2'],'6':[null,'gehena'],
 '7':[null,'hell'],'8':[null,'kokyu'],'9':[null,'abi'],
-'10':['null','teine'],'11':['lagu1','lagu2'],'12':[null,'arumagedon'],
+'10':[null,'teine'],'11':['lagu1','lagu2'],'12':[null,'arumagedon'],
 '13':['esuka1','esuka2'],'14':[null,'katasu'],'15':['apoka1','apoka2'],
 '16':['jipang1','jipang2']
 
 };
+// ステージ区分（category）ごとの画像フォルダ。category なし＝ノーマル。
+const STAGE_IMAGE_FOLDERS={normal:'stages',deep:'deep1',special:'sp'};
 // エリアごとの例外（S-1 道中1の中ボスは差し替えなし、10-5 の中ボスは道中3のみ、10-EX の中ボスはエリア順に naraku1〜3）
 // game.js の起動処理で呼ぶ。
 function initializeStageEnemyImages(){
  for(const [id,[mid,boss]] of Object.entries(STAGE_ENEMY_IMAGES)){
   if(!STAGE_BY_ID[id])continue;
+  const folder=STAGE_IMAGE_FOLDERS[STAGE_BY_ID[id].category||'normal']||'sp';
   STAGE_BY_ID[id].waves.forEach((wave,index)=>{
    for(const enemy of [...wave.enemies,...(wave.reserves||[])]){
     let image=enemy.boss?boss:enemy.midBoss?mid:null;
     if(enemy.midBoss&&id==='S-1'&&index===0)image=null;
     if(enemy.midBoss&&id==='10-5'&&index!==2)image=null;
     if(enemy.midBoss&&id==='10-EX'&&index<3)image='naraku'+(index+1);
-    if(image)enemy.replacementImage='images/'+image+'.png';
+    if(image)enemy.replacementImage='images/'+folder+'/'+image+'.png';
    }
   });
  }
