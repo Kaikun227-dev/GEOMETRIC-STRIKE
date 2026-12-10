@@ -32,7 +32,7 @@ const STAGE_ENEMY_IMAGES={
  'S-3':['reku1','reku2'],'S-4':['hurai1','hurai2'],
  '10-1':[null,'suta'],'10-2':['idea1','idea2'],'10-3':['korlo1','korlo2'],
  '10-4':['dijen1','dijen2'],'10-5':['fogi1','fogi2'],
- '10-6':['buta1','buta2'],'10-EX':[null,'naraku4'],
+ '10-6':['buta1','buta2'],'10-EX':[null,'naraku4'],'5-EX':[null,'raruga'],
  '9-EX':['paladox1','paladox2'],'6-EX':['erudo1','erudo2'],
  '7-EX':['sukeru1','sukeru2'],'8-EX':['kalu1','kalu2'],
  '1':['avalon1','avalon2'],'2':[null,'nirai'],'3':['syan1','syan2'],
