@@ -44,7 +44,7 @@ function touchPowerUpWalls(unit,sides){
     state.winds=(g.winds||[]).map(w=>({...w,remaining:w.countdown??1,active:false}));
     state.pickups=[...(g.mines||[]).map(p=>({...p,kind:'mine'})),...(g.photons||[]).map(p=>({...p,kind:'photon'}))];
     state.areaContainers=[...(g.containers||[]),...(g.cannonContainers||[]).map(c=>({...c,cannon:true})),...(g.sparkContainers||[]).map(c=>({...c,spark:true}))];
-    resetSparkShot();
+    resetSparkShot();resetVisionShot();
     for(const u of state.units){u.photons=hasAbility(u,'pm')?4:0;u.boostTime=0;u.inGravity=false;u.blockGrace=new Set((g.blocks||[]).map((b,i)=>overlapsBlock(u,b)?i:-1).filter(i=>i>=0));u.containerGrace=new Set(state.areaContainers.map((c,i)=>overlapsBlock(u,containerRect(c))?i:-1).filter(i=>i>=0));}
   }
   // Wind devices pulse during the enemy turn, one device at a time.
@@ -708,6 +708,7 @@ function touchPowerUpWalls(unit,sides){
       unit.x += unit.vx * step;
       unit.y += unit.vy * step;
       applyGimmicks(unit,step);
+      if(!launched)touchVisionBases(unit); // ビジョンベース（このファイル末尾）
       applyBlocks(unit,launched);
       applyContainers(unit);
       applyBarriers(unit);
@@ -867,9 +868,10 @@ function touchPowerUpWalls(unit,sides){
     if (state.phase === 'moving') {
       if (!state.unitStopped) updatePhysics(dt);
       if (state.phase === 'moving') updateLaunchedUnits(dt);
+      updateVisionClones(dt); // ビジョンベースの分身（このファイル末尾）
       updateEffects(dt);
       // 友情コンボの演出（レーザー・ホーミング・爆発）が終わるまで次へ進まない。ランチャーから発射中のキャラが止まるまでも待つ。
-      if (state.unitStopped && !launchedUnitsMoving() && (!state.effects.length || (state.moveTime > 12 && !state.effects.some(e=>['sonicCannon','blazePillar','carpetBomb'].includes(e.type))))) {
+      if (state.unitStopped && !launchedUnitsMoving() && !visionClonesMoving() && (!state.effects.length || (state.moveTime > 12 && !state.effects.some(e=>['sonicCannon','blazePillar','carpetBomb'].includes(e.type))))) {
         state.effects = [];
         finishShot();
       } else if (state.unitStopped && state.phase === 'moving') state.moveTime += dt;
@@ -1100,3 +1102,108 @@ function slowPowerLevel(unit){
   return speed>=t1?0:speed>=t2?1:speed>=t3?2:3;
 }
 function slowPowerMultiplier(unit){const level=slowPowerLevel(unit);return level?slowPowerTable()[level-1]??1:1;}
+
+// ===========================================================================
+// ビジョンベース（新ギミック・ディープ第17層、ギミック欄は青文字）
+// ・手番のキャラがベースを踏むと、踏んだベース以外の全てのベースから、半透明の分身が「踏んだ瞬間の進行方向」へ発射される。
+//   踏んだベースからは出ない。速さは踏んだ瞬間のキャラの速さと同じ。撃種（反射／貫通）も踏んだキャラと同じ。
+//   踏めるのは1ターンにどれか1つだけ（ユーザー指定 12/12。入った瞬間だけ反応。発射時に乗っていたベースは、一度出てから入り直すと反応）。ランチャーで発射されたキャラは踏まない。
+//   踏んだベースはそのターンの間、使用済みとして暗く表示する（次のターンに戻る）。
+// ・分身はギミックの影響を受けない（ブロック・重力バリア・地雷・減速壁・ダメージウォール・スルーウォール・パネル・ワープなどを無視し、盤面の端でだけ反射）。
+//   味方には触れず友情は誘発しない。敵に触れた時の減速はとても小さい（VISION_BASE.retention。反射制限・貫通制限の減速も受けない）。
+// ・分身の攻撃は踏んだキャラの直殴りと同じ計算（ステージの直殴り倍率・弱点・キラーなどを含む）に、ステージの visionMultiplier（第17層は20倍）を掛けたもの。
+// ・分身は止まるか VISION_BASE.maxTime 秒で消える。ショットは分身が全て消えるまで終わらない。
+// 描画は rendering.js 末尾の drawVisionBase／drawVisionClones。ステージ側は gimmicks.visionBases=[{x,y,r}] とステージ（またはエリア）の visionMultiplier。
+// ===========================================================================
+const VISION_BASE={r:30,retention:.97,minSpeed:64,maxTime:4.5,maxClones:24,fade:.35,color:'#3d8fe8',light:'#bfe4ff'};
+const currentVisionBases=()=>state.waves?.[state.wave]?.gimmicks?.visionBases||[];
+function visionMultiplier(){const w=state.waves?.[state.wave];return w?.visionMultiplier??state.stage?.visionMultiplier??1;}
+// ショット開始・ターン開始・エリア開始で呼ぶ。発射時に手番キャラが乗っているベースは「入った」扱いにしない（一度出てから入り直すと反応）。
+function resetVisionShot(){
+  const active=state.units?.[state.activeUnit];
+  state.vision={used:new Set(),inside:new Set(active?currentVisionBases().map((p,i)=>panelTouch(active,{...p,r:p.r??VISION_BASE.r})?i:-1).filter(i=>i>=0):[])};
+  state.visionClones=[];
+}
+function touchVisionBases(unit){
+  const bases=currentVisionBases();
+  if(!bases.length||state.phase!=='moving'||unit.launching||unit!==state.units[state.activeUnit]||state.unitStopped)return;
+  if(!state.vision)resetVisionShot();
+  bases.forEach((p,i)=>{
+    if(!panelTouch(unit,{...p,r:p.r??VISION_BASE.r})){state.vision.inside.delete(i);return;}
+    if(state.vision.inside.has(i))return;
+    state.vision.inside.add(i);
+    if(state.vision.used.size)return; // 1ターンに踏めるのはどれか1つだけ（ユーザー指定 12/12）
+    state.vision.used.add(i);
+    fireVisionClones(unit,i);
+  });
+}
+function fireVisionClones(unit,index){
+  const speed=Math.hypot(unit.vx,unit.vy);if(speed<1)return;
+  const bases=currentVisionBases(),stepped=bases[index];
+  state.visionClones??=[];
+  ring(stepped.x,stepped.y,VISION_BASE.color,70,.45);burst(stepped.x,stepped.y,VISION_BASE.light,14,200);
+  floatingText(stepped.x,stepped.y-40,'VISION ×'+visionMultiplier(),'#2f6fd1',15);tone(820,.08,'sine',.022,0,1240);
+  bases.forEach((b,j)=>{
+    if(j===index||state.visionClones.filter(c=>!c.done).length>=VISION_BASE.maxClones)return;
+    const clone={owner:unit,x:b.x,y:b.y,r:unit.r,vx:unit.vx,vy:unit.vy,shotType:unit.shotType,color:unit.color,age:0,done:false,fade:0,trail:[],contacts:new Map()};
+    clone.overlaps=new Set(state.enemies.filter(e=>e.alive&&!e.transparent&&contactEnemy(clone,e)).map(e=>e.id));
+    state.visionClones.push(clone);
+    ring(b.x,b.y,VISION_BASE.light,60,.4);
+  });
+}
+// 分身の攻撃：踏んだキャラの直殴りと同じ計算（戦型パワーの1回目・水中の壁反発などショット1回限りの効果は消費しない）× ビジョンベース倍率
+function visionCloneDamage(clone){
+  const o=clone.owner,speed=Math.hypot(clone.vx,clone.vy),base=390+Math.min(speed,1100)*.24;
+  const direct=state.waves[state.wave].directMultiplier??state.stage.directMultiplier??1;
+  return waterMultiplier()*base*direct*(effectiveAttack(o)/1000)*(o.battleStyle==='balance'?1.2:1)*(1+(state.swordBonus||0))*(state.atkUp||1)*ultimateDirectMultiplier(o)*visionMultiplier();
+}
+function visionClonesMoving(){return (state.visionClones||[]).some(c=>!c.done);}
+function stepVisionClone(c,dt){
+  c.age+=dt;
+  const steps=Math.max(1,Math.ceil(Math.max(Math.hypot(c.vx,c.vy),3200)*dt/7)),step=dt/steps;
+  for(let i=0;i<steps;i++){
+    c.x+=c.vx*step;c.y+=c.vy*step;
+    if(c.x<FIELD.left+c.r){c.x=FIELD.left+c.r;c.vx=Math.abs(c.vx);}
+    if(c.x>FIELD.right-c.r){c.x=FIELD.right-c.r;c.vx=-Math.abs(c.vx);}
+    if(c.y<FIELD.top+c.r){c.y=FIELD.top+c.r;c.vy=Math.abs(c.vy);}
+    if(c.y>FIELD.bottom-c.r){c.y=FIELD.bottom-c.r;c.vy=-Math.abs(c.vy);}
+    for(const enemy of state.enemies){
+      if(!enemy.alive||enemy.transparent)continue;
+      const info=contactEnemy(c,enemy);
+      if(c.overlaps.has(enemy.id)){if(!info||!isPiercing(c))c.overlaps.delete(enemy.id);else continue;}
+      if(!info){c.contacts.delete(enemy.id);continue;}
+      const hit={x:c.x,y:c.y,radius:c.r};
+      if(isPiercing(c)){
+        const contact=c.contacts.get(enemy.id);
+        if(!contact){
+          c.vx*=VISION_BASE.retention;c.vy*=VISION_BASE.retention;
+          const amount=visionCloneDamage(c);c.contacts.set(enemy.id,{amount,weak:hitsWeak(enemy,hit)});
+          damageEnemy(enemy,amount,false,{hit,owner:c.owner,charge:1});
+        }else if(!contact.weak&&hitsWeak(enemy,hit)){
+          contact.weak=true;damageEnemy(enemy,contact.amount,false,{hit,owner:c.owner,weakBonusOnly:true,charge:0});
+        }
+        continue;
+      }
+      const dot=c.vx*info.nx+c.vy*info.ny;
+      c.x+=info.nx*info.push;c.y+=info.ny*info.push;
+      if(dot<0){
+        const r=reflectVelocity(c.vx,c.vy,info.nx,info.ny);c.vx=r.x*VISION_BASE.retention;c.vy=r.y*VISION_BASE.retention;
+        damageEnemy(enemy,visionCloneDamage(c),false,{hit,owner:c.owner,charge:1});
+      }
+    }
+    c.x=clamp(c.x,FIELD.left+c.r,FIELD.right-c.r);c.y=clamp(c.y,FIELD.top+c.r,FIELD.bottom-c.r);
+    if(state.phase!=='moving')return;
+  }
+  const friction=Math.exp(-.73*dt);c.vx*=friction;c.vy*=friction;
+  c.trail.push({x:c.x,y:c.y,life:.22});
+  if(Math.hypot(c.vx,c.vy)<VISION_BASE.minSpeed||c.age>VISION_BASE.maxTime||!state.enemies.some(e=>e.alive)){c.done=true;c.vx=0;c.vy=0;}
+}
+function updateVisionClones(dt){
+  if(!state.visionClones?.length)return;
+  for(const c of state.visionClones){
+    for(const t of c.trail)t.life-=dt;c.trail=c.trail.filter(t=>t.life>0);
+    if(c.done){c.fade+=dt;continue;}
+    if(state.phase==='moving')stepVisionClone(c,dt);
+  }
+  state.visionClones=state.visionClones.filter(c=>!c.done||c.fade<VISION_BASE.fade);
+}

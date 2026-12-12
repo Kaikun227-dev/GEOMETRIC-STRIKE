@@ -1043,7 +1043,7 @@ drawNewFriendship=function(e){
 // friendship.js の仕組み（spawnNewFriendship / updateNewFriendship / drawNewFriendship）に連結する。
 // パワーフィールドの効果判定・ターン管理は ultimate.js（addPowerField / ultimateDirectMultiplier / ultimateNextTurn）。
 // （このファイル内の(2)の後）
-const EX3_FRIENDSHIP_KINDS=['powerField','ultSpinner'];
+const EX3_FRIENDSHIP_KINDS=['powerField','ultSpinner','friendField']; // friendField：友情フィールド（v26r）
 NEW_COMBOS.push(...EX3_FRIENDSHIP_KINDS);
 // 審判のスピナー（フィロソフィア）：停止後、毒状態の敵それぞれへスピナーを放つ。
 // 貫通弾のように狙った敵へ真っ直ぐ飛び、敵に当たっても減速せずに通り抜け、そのまま画面外まで直進する（別の敵を狙い直さない）。
@@ -1051,10 +1051,12 @@ NEW_COMBOS.push(...EX3_FRIENDSHIP_KINDS);
 const SPINNER={speed:780,interval:.05,maxHits:6,r:40,fade:.2,margin:60};
 const ex3SpawnPrevious=spawnNewFriendship;
 spawnNewFriendship=function(owner,f,carrier,damage){
-  if(f.kind!=='powerField')return ex3SpawnPrevious(owner,f,carrier,damage);
-  // 同じキャラのフィールドは1ショットに1つ（友情コンボ×2でも重ねない）
-  if((state.powerFields||[]).some(p=>p.source===owner.id&&p.untilTurn===state.turn))return true;
-  addPowerField(owner.x,owner.y,f.radius??POWER_FIELD.radius,owner.color,state.turn,owner.id);
+  if(f.kind!=='powerField'&&f.kind!=='friendField')return ex3SpawnPrevious(owner,f,carrier,damage);
+  // 友情フィールド（v26r）：パワーフィールドと同じ展開で、効果は範囲内のキャラ（自身含む）の友情×1.5（ultimate.js の friendFieldMultiplier）
+  const fieldKind=f.kind==='friendField'?'friend':'power';
+  // 同じキャラの同じ種類のフィールドは1ショットに1つ（友情コンボ×2でも重ねない）
+  if((state.powerFields||[]).some(p=>p.source===owner.id&&p.untilTurn===state.turn&&(p.kind||'power')===fieldKind))return true;
+  addPowerField(owner.x,owner.y,f.radius??(fieldKind==='friend'?FRIEND_FIELD:POWER_FIELD).radius,owner.color,state.turn,owner.id,fieldKind);
   tone(520,.18,'triangle',.03,0,780);
   return true;
 };
@@ -1150,8 +1152,20 @@ function drawPowerFieldEmblem(color,size,alpha){
   for(const sx of [-1,1])for(let k=0;k<2;k++){const x=sx*size*.62,y=size*.15-k*size*.32;ctx.beginPath();ctx.moveTo(x-size*.17,y+size*.12);ctx.lineTo(x,y-size*.04);ctx.lineTo(x+size*.17,y+size*.12);ctx.stroke();}
   ctx.restore();
 }
+// 友情フィールド（v26r）の紋章：2つの輪が結び合う「絆」の印＋左右の上昇シェブロン（パワーフィールドの剣の代わり）
+function drawFriendFieldEmblem(color,size,alpha){
+  ctx.save();ctx.globalAlpha=alpha;ctx.lineCap='round';
+  const r=size*.42,dx=size*.26;
+  for(const [sx,c] of [[-1,'#ffffff'],[1,pfRgba(color,1)]]){ctx.strokeStyle=c;ctx.lineWidth=size*.13;ctx.beginPath();ctx.arc(sx*dx,-size*.12,r,0,TAU);ctx.stroke();}
+  // 重なり部分は白い輪を上に描き直して、鎖のように結ばれて見せる
+  ctx.strokeStyle='#ffffff';ctx.lineWidth=size*.13;ctx.beginPath();ctx.arc(-dx,-size*.12,r,-.55,.55);ctx.stroke();
+  ctx.strokeStyle='#ffffff';ctx.lineWidth=size*.09;
+  for(const sx of [-1,1])for(let k=0;k<2;k++){const x=sx*size*.95,y=size*.25-k*size*.32;ctx.beginPath();ctx.moveTo(x-size*.17,y+size*.12);ctx.lineTo(x,y-size*.04);ctx.lineTo(x+size*.17,y+size*.12);ctx.stroke();}
+  ctx.restore();
+}
 function drawPowerFields(){
   for(const f of state.powerFields||[]){
+    const friend=f.kind==='friend'; // 友情フィールド（v26r）：紋章と札だけ変える
     const t=state.clock,age=t-f.born,grow=1-Math.pow(1-Math.min(1,age/.35),3),R=f.r*grow,c=f.color;
     if(R<2)continue;
     ctx.save();ctx.translate(f.x,f.y);
@@ -1188,11 +1202,11 @@ function drawPowerFields(){
     ctx.globalAlpha=1;
     // 中央の紋章と光
     const glow=ctx.createRadialGradient(0,0,0,0,0,R*.32);glow.addColorStop(0,pfRgba(c,.35+.1*Math.sin(t*4)));glow.addColorStop(1,pfRgba(c,0));ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,0,R*.32,0,TAU);ctx.fill();
-    drawPowerFieldEmblem(c,24+2*Math.sin(t*3),.92);
+    (friend?drawFriendFieldEmblem:drawPowerFieldEmblem)(c,24+2*Math.sin(t*3),.92);
     // 出現時の閃光
     if(age<.5){const k=1-age/.5;ctx.strokeStyle='rgba(255,255,255,'+k+')';ctx.lineWidth=6*k;ctx.beginPath();ctx.arc(0,0,R*(1+.15*(1-k)),0,TAU);ctx.stroke();}
     // 表示：倍率（上側の縁に札）
-    const label='ATK ×1.5'; // 残りターンの表記はなし（v15）
+    const label=friend?'FRIEND ×'+FRIEND_FIELD.mult:'ATK ×1.5'; // 残りターンの表記はなし（v15）
     ctx.font='bold 12px Arial';const w=ctx.measureText(label).width+18,y=-R-2;
     ctx.fillStyle=c;ctx.beginPath();ctx.roundRect?ctx.roundRect(-w/2,y-10,w,20,10):ctx.rect(-w/2,y-10,w,20);ctx.fill();
     ctx.strokeStyle='#ffffff';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,0,y);

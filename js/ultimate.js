@@ -88,6 +88,8 @@ const ULTIMATE_MAXWELL={chance:.6,heal:300};
 const ULTIMATE_EBOIVORY={friend:1.5}; // ショットスキルはイージスブレイドと同じ（60%から発動ごとに半分） // ショットスキルの確率はイージスブレイドと同じ（60%から発動ごとに半分）
 // 風神＆雷神（v26e）：ショットスキルの電撃は friendship2.js の FUJIN_STORM / spawnFujinStorm
 const POWER_FIELD={radius:210,mult:1.5};
+// 友情フィールド（v26r・友情コンボ）：パワーフィールドと同じ仕組みで、範囲内のキャラ（発動キャラ自身も含む）の友情の威力×1.5
+const FRIEND_FIELD={radius:210,mult:1.5};
 
 // 必要チップ数のシステムは廃止。対象キャラは最初からアルティメット（スキル解放済み）。
 const isUltimateCharacter=id=>!!ULTIMATE_CHARACTERS[id];
@@ -248,12 +250,16 @@ const ultimateHeartBonus=()=>supportActive('sonata')?ULTIMATE_MAESTRO.heart:0;
 const ultimateSupportBubbly=u=>!!(u&&state&&supportTarget(u)&&supportActive('masamune')&&state.waveTurn<=ULTIMATE_BUBBLY_TURNS);
 
 // パワーフィールド（友情コンボ・ネオのショットスキル）。untilTurn のターンが終わるまで残る。
-function addPowerField(x,y,radius,color,untilTurn,source){
+// 友情フィールド（v26r）も同じ配列に kind:'friend' で入れる（描画・ターン管理は共通、効果の判定だけ別）。
+function addPowerField(x,y,radius,color,untilTurn,source,kind='power'){
   state.powerFields??=[];
-  state.powerFields.push({x,y,r:radius,color,untilTurn,source,born:state.clock});
-  ring(x,y,color,radius,.6);floatingText(x,y-radius*.35,'POWER FIELD',color,14);
+  state.powerFields.push({x,y,r:radius,color,untilTurn,source,kind,born:state.clock});
+  ring(x,y,color,radius,.6);floatingText(x,y-radius*.35,kind==='friend'?'FRIEND FIELD':'POWER FIELD',color,14);
 }
-const inPowerField=unit=>(state.powerFields||[]).some(f=>Math.hypot(unit.x-f.x,unit.y-f.y)<=f.r+unit.r*.5);
+const inFieldOf=(unit,kind)=>!!unit&&(state.powerFields||[]).some(f=>(f.kind||'power')===kind&&Math.hypot(unit.x-f.x,unit.y-f.y)<=f.r+unit.r*.5);
+const inPowerField=unit=>inFieldOf(unit,'power');
+// 友情フィールドの倍率：友情の持ち主がヒットの時点で範囲内にいれば×1.5（重なっても1回だけ。battle.js の damageEnemy から呼ばれる）
+const friendFieldMultiplier=owner=>inFieldOf(owner,'friend')?FRIEND_FIELD.mult:1;
 // 直殴りのみに乗る倍率（攻撃力）
 function ultimateDirectMultiplier(unit){
   let m=(unit.ultAtkUp||1)+(unit.ultKillAtk||0); // ultKillAtk：プルメリアのサポート（加算）

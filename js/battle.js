@@ -458,6 +458,7 @@
     const multiplier=enemyWeakMultiplier(enemy);
     if(!shared)amount*=ultimateDamageMultiplier(owner,enemy,friendship);
     if(!shared)amount*=stageItemSwordMultiplier(owner); // ステージアイテム「剣」（v26・simulation.js）：取ったキャラの直殴り・友情×1.5
+    if(!shared&&friendship)amount*=friendFieldMultiplier(owner); // 友情フィールド（v26r・ultimate.js）：範囲内のキャラの友情×1.5
     const killer=shared?{mult:1,kind:null}:killerMultiplier(owner,enemy);
     if(!shared&&!friendship&&owner?.powerUpWalls?.size){
       amount*=powerUpWallMultiplier(owner);

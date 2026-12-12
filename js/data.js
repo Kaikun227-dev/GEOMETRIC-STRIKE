@@ -187,7 +187,7 @@
     {id:'hemlock',name:'HEMLOCK',kana:'ヘムロック',shape:'shuriken',color:'#6234a8',type:'貫通 / 砲撃',hp:4100,atk:1180,speed:335,
       friendship:{kind:'poisonBomb',power:480,radius:250,maxHits:3}},
     {id:'dartwing',name:'DARTWING',kana:'ダートウィング',shape:'dartwing',color:'#199899',type:'反射 / スピード',hp:3950,atk:1170,speed:410,
-      friendship:{kind:'cornerMissile',power:440,radius:220,maxHits:3}},
+      friendship:{kind:'cornerMissile',power:440,radius:250,maxHits:3}},
     {id:'geode',name:'GEODE',kana:'ジオード',shape:'geode',color:'#8156bc',type:'反射 / 砲撃',hp:4200,atk:1160,speed:315,
       friendship:{kind:'shockSplit',power:300,count:3}},
     {id:'cadence',name:'CADENCE',kana:'ケイデンス',shape:'cadence',color:'#49a365',type:'貫通 / バランス',hp:4500,atk:1200,speed:340,
@@ -302,7 +302,7 @@
     // v26b：新キャラ4体（エルはアルティメット。ステータス・形・色・威力は初期調整値。解放条件なし＝最初から編成できる）
     {id:'basara',name:'BASARA',kana:'バサラ',shape:'basaraFang',color:'#c2412f',replacementImage:'images/ball1/basara_ball.png',type:'反射 / パワー',hp:4800,atk:1450,speed:275,
       friendship:{kind:'beamSaber',power:320,count:12}},
-    {id:'arsene',name:'ARSENE',kana:'アルセーヌ',shape:'arseneHat',color:'#9d51cf',replacementImage:'images/ball1/aruse_ball.png',type:'反射 / バランス',hp:4400,atk:1290,speed:365,
+    {id:'arsene',name:'ARSENE',kana:'アルセーヌ',shape:'arseneHat',color:'#9d51cf',replacementImage:'images/ball1/aruse_ball.png',type:'反射 / スピード',hp:4400,atk:1290,speed:365,
       friendship:{kind:'enhancedScramble',power:440}},
     {id:'arca',name:'ARCA',kana:'アルカ',shape:'arcaDrop',color:'#d451db',replacementImage:'images/ball1/aruka_ball.png',type:'貫通 / バランス',hp:4400,atk:1240,speed:345,
       friendship:{kind:'burningMeteor',power:730}},
@@ -339,7 +339,14 @@
     {id:'melancolin',name:'MELAN & COLIN',kana:'メラン＆コリン',shape:'melanTwin',color:'#8c8c8c',replacementImage:'images/ball1/mera_ball.png',type:'貫通 / バランス',hp:4400,atk:1240,speed:345,
       friendship:{kind:'trident',power:520,radius:255,maxHits:3}},
     {id:'mebius',name:'MEBIUS',kana:'メビウス',shape:'mebiusLoop',color:'#d93a3ae8',replacementImage:'images/ball1/mebi_ball.png',type:'反射 / スピード',hp:4100,atk:1260,speed:425,
-      friendship:{kind:'glitterBall',power:460}}
+      friendship:{kind:'glitterBall',power:460}},
+    // v26r：那由多・阿頼耶・涅槃寂静。解放条件なし。ステータス・形・色・威力は仮
+    {id:'nayuta',name:'NAYUTA',kana:'那由多',shape:'nayutaStar',color:'#7a55c9',replacementImage:'images/ball1/nayuta_ball.png',type:'反射 / スピード',hp:4100,atk:1250,speed:420,
+      friendship:{kind:'friendField',power:0,radius:210}},
+    {id:'araya',name:'ARAYA',kana:'阿頼耶',shape:'arayaLotus',color:'#2f5f9e',replacementImage:'images/ball1/araya_ball.png',type:'貫通 / バランス',hp:4400,atk:1250,speed:345,
+      friendship:{kind:'copy',power:0}},
+    {id:'serenity',name:'SERENITY',kana:'涅槃寂静',shape:'nehanDrop',color:'#7fc79b',replacementImage:'images/ball1/nehan_ball.png',type:'反射 / バランス',hp:4500,atk:1280,speed:350,
+      friendship:{kind:'crossMissile',power:440,radius:220,maxHits:3}}
   ];
   // CHARACTERSと同じ順に並べる
   const SECONDARIES = {
@@ -407,7 +414,7 @@
     fizz:{kind:'bubblyGift',power:0},
     chaser:{kind:'wheel',power:380},
     blossom:{kind:'sakuraBurst',power:390,radius:120},
-    sonata:{kind:'cornerMissile',power:480,radius:240,maxHits:3},
+    sonata:{kind:'cornerMissile',power:480,radius:250,maxHits:3},
     belladonna:{kind:'bubblyGift',power:0},
     miasma:{kind:'poisonSpread',power:130,ways:16,volleys:3},
     hemlock:{kind:'slash',power:205},
@@ -475,15 +482,18 @@
     schrodinger:{kind:'satellites',power:170,count:8},
     maxwell:{kind:'poisonMeteor',power:210,count:12},
     laplace:{kind:'poisonSpread',power:130,ways:32,volleys:5},
-    anastasia:{kind:'crossMissile',power:440,radius:190,maxHits:3},
+    anastasia:{kind:'crossMissile',power:440,radius:220,maxHits:3},
     mirai:{kind:'bombThrow',power:300},
-    montecristo:{kind:'cornerMissile',power:440,radius:220,maxHits:3},
+    montecristo:{kind:'cornerMissile',power:440,radius:250,maxHits:3},
     eboivory:{kind:'interference',power:500},
     fujin:{kind:'fujinWindmill',power:520},
     chihaya:{kind:'bombThrow',power:260},
     babylon:{kind:'weakPierce',power:420},
     melancolin:{kind:'laserTurret',power:330,count:6},
-    mebius:{kind:'crossWheel',power:450}
+    mebius:{kind:'heavyCannon',power:470},
+    nayuta:{kind:'crossWheel',power:450},
+    araya:{kind:'chaseSphere',power:620},
+    serenity:{kind:'cornerMissile',power:440,radius:250,maxHits:3}
   };
   const BATTLE_STYLES = {
     balance: '被ダメージ20%軽減・直殴りダメージ20%アップ。',
@@ -688,12 +698,12 @@
     apogee:['agb','sasw','adl','drain'],
     meridian:['adw','sagb','santiWind','gk'],
     arcana:['saw','ab','sadl','afp','vkM','double'],
-    nacre:['sadw','asf','afp','ftk','regen'],
+    nacre:['sadw','afp','asf','ftk','regen'],
     duplex:['sagb','ms','afp','vk','dash'],
     triton:['sagb','sadl','asf','fb'],
     citadel:['saw','adl','afp','pm','dashM'],
     courser:['ms','ab','sasw','pa','drain'],
-    ricochet:['ab','adl','asf','afp'],
+    ricochet:['ab','adl','afp','asf'],
     yakumo:['adw','sagb','sasw','afp','ak','wbM'],
     masamune:['agb','antiWind','ab','sasf','fb','vkM'],
     plumeria:['sadw','saw','santiWind','ab','fk','dashM'],
@@ -721,7 +731,10 @@
     chihaya:['sagb','ms','asw','gkM','pm'],
     babylon:['santiWind','ab','asw','asf','fk'],
     melancolin:['sadw','asw','asf','pk','wb'],
-    mebius:['aw','sms','asw','afp','drain','wbM']
+    mebius:['aw','sms','asw','afp','drain','wbM'],
+    nayuta:['sagb','aw','sadl','heal','barrier'], // ユーザー指定の「超ダメージライン」は超アンチダメージライン（sadl）として実装
+    araya:['sagb','ab','asf','fb','bubblyMode'],
+    serenity:['sadw','agb','ms','afp','vk']
   };
   // キャラの色は #rrggbb にそろえる（12/10：8桁 #rrggbbaa・3桁 #rgb の色だと、色の後ろに透明度を付け足す描画
   // （爆発の color+'00' など）が不正な色になって例外が出て、ゲームが止まっていた）
@@ -777,6 +790,7 @@
     molotov:{name:'火炎瓶',label:'MOLOTOV',describe:()=> '手番キャラの進行方向へ火炎瓶を投げる。最初に当たった敵の位置で割れて範囲攻撃（貫通しない）。敵に当たらず壁に当たると、その壁面全体が燃え上がり、壁際の敵へ連続ダメージ。当たった敵は50%の確率で火炎状態（2ターン）になる。'},
     fireBlade:{name:'ファイヤーブレイド',label:'FIRE BLADE',describe:()=> '炎をまとった巨大な剣を近くの敵へ向かって振る（剣の届く距離のみ）。振り切ると巨大な三日月形の衝撃波が飛び、貫通して攻撃する。当たった敵は50%の確率で火炎状態（2ターン）になる。'},
     powerField:{name:'パワーフィールド',label:'POWER FIELD',describe:f=>'発動キャラの位置に半径'+(f.radius??210)+'の円形フィールドを展開する（そのターンのみ）。範囲内のキャラの攻撃力（直殴りのみ）が1.5倍になる。'},
+    friendField:{name:'友情フィールド',label:'FRIEND FIELD',describe:f=>'発動キャラの位置に半径'+(f.radius??210)+'の円形フィールドを展開する（そのターンのみ）。範囲内のキャラ（発動キャラ自身も含む）の友情コンボの威力が1.5倍になる。'},
     multiLock:{name:'マルチロックミサイル',label:'MULTI-LOCK MISSILE',describe:()=> '手番キャラが敵に触れるたびにその敵をロックオン（全体で最大8回、1体につき最大4回）。手番キャラが止まると、発動キャラから1ロックにつき4発のミサイルが全てのロック敵へ一斉に飛ぶ。ミサイルは命中すると小爆発を起こし、直撃とは別に爆発のダメージ（威力0.5倍）を範囲内の全ての敵（直撃した敵も含む）へ与える。同じ敵に4回ロックした「フルロック」は直撃・爆発ともに威力1.2倍。ミサイルの半分は弱点を狙う。小爆発は味方の友情も誘発する。当たった敵は50%の確率で火炎状態（2ターン）になる。'},
     railgun:{name:'レールガン',label:'RAILGUN',describe:()=> '発動した瞬間からエネルギーをチャージする（最大3秒。威力は1倍から3倍）。手番キャラが止まると、HPが最も高い敵（弱点があれば弱点）へ予告線が伸び、0.5秒後に極太の弾体が画面を貫く。線上の全ての敵に当たり（線上の弱点も判定）、当たった敵は50%の確率で感電状態（3ターン）になる。その後しばらく電磁残光が敵へ継続ダメージを与える。早く味方に触れるほど強い。'},
     beamSaber:{name:'ビームサーベル',label:'BEAM SABER',describe:f=> '専用の戦闘ボットが現れ、敵の間を飛び移りながら突き抜けて斬る。斬るたびに、斬撃と同じ威力の貫通する衝撃波が飛ぶ。通常の斬りを'+Math.max(0,(f.count??5)-1)+'回行ったあと、最もHPの高い敵（弱点があれば弱点）を中心に×字の大斬り。'},

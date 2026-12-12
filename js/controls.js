@@ -116,7 +116,7 @@
     state.swordPanelsUsed=new Set();state.swordBonus=0;state.typePanelsUsed=new Set();state.touchedAllies=new Set();state.slowWallContacts=new Map();state.swordBoost=1;state.swordToucher=null;state.transPanelsUsed=new Set();
     state.boostPanelsUsed=new Set();resetTypeBoostShot();state.warpCooldown=0;state.hazardContacts={};
     for(const u of state.units){u.boostTime=0;u.inGravity=false;u.enemyContacts=new Map();u.barrierMode=null;}
-    state.laserGens=[];resetSparkShot(); // スパークウォール：区間・コンテナの使用済みとレベルをショットごとにリセット
+    state.laserGens=[];resetSparkShot();resetVisionShot(); // スパークウォール／ビジョンベース：区間・コンテナの使用済みとレベルをショットごとにリセット
     state.lastHitEnemyId = null;
     state.speedBoostUsed = false;
     state.powerHitUsed = false;
@@ -205,7 +205,7 @@
     state.statusRolls=new Map(); // 感電の発動ごとの抽選結果（battle.js）
       for(const u of state.units){u.weakAttack=0;u.lineStacks=0;u.superWallAttack=0;}
     for(const e of state.enemies)if(e.transparent&&!e.stealthManaged){e.transparent=false;allowSpawnExit(e);}
-    resetBarriers();state.laserGens=[];resetSparkShot();
+    resetBarriers();state.laserGens=[];resetSparkShot();resetVisionShot();
     for(const unit of state.units){unit.powerUpWalls=new Set();unit.usedPowerUpWalls=new Set();unit.enemyPowerContacts=new Set();}
     state.atkUp=1;state.firstTouchId=null;state.wallSides=new Set();for(const u of state.units)u.bubblyGift=false;
     state.swordBoost=1;state.swordToucher=null;state.transPanelsUsed=new Set();state.containerLeft=(state.waves[state.wave].gimmicks?.containers||[]).map(c=>c.n);

@@ -256,6 +256,7 @@ function drawCannonContainer({x,y,r}) {
     for(const wall of g.walls||[])drawHazardWall(wall,false);
     for(const wall of g.slowWalls||[])drawHazardWall(wall,true);
     drawSparkGimmicks(g); // スパークウォール／スパークコンテナ（このファイル末尾）
+    (g.visionBases||[]).forEach(drawVisionBase); // ビジョンベース（このファイル末尾）
     // Keep power-up walls visible above overlapping hazard walls.
     for(const [index,wall] of (g.powerUpWalls||[]).entries()){
       const horizontal=['top','bottom'].includes(wall.side);
@@ -663,6 +664,10 @@ laplaceEye:[[0.0,-0.98],[0.24,-0.57],[0.69,-0.69],[0.57,-0.24],[0.98,0.0],[0.57,
   babylonTower:[[-0.15,-0.95],[0.15,-0.95],[0.15,-0.62],[0.42,-0.62],[0.42,-0.28],[0.66,-0.28],[0.66,0.08],[0.90,0.08],[0.90,0.90],[-0.90,0.90],[-0.90,0.08],[-0.66,0.08],[-0.66,-0.28],[-0.42,-0.28],[-0.42,-0.62],[-0.15,-0.62]],
   melanTwin:[[0.00,-0.46],[0.07,-0.52],[0.15,-0.56],[0.24,-0.58],[0.33,-0.60],[0.42,-0.60],[0.51,-0.59],[0.60,-0.56],[0.68,-0.52],[0.75,-0.47],[0.82,-0.41],[0.87,-0.34],[0.92,-0.26],[0.95,-0.18],[0.97,-0.09],[0.98,0.00],[0.97,0.09],[0.95,0.18],[0.92,0.26],[0.87,0.34],[0.82,0.41],[0.75,0.47],[0.68,0.52],[0.60,0.56],[0.51,0.59],[0.42,0.60],[0.33,0.60],[0.24,0.58],[0.15,0.56],[0.07,0.52],[0.00,0.46],[0.00,0.46],[-0.07,0.52],[-0.15,0.56],[-0.24,0.58],[-0.33,0.60],[-0.42,0.60],[-0.51,0.59],[-0.60,0.56],[-0.68,0.52],[-0.75,0.47],[-0.82,0.41],[-0.87,0.34],[-0.92,0.26],[-0.95,0.18],[-0.97,0.09],[-0.98,0.00],[-0.97,-0.09],[-0.95,-0.18],[-0.92,-0.26],[-0.87,-0.34],[-0.82,-0.41],[-0.75,-0.47],[-0.68,-0.52],[-0.60,-0.56],[-0.51,-0.59],[-0.42,-0.60],[-0.33,-0.60],[-0.24,-0.58],[-0.15,-0.56],[-0.07,-0.52],[-0.00,-0.46]],
   mebiusLoop:[[0.96,0.00],[0.95,0.07],[0.94,0.13],[0.91,0.19],[0.88,0.24],[0.83,0.27],[0.78,0.29],[0.71,0.30],[0.64,0.30],[0.56,0.28],[0.48,0.26],[0.39,0.24],[0.30,0.22],[0.20,0.20],[0.10,0.19],[0.00,0.18],[-0.10,0.19],[-0.20,0.20],[-0.30,0.22],[-0.39,0.24],[-0.48,0.26],[-0.56,0.28],[-0.64,0.30],[-0.71,0.30],[-0.78,0.29],[-0.83,0.27],[-0.88,0.24],[-0.91,0.19],[-0.94,0.13],[-0.95,0.07],[-0.96,0.00],[-0.95,-0.07],[-0.94,-0.13],[-0.91,-0.19],[-0.88,-0.24],[-0.83,-0.27],[-0.78,-0.29],[-0.71,-0.30],[-0.64,-0.30],[-0.56,-0.28],[-0.48,-0.26],[-0.39,-0.24],[-0.30,-0.22],[-0.20,-0.20],[-0.10,-0.19],[-0.00,-0.18],[0.10,-0.19],[0.20,-0.20],[0.30,-0.22],[0.39,-0.24],[0.48,-0.26],[0.56,-0.28],[0.64,-0.30],[0.71,-0.30],[0.78,-0.29],[0.83,-0.27],[0.88,-0.24],[0.91,-0.19],[0.94,-0.13],[0.95,-0.07]],
+  // v26r：那由多・阿頼耶・涅槃寂静（形は Claude の仮決め）
+  nayutaStar:[[0.00,-0.98],[0.23,-0.55],[0.69,-0.69],[0.55,-0.23],[0.98,0.00],[0.55,0.23],[0.69,0.69],[0.23,0.55],[0.00,0.98],[-0.23,0.55],[-0.69,0.69],[-0.55,0.23],[-0.98,0.00],[-0.55,-0.23],[-0.69,-0.69],[-0.23,-0.55]],
+  arayaLotus:[[0.00,-0.98],[0.08,-0.96],[0.16,-0.90],[0.22,-0.81],[0.25,-0.70],[0.28,-0.60],[0.30,-0.52],[0.38,-0.54],[0.48,-0.57],[0.59,-0.59],[0.70,-0.59],[0.79,-0.55],[0.85,-0.49],[0.87,-0.41],[0.86,-0.31],[0.81,-0.22],[0.73,-0.13],[0.65,-0.06],[0.60,0.00],[0.65,0.06],[0.73,0.13],[0.81,0.22],[0.86,0.31],[0.87,0.41],[0.85,0.49],[0.79,0.55],[0.70,0.59],[0.59,0.59],[0.48,0.57],[0.38,0.54],[0.30,0.52],[0.28,0.60],[0.25,0.70],[0.22,0.81],[0.16,0.90],[0.08,0.96],[0.00,0.98],[-0.08,0.96],[-0.16,0.90],[-0.22,0.81],[-0.25,0.70],[-0.28,0.60],[-0.30,0.52],[-0.38,0.54],[-0.48,0.57],[-0.59,0.59],[-0.70,0.59],[-0.79,0.55],[-0.85,0.49],[-0.87,0.41],[-0.86,0.31],[-0.81,0.22],[-0.73,0.13],[-0.65,0.06],[-0.60,0.00],[-0.65,-0.06],[-0.73,-0.13],[-0.81,-0.22],[-0.86,-0.31],[-0.87,-0.41],[-0.85,-0.49],[-0.79,-0.55],[-0.70,-0.59],[-0.59,-0.59],[-0.48,-0.57],[-0.38,-0.54],[-0.30,-0.52],[-0.28,-0.60],[-0.25,-0.70],[-0.22,-0.81],[-0.16,-0.90],[-0.08,-0.96]],
+  nehanDrop:[[0.00,-0.96],[0.01,-0.95],[0.03,-0.93],[0.07,-0.89],[0.12,-0.83],[0.18,-0.76],[0.25,-0.68],[0.32,-0.58],[0.40,-0.48],[0.47,-0.37],[0.54,-0.25],[0.60,-0.13],[0.65,-0.00],[0.69,0.13],[0.71,0.25],[0.71,0.37],[0.69,0.48],[0.65,0.58],[0.60,0.68],[0.53,0.76],[0.44,0.83],[0.35,0.89],[0.24,0.93],[0.12,0.95],[0.00,0.96],[-0.12,0.95],[-0.24,0.93],[-0.35,0.89],[-0.44,0.83],[-0.53,0.76],[-0.60,0.68],[-0.65,0.58],[-0.69,0.48],[-0.71,0.37],[-0.71,0.25],[-0.69,0.13],[-0.65,0.00],[-0.60,-0.13],[-0.54,-0.25],[-0.47,-0.37],[-0.40,-0.48],[-0.32,-0.58],[-0.25,-0.68],[-0.18,-0.76],[-0.12,-0.83],[-0.07,-0.89],[-0.03,-0.93],[-0.01,-0.95]],
   meridianStar:[[0,-1],[0.12,-0.3],[0.42,-0.42],[0.3,-0.12],[0.62,0],[0.3,0.12],[0.42,0.42],[0.12,0.3],[0,1],[-0.12,0.3],[-0.42,0.42],[-0.3,0.12],[-0.62,0],[-0.3,-0.12],[-0.42,-0.42],[-0.12,-0.3]],
   apogeeSat:[[-0.22,-0.55],[0.22,-0.55],[0.22,-0.24],[1,-0.24],[1,0.24],[0.22,0.24],[0.22,0.55],[-0.22,0.55],[-0.22,0.24],[-1,0.24],[-1,-0.24],[-0.22,-0.24]],
 riftSigil:[[-0.65,-1],[0.3,-1],[0.05,-0.35],[0.75,-0.55],[0.35,0.1],[0.65,1],[-0.3,1],[-0.05,0.35],[-0.75,0.55],[-0.35,-0.1]],
@@ -1218,6 +1223,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
     if(state.retreatGhost){const g=state.retreatGhost,t=g.age/1.1;ctx.save();ctx.globalAlpha=Math.max(0,1-t);ctx.translate(g.x,g.y-t*170);polygon(0,0,g.r*(1-t*.25),g.sides||8,t*2);ctx.fillStyle=g.tint||'#95aaa8';ctx.fill();ctx.fillStyle='#5e7e86';ctx.textAlign='center';ctx.font='bold 13px Arial';ctx.fillText('RETREAT',0,g.r+20);ctx.restore();}
     drawEffects();
     drawLauncherOverlay();
+    drawVisionClones(); // ビジョンベースの分身（このファイル末尾）
     state.units.filter(unit => unit.id !== state.activeUnit).forEach(drawUnit);
     drawUnit(state.units[state.activeUnit]);
     drawUltimateOverlay();
@@ -1934,4 +1940,59 @@ function drawSlowPowerBadge(unit,isActive){
     ctx.fillStyle=color;ctx.fillText(text,0,y+4);
   }else{ctx.globalAlpha=.7;ctx.fillStyle='#5b7fae';ctx.font='bold 9px Arial';ctx.fillText('SPEED '+speed,0,unit.r+16);}
   ctx.restore();
+}
+
+// ビジョンベース（第17層）：本家に似た金属製の台座。外周に4つの爪、内側は同心円の段差、中央は暗い穴。
+// そのターンに踏んだベースは使用済みとして暗くする（ユーザー指定 12/12。次のターンに戻る）。
+function drawVisionBase(p,i){
+  const r=p.r??VISION_BASE.r,used=!!state.vision?.used?.has(i);
+  ctx.save();ctx.translate(p.x,p.y);
+  // 4つの爪（上下左右）
+  for(let k=0;k<4;k++){
+    ctx.save();ctx.rotate(k*Math.PI/2);
+    ctx.fillStyle='#7d848d';ctx.strokeStyle='#3a3f46';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(-7,-r+3);ctx.lineTo(-5,-r-5);ctx.lineTo(5,-r-5);ctx.lineTo(7,-r+3);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#c9ced5';ctx.fillRect(-3,-r-3,6,3);
+    ctx.restore();
+  }
+  // 外周リング（メタリック）
+  const metal=ctx.createLinearGradient(-r,-r,r,r);metal.addColorStop(0,'#f1f3f6');metal.addColorStop(.45,'#a7aeb7');metal.addColorStop(1,'#5b6169');
+  ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fillStyle=metal;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#353a41';ctx.stroke();
+  // 同心円の段差（外側ほど明るく、中心へ向かって暗くなる）
+  const rings=[[.8,'#6b717a','#eef1f4'],[.64,'#585e66','#d3d8de'],[.48,'#454a51','#b4bac2'],[.33,'#33373d','#8d939b']];
+  for(const [k,dark,light] of rings){
+    const g=ctx.createRadialGradient(-r*k*.3,-r*k*.3,0,0,0,r*k);g.addColorStop(0,light);g.addColorStop(1,dark);
+    ctx.beginPath();ctx.arc(0,0,r*k,0,TAU);ctx.fillStyle=g;ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#1f2226';ctx.stroke();
+  }
+  ctx.beginPath();ctx.arc(0,0,r*.18,0,TAU);ctx.fillStyle='#14161a';ctx.fill();
+  // 使用済み：暗い膜をかぶせる
+  if(used){ctx.globalAlpha=.62;ctx.fillStyle='#1d2127';ctx.beginPath();ctx.arc(0,0,r+6,0,TAU);ctx.fill();ctx.globalAlpha=1;}
+  ctx.restore();
+}
+// 分身：踏んだキャラの半透明の写し。白い光のふちと短い残像を付ける。止まると薄くなって消える。
+function drawVisionClones(){
+  for(const c of state.visionClones||[]){
+    const fade=c.done?Math.max(0,1-c.fade/VISION_BASE.fade):1,o=c.owner;
+    ctx.save();
+    for(const [k,p] of c.trail.entries()){ctx.globalAlpha=fade*.18*(p.life/.22)*(k/c.trail.length);ctx.fillStyle=c.color;ctx.beginPath();ctx.arc(p.x,p.y,c.r*.8,0,TAU);ctx.fill();}
+    ctx.translate(c.x,c.y);
+    const halo=ctx.createRadialGradient(0,0,c.r*.6,0,0,c.r+12);halo.addColorStop(0,'rgba(255,255,255,0)');halo.addColorStop(.6,'rgba(190,228,255,.55)');halo.addColorStop(1,'rgba(120,190,255,0)');
+    ctx.globalAlpha=fade;ctx.fillStyle=halo;ctx.beginPath();ctx.arc(0,0,c.r+12,0,TAU);ctx.fill();
+    ctx.globalAlpha=fade*.5;
+    if(!drawReplacementImage(o,54)){
+      ctx.beginPath();ctx.arc(0,0,27,0,TAU);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle=c.color;ctx.lineWidth=2;ctx.stroke();
+      ctx.fillStyle=c.color;
+      if(CHARACTER_OUTLINES[o.shape])characterOutline(o.shape,18);
+      else if(o.shape==='pentagon')polygon(0,0,18,5);
+      else if(o.shape==='circle'){ctx.beginPath();ctx.arc(0,0,14,0,TAU);}
+      else if(o.shape==='triangle')polygon(0,1,18,3);
+      else if(o.shape==='square')polygon(0,0,18,4,-Math.PI/4);
+      else if(o.shape==='hexagon')polygon(0,0,18,6);
+      else if(o.shape==='octagon')polygon(0,0,18,8,Math.PI/8);
+      else polygon(0,0,18,4);
+      ctx.fill();
+    }
+    ctx.globalAlpha=fade*.8;ctx.strokeStyle='#e8f6ff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,c.r+2,0,TAU);ctx.stroke();
+    ctx.restore();
+  }
 }

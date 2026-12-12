@@ -195,7 +195,7 @@ STAGES.push(stageS3);STAGE_BY_ID[stageS3.id]=stageS3;
 //   黄色＝収束弱点（橙×3・赤×50）＋硬化（40,000,000以下のダメージは1） / 黄色の丸＝中ボス・ボスの弱点（2か所はターンごとに交互）
 //   床＝減速床 / 水色の四角＝スパークコンテナ / 壁沿いの水色の帯＝スパークウォール / 灰色の点線円と矢印＝中ボス・ボスの移動先（4ターンごと）
 // スパークの倍率：壁に触れた回数 0／1／2／3／4 → 2／4／8／24／72倍。中ボス・ボスは2ターンごとに毒霧。
-// 道中3・ボス1：紫の敵が毎ターン中ボス／ボスを透明化。ボス2・ボス3：ボスは最初から透明。
+// 道中3・ボス1：紫の敵が毎ターン中ボス／ボスを透明化。ボス2・ボス3：ボスは最初から透明。ボス3は黄色の敵も毎ターン透明化し、黄色を全て倒すと透明化が解ける。
 // 道中3・ボス戦：紫の敵（いなければ黄色の敵）を全て倒すとクロスドクロで中ボス・ボスが姿を現し、防御が5倍ダウン。
 // 中ボスは6方向、ボスは12方向のスパイラルレイ（敵版：各砲台から一番近い味方へビーム、1ヒット85）を撃つ。HP は仮の値。
 const S4_BOX=[[8,8,586,750],[755,8,586,752],[6,10,587,751],[755,10,586,752],[7,14,586,750],[755,14,585,750],[8,10,586,752],[757,10,584,752]];
@@ -257,7 +257,8 @@ const stageS4={id:'S-4',category:'special',name:'迸る火花の回廊',directMu
   enemies.push(...a.red.map((p,j)=>c8Mob(redKeys[j],i+j,...P(p,42),500000,{...S4_SQUARE,r:42,tint:'#ef7b7f',weakEnabled:false,attacks:[S4_RED_ATTACKS[(i+j)%S4_RED_ATTACKS.length]]})));
   const keepBossHidden=()=>({kind:'effect',countdown:1,interval:1,effects:[{type:'transparent',targets:[target],keep:true}]});
   const stealthTurn=target&&S4_STEALTH_AREAS.includes(i)?[keepBossHidden()]:[];
-  const yellowStealthTurn=target&&i===7?[keepBossHidden()]:[];
+  const yellowHides=!!target&&i===7; // ボス3：黄色が毎ターンボスを透明化（黄色を全て倒すと解除）
+  const yellowStealthTurn=yellowHides?[keepBossHidden()]:[];
   enemies.push(...a.purple.map((p,j)=>c8Mob(purpleKeys[j],j,...P(p,42),1000000,{...S4_SQUARE,r:42,tint:'#c39af5',weakEnabled:false,
    attacks:[{kind:'revive',targets:reviveTargets.filter(k=>k!==purpleKeys[j]),limit:2,countdown:2,interval:2},...stealthTurn,
     c7Attack(j%2?'wayLaser':'spread',j%2?{count:8,mult:.13,countdown:1,interval:3}:{ways:10,volleys:1,mult:.13,countdown:1,interval:3})]})));
@@ -276,6 +277,8 @@ const stageS4={id:'S-4',category:'special',name:'迸る火花の回廊',directMu
   // クロスドクロ：紫（いなければ黄色）を全て倒すと、中ボス・ボスが姿を現し防御5倍ダウン
   const skullKeys=purpleKeys.length?purpleKeys:yellowKeys;
   const crossSkulls=target&&skullKeys.length?[{id:'s4Defense',members:skullKeys,effects:[{type:'reveal',targets:[target]},{type:'defenseDown',targets:[target],multiplier:5}]}]:[];
+  // 黄色が透明化しているエリアでは、黄色を全て倒すとボスが姿を現す（防御ダウンは紫のクロスドクロのまま）
+  if(yellowHides&&skullKeys!==yellowKeys&&yellowKeys.length)crossSkulls.push({id:'s4YellowReveal',members:yellowKeys,effects:[{type:'reveal',targets:[target]}]});
   return {name:a.name,step:'SPECIAL / '+(i+1),...(a.boss?{bossPhase:i-4}:{}),enemies,crossSkulls,
    gimmicks:{slowFloors:a.floor.map(p=>{const [x,y]=P(p,32);return {x,y,r:32};}),
     ...(a.spark.length?{sparkContainers:a.spark.map(p=>{const [x,y]=P(p,30);return {x,y,r:30};})}:{}),

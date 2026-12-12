@@ -247,6 +247,7 @@ function stageGimmickNamesRaw(stage){
     for(const [key,value] of Object.entries(wave.gimmicks||{}))if(value?.length&&map[key])names.add(map[key]);
     if(wave.crossSkulls?.length){names.add('クロスドクロ');for(const g of wave.crossSkulls)g.effects.forEach(addEffect);}
     if(wave.gimmicks?.cannonContainers?.length)names.add('キャノンコンテナ（'+(wave.cannonMultiplier??stage.cannonMultiplier??2)+'倍）');
+    if(wave.gimmicks?.visionBases?.length)names.add('ビジョンベース（'+(wave.visionMultiplier??stage.visionMultiplier??1)+'倍）'); // ビジョンベース（第17層・青文字）
     if(wave.weakRoutes?.length)names.add('弱点移動');
     const direct=wave.directMultiplier??stage.directMultiplier??1;
     if(direct!==1)names.add('直殴り倍率アップ（'+direct+'倍）');
@@ -268,10 +269,10 @@ function stageGimmickNamesRaw(stage){
 }
 // ステージ選択画面のギミック表示：赤（危険）→青（強化）→灰色（その他）の順に並べ、色分けする。
 // 防御アップは v16 から青文字（GIMMICK_TONE_BLUE）
-const GIMMICK_TONE_RED=['ダメージウォール','重力バリア','地雷','ウィンド','減速壁','ダメージライン','減速床','フレアピラー','反射制限','貫通制限'];
-const GIMMICK_DEFAULT_RED_ORDER=['ダメージウォール','重力バリア','ワープ','地雷','ウィンド','ブロック','減速壁','ダメージライン','減速床','フレアピラー','反射制限','貫通制限'];
+const GIMMICK_TONE_RED=['ダメージウォール','重力バリア','地雷','ウィンド','減速壁','ダメージライン','フレアピラー','減速床','反射制限','貫通制限'];
+const GIMMICK_DEFAULT_RED_ORDER=['ダメージウォール','重力バリア','ワープ','地雷','ウィンド','ブロック','減速壁','ダメージライン','フレアピラー','減速床','反射制限','貫通制限'];
 const GIMMICK_TONE_GREEN=['直殴り倍率アップ','弱点倍率アップ','フォトン倍率アップ','防御ダウン'];
-const GIMMICK_TONE_BLUE=['スパークウォール','スパークコンテナ','防御アップ','撃種加速パネル','透明パネル','フォトンコンテナ','剣持ち敵','エナジーフォトン','パワーエリア','パワースイッチ','剣パネル','結界','HP共有','レーザージェネレーター','キューブ状態','触れた味方の数に応じて攻撃力アップ','スピードが下がるにつれて攻撃力アップ'];
+const GIMMICK_TONE_BLUE=['ビジョンベース','スパークウォール','スパークコンテナ','防御アップ','撃種加速パネル','透明パネル','フォトンコンテナ','剣持ち敵','エナジーフォトン','パワーエリア','パワースイッチ','剣パネル','結界','HP共有','レーザージェネレーター','キューブ状態','触れた味方の数に応じて攻撃力アップ','スピードが下がるにつれて攻撃力アップ'];
 // ディープ第7層のブロックは v19 調整（ユーザー指定）で青文字に。
 const GIMMICK_RED_BLOCK_STAGES=['3-5','6-2','8-5','10-1','10-6','6-EX','11','13']; // '11'・'13'＝ディープ第11・13層
 // ワープは原則として赤（危険）。対策が不要な 3-2・8-2 だけ青（強化）で表示する。

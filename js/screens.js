@@ -87,6 +87,10 @@
     return `<div class="stat-row"><dt>${label}</dt><dd><span class="stat-value">${fmt(value)}</span><span class="stat-bar"><i style="width:${Math.min(100, Math.round(value / max * 100))}%"></i></span></dd></div>`;
   }
 
+  function formationFriendPower(character, friendship) {
+    return Math.round(friendship.power * (character.chipFriendMultiplier || 1) * friendBoost(character) * (character.battleStyle === 'artillery' ? 2 : 1));
+  }
+
   function setFormationNote(message) {
     setText('formation-note', message || '');
   }
@@ -167,8 +171,8 @@
         <div><p class="eyebrow">STATUS</p><h3>${escapeHTML(c.name)}${isUltimateCharacter(c.id)?'<b class="ult-badge">ULTIMATE</b>':''}${sourceBadgeHTML(c.id)}<small>${escapeHTML(c.kana)}</small></h3><div class="detail-type">${c.type}<details class="type-help"><summary aria-label="撃種と戦型の説明">？</summary><p>${BATTLE_STYLES[c.battleStyle]}<br>${isPiercing(c)?"敵を貫通して移動。":"敵に当たると反射。"} 敵接触後の速度：${Math.round(enemyHitRetention(c)*100)}%。</p></details></div></div></div>
       <div class="ability-box">${c.abilities.map(id=>'<p><strong>'+ABILITIES[id][0]+'</strong><br>'+ABILITIES[id][1]+'</p>').join('')}</div>
       ${isCharacterUnlocked(c.id) ? chipEditor(c) + ultimateEditor(c) : ""}<dl class="stat-list">${statRow('HP', c.hp, 6000)}${statRow('攻撃', c.atk, 2000)}${statRow('スピード', c.speed, 400)}</dl>
-      <div class="friend-box"><p class="friend-label">友情コンボ</p><p class="friend-name">${friendshipTitle(f)} <span class="friend-power">基礎威力 ${Math.round(f.power*(c.chipFriendMultiplier||1)*friendBoost(c))}</span></p><p class="friend-desc">${FRIENDSHIP_KINDS[f.kind].describe(f)}</p></div>
-      <div class="friend-box"><p class="friend-label">副友情コンボ</p><p class="friend-name">${friendshipTitle(c.secondary)} <span class="friend-power">基礎威力 ${Math.round(c.secondary.power*(c.chipFriendMultiplier||1)*friendBoost(c))}</span></p><p class="friend-desc">${FRIENDSHIP_KINDS[c.secondary.kind].describe(c.secondary)}</p></div>
+      <div class="friend-box"><p class="friend-label">友情コンボ</p><p class="friend-name">${friendshipTitle(f)} <span class="friend-power">基礎威力 ${formationFriendPower(c, f)}</span></p><p class="friend-desc">${FRIENDSHIP_KINDS[f.kind].describe(f)}</p></div>
+      <div class="friend-box"><p class="friend-label">副友情コンボ</p><p class="friend-name">${friendshipTitle(c.secondary)} <span class="friend-power">基礎威力 ${formationFriendPower(c, c.secondary)}</span></p><p class="friend-desc">${FRIENDSHIP_KINDS[c.secondary.kind].describe(c.secondary)}</p></div>
       <button type="button" class="${inTeam ? 'outline-button' : 'primary-button'} wide-button" data-detail-toggle="${c.id}"${full || !isCharacterUnlocked(c.id) ? ' disabled' : ''}>${!isCharacterUnlocked(c.id) ? characterUnlockText(c.id) : inTeam ? '編成から外す' : full ? '編成がいっぱいです' : '編成に加える'}</button>`;
 
     document.querySelectorAll('.replacement-avatar-image').forEach(image => {
@@ -245,7 +249,7 @@
   const gimmickListHTML=stage=>{const entries=stageGimmickEntries(stage);return entries.length?entries.map(e=>'<span class="gimmick-'+e.tone+'">'+e.name+'</span>').join('<span class="gimmick-sep">・</span>'):'ギミックなし';};
   const GIMMICK_ANTI_ABILITIES=[
     ['ダメージウォール','adw'],['重力バリア','agb'],['地雷','ms'],['ウィンド','antiWind'],
-    ['減速壁','asw'],['ダメージライン','adl'],['減速床','asf'],['フレアピラー','afp'],['ブロック','ab'],['ワープ','aw'],
+    ['減速壁','asw'],['ダメージライン','adl'],['フレアピラー','afp'],['減速床','asf'],['ブロック','ab'],['ワープ','aw'],
   ];
   function recommendedCharacters(stage){
     const redGimmicks=stageGimmickEntries(stage).filter(entry=>entry.tone==='red');

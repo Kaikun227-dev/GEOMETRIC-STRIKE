@@ -20,7 +20,7 @@ const STAGE_DIFFICULTIES={
  'S-1':6,'S-2':6,'S-3':6,'S-4':6,
  // ディープ（stage-ex.js。id は層番号）
  '1':3,'2':3,'3':3,'4':4,'5':3,'6':3,'7':3,'8':3,'9':3,'10':4,
- '11':4,'12':4,'13':4,'14':5,'15':5,'16':5
+ '11':4,'12':4,'13':4,'14':5,'15':5,'16':5,'17':4,'18':4
 };
 
 // ===== ボス・中ボスの画像差し替え =====
@@ -32,15 +32,15 @@ const STAGE_ENEMY_IMAGES={
  'S-3':['reku1','reku2'],'S-4':['hurai1','hurai2'],
  '10-1':[null,'suta'],'10-2':['idea1','idea2'],'10-3':['korlo1','korlo2'],
  '10-4':['dijen1','dijen2'],'10-5':['fogi1','fogi2'],
- '10-6':['buta1','buta2'],'10-EX':[null,'naraku4'],'5-EX':[null,'raruga'],
+ '10-6':['buta1','buta2'],'10-EX':[null,'naraku4'],'5-EX':[null,'tem'],
  '9-EX':['paladox1','paladox2'],'6-EX':['erudo1','erudo2'],
- '7-EX':['sukeru1','sukeru2'],'8-EX':['kalu1','kalu2'],
+ '7-EX':['sukeru1','sukeru2'],'8-EX':['syurin1','syurin2'],
  '1':['avalon1','avalon2'],'2':[null,'nirai'],'3':['syan1','syan2'],
-'4':['eden1','eden2'],'5':['yomi1','yomi2'],'6':[null,'gehena'],
-'7':[null,'hell'],'8':[null,'kokyu'],'9':[null,'abi'],
-'10':[null,'teine'],'11':['lagu1','lagu2'],'12':[null,'arumagedon'],
-'13':['esuka1','esuka2'],'14':[null,'katasu'],'15':['apoka1','apoka2'],
-'16':['jipang1','jipang2']
+'4':['eden1','eden2'],'5':['yomi1','yomi2'],'6':[null,'lagu'],
+'7':[null,'arumagedon'],'8':[null,'esuka'],'9':[null,'katasu'],
+'10':[null,'apoka'],'11':['jipang1','jipang2'],'12':['thiru1','thiru2'],
+'13':['zanado1','zanado2'],'14':[null,'eryu'],'15':['agaruta1','agaruta2'],
+'16':['gehena1','gehena2'],'17':['hell1','hell2'],'18':['kokyu1','kokyu2'],
 
 };
 // ステージ区分（category）ごとの画像フォルダ。category なし＝ノーマル。
