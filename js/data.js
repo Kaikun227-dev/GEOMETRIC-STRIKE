@@ -283,7 +283,7 @@
     {id:'plumeria',name:'PLUMERIA',kana:'プルメリア',shape:'plumeriaFlower',color:'#43bcc7',replacementImage:'images/ball1/pul_ball.png',type:'反射 / バランス',hp:4400,atk:1230,speed:345,
       friendship:{kind:'spiralRay',power:760,count:4}},
     // v35：アネモネ（アルティメット・ディープ第20層の初クリア報酬。スキルは ultimate.js）。ステータス・形・色・威力は仮
-    {id:'anemone',name:'ANEMONE',kana:'アネモネ',shape:'anemoneFlower',color:'#3f74b8',replacementImage:'images/ball1/anemone_ball.png',type:'貫通 / 砲撃',hp:4300,atk:1250,speed:335,
+    {id:'anemone',name:'ANEMONE',kana:'アネモネ',shape:'anemoneFlower',color:'#589fd3',replacementImage:'images/ball1/anemone_ball.png',type:'貫通 / 砲撃',hp:4300,atk:1250,speed:335,
       friendship:{kind:'glitterBall',power:460}},
     // v25：火炎の友情を持つ新キャラ4体（名前・形・色・ステータス・威力は初期調整値。アビリティはアンチダメージウォールのみ）
     {id:'barrage',name:'BARRAGE',kana:'バラージ',shape:'barrageRocket',color:'#ec8327',type:'貫通 / スピード',hp:4200,atk:1230,speed:425,
@@ -337,8 +337,7 @@
       friendship:{kind:'blastHoming',power:300,count:2}},
     {id:'melancolin',name:'MELAN & COLIN',kana:'メラン＆コリン',shape:'melanTwin',color:'#8c8c8c',replacementImage:'images/ball1/mera_ball.png',type:'貫通 / バランス',hp:4400,atk:1240,speed:345,
       friendship:{kind:'trident',power:520,radius:255,maxHits:3}},
-    // v35b：ソロモン（ガチャ。メラン＆コリンの枠）。画像はフォルダにある solomon_nall.png（ユーザー指定は solomon_ball）。ステータス・形・色・威力は仮
-    {id:'solomon',name:'SOLOMON',kana:'ソロモン',shape:'solomonSeal',color:'#e0505e',replacementImage:'images/ball1/solomon_nall.png',type:'貫通 / バランス',hp:4400,atk:1250,speed:350,
+    {id:'solomon',name:'SOLOMON',kana:'ソロモン',shape:'solomonSeal',color:'#dac22b',replacementImage:'images/ball1/solomon_ball.png',type:'貫通 / バランス',hp:4400,atk:1250,speed:350,
       friendship:{kind:'markedPierce',power:420,count:5}},
     {id:'mebius',name:'MEBIUS',kana:'メビウス',shape:'mebiusLoop',color:'#d93a3ae8',replacementImage:'images/ball1/mebi_ball.png',type:'反射 / スピード',hp:4100,atk:1260,speed:425,
       friendship:{kind:'glitterBall',power:460}},
