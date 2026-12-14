@@ -120,10 +120,10 @@
 
   function makeUnits() {
     const positions = FORMATION_POSITIONS[team.length] || FORMATION_POSITIONS[MAX_TEAM];
-    return team.map((charId, i) => {
+    return ultimateApplyHpBonus(team.map((charId, i) => { // ultimateApplyHpBonus：ルシファーのサポート（v33。ultimate.js）
       const c = chipCharacter(CHAR_BY_ID[charId],team);
       return { ...c, color: normalizeHexColor(c.color), atk: c.atk + (stageSettings.powerBonus ? 3000 : 0), id: i, charId, ultimate: isUltimateCharacter(charId), x: positions[i][0], y: positions[i][1], r: UNIT_RADIUS, vx: 0, vy: 0, photons: 0 };
-    });
+    }));
   }
 
   function makeEnemies(stage, wave) {
@@ -172,8 +172,6 @@
   // Team / wave panels in the battle sidebar depend on the selected team and stage.
   function renderBattleChrome() {
     $('maker-return').hidden = !state.stage.maker;
-    const tip = document.querySelector('.tip-panel div p:last-child');
-    if(tip) tip.textContent = state.stage.hint || '味方の上を通り抜けると友情コンボが発動。ひとつの軌道が、連鎖になる。';
     setText('stage-label', state.stage.maker||state.stage.category==='deep' ? state.stage.name : `STAGE ${state.stage.id}`);
     setText('wave-count-badge', `${state.waves.length} WAVES`);
     setText('team-count-tag', `${state.units.length} UNITS`);
@@ -459,6 +457,7 @@
     if(!shared)amount*=ultimateDamageMultiplier(owner,enemy,friendship);
     if(!shared)amount*=stageItemSwordMultiplier(owner); // ステージアイテム「剣」（v26・simulation.js）：取ったキャラの直殴り・友情×1.5
     if(!shared&&friendship)amount*=friendFieldMultiplier(owner); // 友情フィールド（v26r・ultimate.js）：範囲内のキャラの友情×1.5
+    if(!shared)amount*=powerChangeMultiplier(); // パワーチェンジウォール（v31・simulation.js 末尾）：味方全員の与えるダメージ×Lv の倍率
     const killer=shared?{mult:1,kind:null}:killerMultiplier(owner,enemy);
     if(!shared&&!friendship&&owner?.powerUpWalls?.size){
       amount*=powerUpWallMultiplier(owner);
@@ -529,7 +528,9 @@
     if (['gameover', 'victory'].includes(state.phase)) return;
     if (stageSettings.invincible || amount === 0) return;
     if (ultimateInvincible(target)) return;
-    const damage = Math.max(1, Math.round(amount * (!options.poisonTick&&target?.battleStyle === 'balance' ? .8 : 1)));
+    // ダメージ耐性（v33）：敵の攻撃のみ軽減。ギミック（options.gimmick：ダメージウォール・地雷・ダメージライン・フレアピラー）と毒の継続ダメージは対象外
+    const resist = !options.poisonTick && !options.gimmick ? damageResistMultiplier(target) : 1;
+    const damage = Math.max(1, Math.round(amount * (!options.poisonTick&&target?.battleStyle === 'balance' ? .8 : 1) * resist));
     if(target?.barrierHp>0){
       target.barrierHp=Math.max(0,target.barrierHp-damage);
       if(!target.barrierHp)burst(target.x,target.y,target.color,20,190);

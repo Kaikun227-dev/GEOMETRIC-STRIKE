@@ -47,8 +47,8 @@ const ULTIMATE_CHARACTERS={
   plumeria:{
     shot:{name:'花冠の一撃',text:'HPが40/80%以上の時、最初の敵に与えるダメージが2/3倍になる'},
     support:{name:'咲き誇る闘志',text:'敵を倒す度に、そのターンの間攻撃力（直殴り）が5%アップする'}},
-  // v26：チップの欠片で交換するアルティメット（js/chip-forge.js のチップ交換）。スキル名は Claude の仮決め
-  infinity:{
+  // v26：無量大数のスキル（スキル名は Claude の仮決め）。v34（ユーザー指定）：不可思議へ移動（不可思議がアルティメット・メダル交換、無量大数は通常キャラに）
+  mysterious:{
     shot:{name:'無限の障壁',text:'ショット終了後、自身にバリア（耐久値5000）を付与する'},
     support:{name:'無限の浄化',text:'毒、猛毒によるダメージを半減させる'}},
   // v26b：エル（解放条件なし）。スキル名は Claude の仮決め
@@ -65,12 +65,27 @@ const ULTIMATE_CHARACTERS={
     support:{name:'双色の守護',text:'バリアを持つキャラの友情コンボのダメージが50%アップする'}},
   // v26e：風神＆雷神（S-4報酬）。スキル名は Claude の仮決め
   fujin:{
-    shot:{name:'風雷招来',text:'感電状態の敵に触れると自身がバブリー状態になる。停止後、画面全体に電撃を3回走らせて全ての敵にダメージを与える（威力420・感電属性）'},
+    shot:{name:'風雷招来',text:'感電状態の敵に触れると自身がバブリー状態になり、一度だけ加速する。停止後、画面全体に電撃を3回走らせて全ての敵にダメージを与える（威力420・感電属性）'},
     support:{name:'追い風',text:'敵に触れた時、1度だけ加速する'}},
   // v26n：メビウス（解放条件なし）。スキル名は Claude の仮決め
   mebius:{
     shot:{name:'無限の刃',text:'最初に敵に触れた際、自身はアイテム「剣」の効果を獲得する'},
     support:{name:'循環の力',text:'全ての壁に触れた時、攻撃力（直殴り）が20%アップする'}},
+  // v33：ルシファー・ノストラダムス（ガチャ産）。スキル名は Claude の仮決め
+  lucifer:{
+    shot:{name:'堕天の翼',text:'ショット中、ギミックによる減速（重力バリア・減速壁・減速床・撃種加速パネルの減速）を無効化する'},
+    support:{name:'明けの明星',text:'撃種が砲撃型のキャラのHPが2000アップする'}},
+  nostradamus:{
+    shot:{name:'星詠みの予言',text:'最初に壁に触れると攻撃力（直殴り）が200アップする。敵に初めて触れる度に、それまでに触れた全ての敵へ貫通する星弾（威力450）を放つ（星弾は壁に刺さる）。停止後、刺さった星弾を一斉に自身の位置へ向けて回収する（威力900）。星弾は自身を貫通して画面の外へ抜け、通り道の敵にもダメージを与える'},
+    support:{name:'予言の導き',text:'地雷に触れると1度だけ加速する'}},
+  // v35：アネモネ（ディープ第20層の初クリア報酬）。スキル名は Claude の仮決め
+  anemone:{
+    shot:{name:'花風の疾走',text:'中ボス、あるいはボスに触れると加速する（1ショットに最大2回）'},
+    support:{name:'癒やしの花弁',text:'いずれかの状態異常（毒・感電・火炎）の敵に触れると、1度だけHPを1000回復する'}},
+  // v35b：ナイトメア（チップ交換）。スキル内容はユーザー指定、スキル名は Claude の仮決め
+  nightmare:{
+    shot:{name:'悪夢の疾駆',text:'敵に触れると稀に加速する（発動確率60%。発動するたびに確率が半分になる）'},
+    support:{name:'夢魔の加護',text:'撃種が貫通のキャラのHPが2000アップする'}},
 };
 const ULTIMATE_MEBIUS={atk:1.2}; // ショットスキルの剣は simulation.js のステージアイテム「剣」と同じ効果（そのキャラの次の手番が終わるまで）
 const ULTIMATE_BOMB={power:320,radius:140,maxHits:3};
@@ -85,7 +100,14 @@ const ULTIMATE_PLUMERIA={highRatio:.8,lowRatio:.4,highMult:3,lowMult:2,killStep:
 const ULTIMATE_INFINITY={barrier:5000,poison:.5};
 const ULTIMATE_ERU={chance:.6,atk:250};
 const ULTIMATE_MAXWELL={chance:.6,heal:300};
-const ULTIMATE_EBOIVORY={friend:1.5}; // ショットスキルはイージスブレイドと同じ（60%から発動ごとに半分） // ショットスキルの確率はイージスブレイドと同じ（60%から発動ごとに半分）
+const ULTIMATE_EBOIVORY={friend:1.5};
+// v33：ルシファー（サポート：砲撃型のHP+2000）・ノストラダムス（ショット：最初の壁で攻撃力+200、星弾の威力 power。星弾の処理・描画は friendship3.js の (10)（v35 で friendship2.js から移動））
+const ULTIMATE_LUCIFER={hp:2000};
+const ULTIMATE_NOSTRA={atk:200,power:450,recallPower:900};
+// v35：アネモネ（ショット：中ボス・ボスに触れると加速（1ショットに最大 accel 回）／サポート：状態異常の敵に触れるとHP heal 回復（1ショットに1度））
+const ULTIMATE_ANEMONE={accel:2,heal:1000};
+// v35b：ナイトメア（ショット：敵に触れると稀に加速（マクスウェルと同じ確率）／サポート：アルティメット以外の貫通キャラのHP+hp）
+const ULTIMATE_NIGHTMARE={chance:.6,hp:2000};
 // 風神＆雷神（v26e）：ショットスキルの電撃は friendship2.js の FUJIN_STORM / spawnFujinStorm
 const POWER_FIELD={radius:210,mult:1.5};
 // 友情フィールド（v26r・友情コンボ）：パワーフィールドと同じ仕組みで、範囲内のキャラ（発動キャラ自身も含む）の友情の威力×1.5
@@ -115,7 +137,7 @@ function ultimateHeal(unit,amount,label,color){const heal=Math.min(amount,state.
 // ショット開始時：1ショットごとの状態をリセット（state.skillShot は確定済み）
 function ultimateOnLaunch(unit){
   for(const u of state.units)u.ultAtkUp=1;
-  state.ult={eruChance:ULTIMATE_ERU.chance,maxwellChance:ULTIMATE_MAXWELL.chance,touched:new Set(),bombFired:false,wallHealed:false,supportHealed:false,supportAccel:false,aegisChance:ULTIMATE_AEGIS.chance,invincibleNote:0,lastAlly:null,yakumoAccel:false,omegaAccel:false,fujinAccel:false,mebiusSword:false,mebiusAtk:false};
+  state.ult={eruChance:ULTIMATE_ERU.chance,maxwellChance:ULTIMATE_MAXWELL.chance,nightmareChance:ULTIMATE_NIGHTMARE.chance,touched:new Set(),bombFired:false,wallHealed:false,supportHealed:false,supportAccel:false,aegisChance:ULTIMATE_AEGIS.chance,invincibleNote:0,lastAlly:null,yakumoAccel:false,omegaAccel:false,fujinAccel:false,fujinShotAccel:false,mebiusSword:false,mebiusAtk:false,nosAtk:false,nosTouched:new Set(),nosStars:null,nosMineAccel:false,anemoneAccel:0,anemoneHealed:false};
 }
 const ultState=unit=>state.ult||(ultimateOnLaunch(unit),state.ult);
 // 発射速度の倍率（オメガのサポート：アルティメット以外の味方は、HP50%以上でスピード1.3倍）
@@ -140,13 +162,26 @@ function ultimateEnemyTouch(unit,enemy){
   }
   if(ultimateSkillOn(unit,'aegisblade')&&Math.random()<s.aegisChance){s.aegisChance/=2;superAccelerate(unit);}
   if(ultimateSkillOn(unit,'maxwell')&&!unit.launching&&Math.random()<s.maxwellChance){s.maxwellChance/=2;superAccelerate(unit);} // マクスウェルのショットスキル（v26c）
+  if(ultimateSkillOn(unit,'nightmare')&&!unit.launching&&Math.random()<s.nightmareChance){s.nightmareChance/=2;superAccelerate(unit);} // ナイトメアのショットスキル（v35b）
   if(ultimateSkillOn(unit,'philosophia')&&typeof applyPoison==='function')applyPoison(enemy);
-  // 風神＆雷神（v26e）：ショットスキル＝感電状態の敵に触れると自身がバブリー（そのターン）。サポート＝敵に触れた時に1度だけ加速
-  if(ultimateSkillOn(unit,'fujin')&&!unit.launching&&enemy.shockTurns>0&&!unit.bubblyGift){unit.bubblyGift=true;floatingText(unit.x,unit.y-70,'BUBBLY','#3aa7d8',15);ring(unit.x,unit.y,'#7fd8ff',70,.45);}
+  // 風神＆雷神（v26e）：ショットスキル＝感電状態の敵に触れると自身がバブリー（そのターン）＋1ショットに1度だけ加速（v31）。サポート＝敵に触れた時に1度だけ加速
+  if(ultimateSkillOn(unit,'fujin')&&!unit.launching&&enemy.shockTurns>0){
+    if(!unit.bubblyGift){unit.bubblyGift=true;floatingText(unit.x,unit.y-70,'BUBBLY','#3aa7d8',15);ring(unit.x,unit.y,'#7fd8ff',70,.45);}
+    if(!s.fujinShotAccel){s.fujinShotAccel=true;superAccelerate(unit);}
+  }
   if(supportActive('fujin')&&supportTarget(unit)&&!unit.launching&&unit===activeMover()&&!s.fujinAccel){s.fujinAccel=true;superAccelerate(unit);}
   if(ultimateSkillOn(unit,'mebius')&&!unit.launching&&unit===activeMover()&&!s.mebiusSword){ // メビウスのショットスキル（v26n）
     s.mebiusSword=true;unit.itemSword={turn:state.turn};floatingText(unit.x,unit.y-70,'SWORD ×'+STAGE_ITEMS.sword.mult,'#bc8130',15);ring(unit.x,unit.y,'#e0a84a',70,.45);
   }
+  // ノストラダムスのショットスキル（v33）：敵に初めて触れる度に、それまでに触れた全ての敵（今の敵も含む）へ星弾を1発ずつ放つ
+  if(ultimateSkillOn(unit,'nostradamus')&&!unit.launching&&unit===activeMover()&&!s.nosTouched.has(enemy.id)){
+    s.nosTouched.add(enemy.id);
+    const targets=state.enemies.filter(e=>e.alive&&s.nosTouched.has(e.id));
+    if(targets.length&&typeof fireNostraStars==='function')fireNostraStars(unit,targets);
+  }
+  // アネモネ（v35）：ショットスキル＝中ボス・ボスに触れる度に加速（1ショットに最大2回）。サポート＝アルティメット以外の手番キャラが状態異常の敵に触れると1度だけHP1000回復
+  if(ultimateSkillOn(unit,'anemone')&&!unit.launching&&unit===activeMover()&&(enemy.boss||enemy.midBoss)&&(s.anemoneAccel||0)<ULTIMATE_ANEMONE.accel){s.anemoneAccel=(s.anemoneAccel||0)+1;superAccelerate(unit);}
+  if(supportActive('anemone')&&supportTarget(unit)&&!unit.launching&&unit===activeMover()&&!s.anemoneHealed&&(enemy.poisonTurns>0||enemy.shockTurns>0||enemy.burnTurns>0)){s.anemoneHealed=true;ultimateHeal(unit,ULTIMATE_ANEMONE.heal,'ANEMONE HEAL','#3f74b8');}
   if(supportActive('eclipse')&&supportTarget(unit)&&!s.supportHealed){s.supportHealed=true;ultimateHeal(unit,ULTIMATE_SUPPORT_HEAL,'SUPPORT HEAL','#7a5cc0');}
 }
 // 弱点に触れた時（直殴りで弱点ダメージが入った瞬間。battle.js の damageEnemy から呼ばれる）
@@ -170,6 +205,7 @@ function ultimateWallTouch(unit){
     const d={left:unit.x-FIELD.left,right:FIELD.right-unit.x,top:unit.y-FIELD.top,bottom:FIELD.bottom-unit.y},side=Object.keys(d).reduce((a,b)=>d[a]<=d[b]?a:b);
     s.firstWall={side,along:side==='left'||side==='right'?unit.y:unit.x};
   }
+  if(ultimateSkillOn(unit,'nostradamus')&&!unit.launching&&!s.nosAtk){s.nosAtk=true;floatingText(unit.x,unit.y-70,'ATK +'+ULTIMATE_NOSTRA.atk,unit.color,15);ring(unit.x,unit.y,unit.color,70,.45);} // ノストラダムスのショットスキル（v33）
   if(ultimateSkillOn(unit,'eru')&&!unit.launching&&Math.random()<s.eruChance){s.eruChance/=2;superAccelerate(unit);} // エルのショットスキル（v26b）
   if(ultimateSkillOn(unit,'omega')&&!s.omegaAccel){s.omegaAccel=true;superAccelerate(unit);} // オメガのショットスキル（v22）：壁に触れると1ショット1回加速
   if(ultimateSkillOn(unit,'blossom')&&!s.wallHealed){s.wallHealed=true;ultimateHeal(unit,ULTIMATE_WALL_HEAL,'BLOSSOM HEAL','#e0558a');}
@@ -211,8 +247,9 @@ function ultimateEnemyDefeated(owner,enemy){
 function ultimateOnStop(unit){
   if(ultimateSkillOn(unit,'maestro')){const ally=ultState(unit).lastAlly;if(ally&&ally!==unit)giveUltimateBarrier(ally,ULTIMATE_MAESTRO_NEW.barrier,'#f579b3');}
   if(ultimateSkillOn(unit,'eboivory')&&ultState(unit).firstWall){const w=ultState(unit).firstWall;spawnStageItemOnWall(w.side,w.along);}
-  if(ultimateSkillOn(unit,'fujin'))spawnFujinStorm(unit); // 風神＆雷神のショットスキル（v26e）：全画面電撃3回
-  if(ultimateSkillOn(unit,'infinity'))giveUltimateBarrier(unit,ULTIMATE_INFINITY.barrier,'#7b5ce6'); // インフィニティのショットスキル（v26）
+  if(ultimateSkillOn(unit,'fujin'))spawnFujinStorm(unit);
+  if(ultimateSkillOn(unit,'nostradamus')&&typeof recallNostraStars==='function')recallNostraStars(unit); // ノストラダムスのショットスキル（v33）：刺さった星弾の回収 // 風神＆雷神のショットスキル（v26e）：全画面電撃3回
+  if(ultimateSkillOn(unit,'mysterious'))giveUltimateBarrier(unit,ULTIMATE_INFINITY.barrier,'#7b5ce6'); // 不可思議のショットスキル（v26 無量大数 → v34 不可思議へ移動）
   if(ultimateSkillOn(unit,'neo'))addPowerField(unit.x,unit.y,POWER_FIELD.radius,'#5aa0e8',state.turn+1,'neo');
   if(ultimateSkillOn(unit,'philosophia')){
     const targets=state.enemies.filter(e=>e.alive&&!e.transparent&&e.poisonTurns>0);
@@ -242,8 +279,31 @@ function ultimateNextTurn(){
   for(const u of state.units){u.ultDamaged=false;u.ultKillAtk=0;} // ultKillAtk：プルメリアのサポートはそのターンのみ
   state.powerFields=(state.powerFields||[]).filter(f=>f.untilTurn>=state.turn);
 }
+// ルシファーのショットスキル（v33）：自身のショット中はギミックによる減速を受けない（simulation.js の重力バリア・減速壁・減速床・撃種加速パネル）
+function ultimateIgnoreSlow(unit,label=true){
+  if(!ultimateSkillOn(unit,'lucifer')||unit.launching||unit!==activeMover())return false;
+  if(label&&state.clock-(unit.noSlowNoteAt??-9)>.35){unit.noSlowNoteAt=state.clock;floatingText(unit.x,unit.y-40,'NO SLOW',unit.color,12);}
+  return true;
+}
+// ルシファーのサポート（v33）：アルティメット以外の砲撃型のキャラのHP+2000（チームHPの合計に入る。battle.js の makeUnits から呼ばれる）
+// ナイトメアのサポート（v35b）：アルティメット以外の貫通のキャラのHP+2000（ルシファーと重なれば両方加算）
+function ultimateApplyHpBonus(units){
+  const lucifer=units.some(u=>u.ultimate&&u.charId==='lucifer'),nightmare=units.some(u=>u.ultimate&&u.charId==='nightmare');
+  for(const u of units){
+    if(u.ultimate)continue;
+    if(lucifer&&u.battleStyle==='artillery')u.hp+=ULTIMATE_LUCIFER.hp;
+    if(nightmare&&isPiercing(u))u.hp+=ULTIMATE_NIGHTMARE.hp;
+  }
+  return units;
+}
+// ノストラダムスのサポート（v33）：アルティメット以外の手番キャラが地雷に触れると、1ショットに1度だけ加速（simulation.js の地雷の処理から呼ばれる）
+function ultimateMineTouch(unit){
+  if(!supportActive('nostradamus')||!supportTarget(unit)||unit.launching||unit!==activeMover())return;
+  const s=ultState(unit);if(s.nosMineAccel)return;
+  s.nosMineAccel=true;superAccelerate(unit);
+}
 // インフィニティのサポート（v26）：アルティメット以外の味方が受ける毒・猛毒の継続ダメージを半減（friendship.js の tickAllyPoison から呼ばれる）
-const ultimatePoisonMultiplier=u=>supportActive('infinity')&&supportTarget(u)?ULTIMATE_INFINITY.poison:1;
+const ultimatePoisonMultiplier=u=>supportActive('mysterious')&&supportTarget(u)?ULTIMATE_INFINITY.poison:1;
 // ハートの出現確率（ソナタのサポート（v19 まではマエストロ、v21 まではマサムネ）：+15%）
 const ultimateHeartBonus=()=>supportActive('sonata')?ULTIMATE_MAESTRO.heart:0;
 // マサムネのサポート（v21 まではソナタ）：各エリア開始から4ターン、アルティメット以外の味方はバブリー状態
@@ -264,7 +324,8 @@ const friendFieldMultiplier=owner=>inFieldOf(owner,'friend')?FRIEND_FIELD.mult:1
 function ultimateDirectMultiplier(unit){
   let m=(unit.ultAtkUp||1)+(unit.ultKillAtk||0); // ultKillAtk：プルメリアのサポート（加算）
   if(supportActive('aegisblade')&&supportTarget(unit))m*=ULTIMATE_AEGIS.support;
-  if(supportActive('eru')&&supportTarget(unit)){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_ERU.atk)/a;} // エルのサポート（v26b）：攻撃力＋250（直殴りのみ）
+  if(supportActive('eru')&&supportTarget(unit)){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_ERU.atk)/a;}
+  if(ultimateSkillOn(unit,'nostradamus')&&state.ult?.nosAtk&&unit===activeMover()){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_NOSTRA.atk)/a;} // ノストラダムス（v33）：最初の壁で攻撃力+200（そのショット） // エルのサポート（v26b）：攻撃力＋250（直殴りのみ）
   if(inPowerField(unit))m*=POWER_FIELD.mult;
   return m;
 }

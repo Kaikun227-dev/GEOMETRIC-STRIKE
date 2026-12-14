@@ -116,7 +116,7 @@
     state.swordPanelsUsed=new Set();state.swordBonus=0;state.typePanelsUsed=new Set();state.touchedAllies=new Set();state.slowWallContacts=new Map();state.swordBoost=1;state.swordToucher=null;state.transPanelsUsed=new Set();
     state.boostPanelsUsed=new Set();resetTypeBoostShot();state.warpCooldown=0;state.hazardContacts={};
     for(const u of state.units){u.boostTime=0;u.inGravity=false;u.enemyContacts=new Map();u.barrierMode=null;}
-    state.laserGens=[];resetSparkShot();resetVisionShot(); // スパークウォール／ビジョンベース：区間・コンテナの使用済みとレベルをショットごとにリセット
+    state.laserGens=[];resetSparkShot();resetVisionShot();resetPowerChangeShot(); // スパークウォール／ビジョンベース／パワーチェンジウォール：区間・コンテナの使用済みとレベル（PCW は触れた面）をショットごとにリセット
     state.lastHitEnemyId = null;
     state.speedBoostUsed = false;
     state.powerHitUsed = false;
@@ -205,7 +205,7 @@
     state.statusRolls=new Map(); // 感電の発動ごとの抽選結果（battle.js）
       for(const u of state.units){u.weakAttack=0;u.lineStacks=0;u.superWallAttack=0;}
     for(const e of state.enemies)if(e.transparent&&!e.stealthManaged){e.transparent=false;allowSpawnExit(e);}
-    resetBarriers();state.laserGens=[];resetSparkShot();resetVisionShot();
+    resetBarriers();state.laserGens=[];resetSparkShot();resetVisionShot();resetPowerChangeShot();
     for(const unit of state.units){unit.powerUpWalls=new Set();unit.usedPowerUpWalls=new Set();unit.enemyPowerContacts=new Set();}
     state.atkUp=1;state.firstTouchId=null;state.wallSides=new Set();for(const u of state.units)u.bubblyGift=false;
     state.swordBoost=1;state.swordToucher=null;state.transPanelsUsed=new Set();state.containerLeft=(state.waves[state.wave].gimmicks?.containers||[]).map(c=>c.n);
@@ -269,9 +269,9 @@
   function endGame(won) {
     const chipDrops=won?awardChips():[];
     const fragmentDrops=won?awardFragments():[];
-    const clearResult=won?recordStageClear(state.stage):null;
+    const clearResult=won?recordStageClear(state.stage,state.units):null; // state.units：メダルの採掘補正・ミッション判定（v34）
     const clearMessage=clearResult && !clearResult.saved ? " ／ クリア記録・初回報酬の保存に失敗しました。再挑戦してください。" : clearResult?.first ? (stageRewardText(state.stage.id) ? " ／ 初回報酬："+stageRewardText(state.stage.id) : " ／ 初クリア！") : "";
-    const stoneMessage=(clearResult?.saved&&clearResult.stones ? " ／ ストーン +"+clearResult.stones+"（所持 "+chipSave.gacha.stones+"）" : "")+(clearResult?.saved&&clearResult.shards ? " ／ チップの欠片 +"+clearResult.shards+"（所持 "+chipSave.gacha.shards+"）" : "");
+    const stoneMessage=(clearResult?.saved&&clearResult.stones ? " ／ ストーン +"+clearResult.stones+"（所持 "+chipSave.gacha.stones+"）" : "")+(clearResult?.saved&&clearResult.shards ? " ／ チップの欠片 +"+clearResult.shards+"（所持 "+chipSave.gacha.shards+"）" : "")+(clearResult?.saved&&clearResult.medals ? " ／ メダル +"+clearResult.medals+"（所持 "+chipSave.gacha.medals+"）" : "");
     state.phase = won ? 'victory' : 'gameover';
     state.phaseTimer = -1;
     state.aiming = null;

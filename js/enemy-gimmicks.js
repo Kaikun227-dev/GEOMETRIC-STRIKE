@@ -242,6 +242,7 @@ function stageGimmickNamesRaw(stage){
     if(wave.enemyTouchMultiplier??stage.enemyTouchMultiplier)names.add('敵に触れる度に攻撃力アップ（'+(wave.enemyTouchMultiplier??stage.enemyTouchMultiplier)+'）');
     if(wave.cube??stage.cube)names.add('キューブ状態');if(wave.touchPower??stage.touchPower)names.add('触れた味方の数に応じて攻撃力アップ');
     if(wave.laserMultipliers||stage.laserMultipliers)names.add('レーザージェネレーター');
+    if(wave.powerChangeMultipliers||stage.powerChangeMultipliers)names.add('パワーチェンジウォール'); // パワーチェンジウォール（v31・第20層・青文字）
     if(wave.slowPower??stage.slowPower)names.add('スピードが下がるにつれて攻撃力アップ');
     if(wave.noWeakPoints??stage.noWeakPoints)names.add('全敵弱点なし');if(wave.switchMultiplier||stage.switchMultiplier)names.add('パワースイッチ（'+(wave.switchMultiplier??stage.switchMultiplier)+'倍）');
     for(const [key,value] of Object.entries(wave.gimmicks||{}))if(value?.length&&map[key])names.add(map[key]);
@@ -272,9 +273,9 @@ function stageGimmickNamesRaw(stage){
 const GIMMICK_TONE_RED=['ダメージウォール','重力バリア','地雷','ウィンド','減速壁','ダメージライン','フレアピラー','減速床','反射制限','貫通制限'];
 const GIMMICK_DEFAULT_RED_ORDER=['ダメージウォール','重力バリア','ワープ','地雷','ウィンド','ブロック','減速壁','ダメージライン','フレアピラー','減速床','反射制限','貫通制限'];
 const GIMMICK_TONE_GREEN=['直殴り倍率アップ','弱点倍率アップ','フォトン倍率アップ','防御ダウン'];
-const GIMMICK_TONE_BLUE=['ビジョンベース','スパークウォール','スパークコンテナ','防御アップ','撃種加速パネル','透明パネル','フォトンコンテナ','剣持ち敵','エナジーフォトン','パワーエリア','パワースイッチ','剣パネル','結界','HP共有','レーザージェネレーター','キューブ状態','触れた味方の数に応じて攻撃力アップ','スピードが下がるにつれて攻撃力アップ'];
+const GIMMICK_TONE_BLUE=['パワーチェンジウォール','ビジョンベース','スパークウォール','スパークコンテナ','防御アップ','撃種加速パネル','透明パネル','フォトンコンテナ','剣持ち敵','エナジーフォトン','パワーエリア','パワースイッチ','剣パネル','結界','HP共有','レーザージェネレーター','キューブ状態','触れた味方の数に応じて攻撃力アップ','スピードが下がるにつれて攻撃力アップ'];
 // ディープ第7層のブロックは v19 調整（ユーザー指定）で青文字に。
-const GIMMICK_RED_BLOCK_STAGES=['3-5','6-2','8-5','10-1','10-6','6-EX','11','13']; // '11'・'13'＝ディープ第11・13層
+const GIMMICK_RED_BLOCK_STAGES=['3-5','6-2','8-5','10-1','10-6','6-EX','11','13','20']; // '11'・'13'・'20'＝ディープ第11・13・20層
 // ワープは原則として赤（危険）。対策が不要な 3-2・8-2 だけ青（強化）で表示する。
 const GIMMICK_BLUE_WARP_STAGES=['3-2','8-2','10-EX'];
 function gimmickTone(name,stage){
@@ -320,7 +321,7 @@ function updateFlareBursts(dt){
   p.age+=dt;
   if(!p.hit&&p.age>=.3){
    p.hit=true;
-   for(const u of state.units)if(!hasAbility(u,'afp')&&Math.hypot((u.x-p.x)/(p.r+u.r),(u.y-p.y)/(p.r*.8+u.r))<=1){damageTeam(p.damage,u.x,u.y,u);if(state.phase==='gameover')return;}
+   for(const u of state.units)if(!hasAbility(u,'afp')&&Math.hypot((u.x-p.x)/(p.r+u.r),(u.y-p.y)/(p.r*.8+u.r))<=1){damageTeam(p.damage,u.x,u.y,u,{gimmick:true});if(state.phase==='gameover')return;}
    state.shake=Math.max(state.shake,6);tone(85,.18,'sawtooth',.025,0,180);
   }
  }

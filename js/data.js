@@ -273,15 +273,18 @@
     {id:'citadel',name:'CITADEL',kana:'シタデル',shape:'citadelTower',color:'#aa5b30',type:'貫通 / 砲撃',hp:4300,atk:1170,speed:315,
       friendship:{kind:'laserTurret',power:330,count:8}},
     {id:'courser',name:'MAGIA',kana:'マギア',shape:'courserComet',replacementImage:'images/ball1/magia_ball.png',color:'#642b9a',type:'貫通 / バランス',hp:4400,atk:1230,speed:345,
-      friendship:{kind:'chaseSphere',power:660}},      
-    {id:'ricochet',name:'AMNEDIA',kana:'アムネディア',shape:'ricochetBomb',color:'#6dd67b',replacementImage:'images/ball1/amune_ball.png',type:'反射 / 砲撃',hp:4100,atk:1160,speed:330,
-      friendship:{kind:'wallBoostBomb',power:360}},
+      friendship:{kind:'chaseSphere',power:660}},
+    {id:'himiko',name:'HIMIKO',kana:'卑弥呼',shape:'himikoMirror',color:'#d2584a',replacementImage:'images/ball1/himiko_ball.png',type:'貫通 / スピード',hp:4100,atk:1220,speed:425,
+      friendship:{kind:'molotov',power:425}},      
     {id:'yakumo',name:'YAKUMO',kana:'ヤクモ',shape:'yakumoCloud',color:'#26873b',replacementImage:'images/ball1/yakumo_ball.png',type:'反射 / スピード',hp:4000,atk:1210,speed:410,
       friendship:{kind:'highPlasma',power:340}},
     {id:'masamune',name:'MASAMUNE',kana:'マサムネ',shape:'masamuneBlade',color:'#eb5b3a',replacementImage:'images/ball1/masa_ball.png',type:'貫通 / 砲撃',hp:4300,atk:1240,speed:330,
       friendship:{kind:'spinningBlade',power:205}},
     {id:'plumeria',name:'PLUMERIA',kana:'プルメリア',shape:'plumeriaFlower',color:'#43bcc7',replacementImage:'images/ball1/pul_ball.png',type:'反射 / バランス',hp:4400,atk:1230,speed:345,
       friendship:{kind:'spiralRay',power:760,count:4}},
+    // v35：アネモネ（アルティメット・ディープ第20層の初クリア報酬。スキルは ultimate.js）。ステータス・形・色・威力は仮
+    {id:'anemone',name:'ANEMONE',kana:'アネモネ',shape:'anemoneFlower',color:'#3f74b8',replacementImage:'images/ball1/anemone_ball.png',type:'貫通 / 砲撃',hp:4300,atk:1250,speed:335,
+      friendship:{kind:'glitterBall',power:460}},
     // v25：火炎の友情を持つ新キャラ4体（名前・形・色・ステータス・威力は初期調整値。アビリティはアンチダメージウォールのみ）
     {id:'barrage',name:'BARRAGE',kana:'バラージ',shape:'barrageRocket',color:'#ec8327',type:'貫通 / スピード',hp:4200,atk:1230,speed:425,
       friendship:{kind:'flameThrower',power:138}},
@@ -291,33 +294,26 @@
       friendship:{kind:'molotov',power:425}},
     {id:'solbrand',name:'SOLBRAND',kana:'ソルブランド',shape:'solbrandSword',color:'#2b8bd9',type:'反射 / バランス',hp:4100,atk:1300,speed:320,
       friendship:{kind:'fireBlade',power:560}},
-    // v26：チップの欠片で交換するキャラ（js/chip-forge.js のチップ交換。交換に必要な欠片の数は gacha.js の CHIP_EXCHANGE_COSTS）。ステータス・威力は初期調整値
     {id:'sanzu',name:'SANZU',kana:'三途',shape:'sanzuWave',color:'#9c38c0',replacementImage:'images/ball1/sanzu_ball.png',type:'貫通 / バランス',hp:4400,atk:1230,speed:360,
       friendship:{kind:'copy',power:0}},
     {id:'eris',name:'ERIS',kana:'エリス',shape:'erisFlame',color:'#e8569f',replacementImage:'images/ball1/eris_ball.png',type:'貫通 / 砲撃',hp:4200,atk:1300,speed:325,
       friendship:{kind:'shinePillar',power:999,radius:170,ticks:6}},
-    // インフィニティ：アルティメット（スキルは ultimate.js）
-    {id:'infinity',name:'INFINITY',kana:'無量大数',shape:'infinityLoop',color:'#cf4d4db3',replacementImage:'images/ball1/muryo_ball.png',type:'反射 / スピード',hp:4300,atk:1250,speed:405,
-      friendship:{kind:'rampageMissile',power:340,count:6}},
-    // v26b：新キャラ4体（エルはアルティメット。ステータス・形・色・威力は初期調整値。解放条件なし＝最初から編成できる）
     {id:'basara',name:'BASARA',kana:'バサラ',shape:'basaraFang',color:'#c2412f',replacementImage:'images/ball1/basara_ball.png',type:'反射 / パワー',hp:4800,atk:1450,speed:275,
       friendship:{kind:'beamSaber',power:320,count:12}},
     {id:'arsene',name:'ARSENE',kana:'アルセーヌ',shape:'arseneHat',color:'#9d51cf',replacementImage:'images/ball1/aruse_ball.png',type:'反射 / スピード',hp:4400,atk:1290,speed:365,
       friendship:{kind:'enhancedScramble',power:440}},
     {id:'arca',name:'ARCA',kana:'アルカ',shape:'arcaDrop',color:'#d451db',replacementImage:'images/ball1/aruka_ball.png',type:'貫通 / バランス',hp:4400,atk:1240,speed:345,
-      friendship:{kind:'burningMeteor',power:730}},
+      friendship:{kind:'autoJavelinBurst',power:680,count:8}},
     {id:'eru',name:'ERU',kana:'エル',shape:'eruWing',color:'#d9b32c',replacementImage:'images/ball1/eru_ball.png',type:'反射 / スピード',hp:4200,atk:1240,speed:405,
-      friendship:{kind:'energySpark',power:640}},
-    // v26c：ガチャキャラ4体（マクスウェルはアルティメット。ステータス・形・色・威力は初期調整値）
-    {id:'mysterious',name:'MYSTERIOUS',kana:'不可思議',shape:'mysteriousEye',color:'#aa9f24',replacementImage:'images/ball1/fukashigi_ball.png',type:'反射 / 砲撃',hp:2200,atk:1080,speed:320,
-      friendship:{kind:'spiralRay',power:760,count:3}},
+      friendship:{kind:'energySpark',power:950}},
+    {id:'renaissance',name:'RENAISSANCE',kana:'ルネサンス',shape:'renaissanceDome',color:'#3f8fc4',replacementImage:'images/ball1/rune_ball.png',type:'反射 / バランス',hp:4500,atk:1260,speed:345,
+      friendship:{kind:'beamSaber',power:320,count:12}},
     {id:'jugem',name:'JUGEM',kana:'ジュゲム',shape:'yakumoCloud',color:'#d27b34',replacementImage:'images/ball1/jugem_ball.png',type:'貫通 / パワー',hp:4800,atk:1440,speed:275,
       friendship:{kind:'spinningBlade',power:205}},
     {id:'schrodinger',name:'SCHRODINGER',kana:'シュレディンガー',shape:'schrodingerCat',color:'#e4d84a',replacementImage:'images/ball1/syure_ball.png',type:'貫通 / スピード',hp:3900,atk:1180,speed:410,
       friendship:{kind:'copy',power:0}},
     {id:'maxwell',name:'MAXWELL',kana:'マクスウェル',shape:'maxwellGear',color:'#c259b2',replacementImage:'images/ball1/max_ball.png',type:'貫通 / バランス',hp:4500,atk:1250,speed:345,
       friendship:{kind:'dimensionRift',power:640}},
-    // v26d：チップ交換キャラ5体（エボニー＆アイボリーはアルティメット。交換に必要な欠片は gacha.js の CHIP_EXCHANGE_COSTS。ステータス・形・色・威力は初期調整値）
     {id:'laplace',name:'LAPLACE',kana:'ラプラス',shape:'laplaceEye',color:'#cd4e4e',replacementImage:'images/ball1/lap_ball.png',type:'反射 / パワー',hp:5000,atk:1550,speed:270,
       friendship:{kind:'shockSplit',power:300,count:3}},
     {id:'anastasia',name:'ANASTASIA',kana:'アナスタシア',shape:'anastasiaCrown',color:'#7ec5eb',replacementImage:'images/ball1/anas_ball.png',type:'貫通 / 砲撃',hp:5200,atk:1150,speed:320,
@@ -328,25 +324,67 @@
       friendship:{kind:'pierceHoming',power:260,count:18}},
     {id:'eboivory',name:'EBONY & IVORY',kana:'エボニー＆アイボリー',shape:'eboivoryPair',color:'#a7dfe3',replacementImage:'images/ball1/eboai_ball.png',type:'貫通 / 砲撃',hp:4300,atk:1220,speed:330,
       friendship:{kind:'growMoon',power:150}},
-    // v26e：風神＆雷神（アルティメット・S-4報酬）。ステータス・形・色・威力は仮
+    // v35b：チップ交換キャラ（ナイトメアはアルティメット。スキルは ultimate.js）。交換に必要な欠片は gacha.js の CHIP_EXCHANGE_COSTS。ステータス・形・色・威力は仮
+    {id:'mito',name:'MITO MITSUKUNI',kana:'水戸光圀',shape:'mitoCrest',color:'#514168',replacementImage:'images/ball1/mito_ball.png',type:'貫通 / パワー',hp:4900,atk:1600,speed:280,
+      friendship:{kind:'poisonMeteor',power:210,count:12}},
+    {id:'nightmare',name:'NIGHTMARE',kana:'ナイトメア',shape:'nightmareMoon',color:'#5fa04a',replacementImage:'images/ball1/night_ball.png',type:'貫通 / バランス',hp:4500,atk:1260,speed:350,
+      friendship:{kind:'counterRing',power:290,count:24}},
     {id:'fujin',name:'FUJIN & RAIJIN',kana:'風神＆雷神',shape:'furaiDrum',color:'#55aad4',replacementImage:'images/ball1/hurai_ball.png',type:'反射 / 砲撃',hp:3600,atk:1310,speed:420,
       friendship:{kind:'raijinDrum',power:264}},
-    // v26n：ちはや・バビロン・メラン＆コリン・メビウス（メビウスはアルティメット）。解放条件なし。ステータス・形・色・威力は仮
     {id:'chihaya',name:'CHIHAYA',kana:'ちはや',shape:'chihayaPetal',color:'#65b4ca',replacementImage:'images/ball1/chihaya_ball.png',type:'貫通 / パワー',hp:5000,atk:1520,speed:280,
       friendship:{kind:'spread',power:240,ways:32,volleys:5}},
     {id:'babylon',name:'BABYLON',kana:'バビロン',shape:'babylonTower',color:'#bf63db',replacementImage:'images/ball1/babi_ball.png',type:'貫通 / スピード',hp:4000,atk:1210,speed:430,
       friendship:{kind:'blastHoming',power:300,count:2}},
     {id:'melancolin',name:'MELAN & COLIN',kana:'メラン＆コリン',shape:'melanTwin',color:'#8c8c8c',replacementImage:'images/ball1/mera_ball.png',type:'貫通 / バランス',hp:4400,atk:1240,speed:345,
       friendship:{kind:'trident',power:520,radius:255,maxHits:3}},
+    // v35b：ソロモン（ガチャ。メラン＆コリンの枠）。画像はフォルダにある solomon_nall.png（ユーザー指定は solomon_ball）。ステータス・形・色・威力は仮
+    {id:'solomon',name:'SOLOMON',kana:'ソロモン',shape:'solomonSeal',color:'#e0505e',replacementImage:'images/ball1/solomon_nall.png',type:'貫通 / バランス',hp:4400,atk:1250,speed:350,
+      friendship:{kind:'markedPierce',power:420,count:5}},
     {id:'mebius',name:'MEBIUS',kana:'メビウス',shape:'mebiusLoop',color:'#d93a3ae8',replacementImage:'images/ball1/mebi_ball.png',type:'反射 / スピード',hp:4100,atk:1260,speed:425,
       friendship:{kind:'glitterBall',power:460}},
-    // v26r：那由多・阿頼耶・涅槃寂静。解放条件なし。ステータス・形・色・威力は仮
+    {id:'ragnarok',name:'RAGNAROK',kana:'ラグナロク',shape:'ragnarokFlame',color:'#e2572a',replacementImage:'images/ball1/lagu_ball.png',type:'反射 / スピード',hp:4100,atk:1250,speed:425,
+      friendship:{kind:'flameThrower',power:138}},
+    {id:'tirnanog',name:'TIR NA NOG',kana:'ティルナノーグ',shape:'tirnanogShell',color:'#4fb3d6',replacementImage:'images/ball1/thiru_ball.png',type:'貫通 / バランス',hp:4500,atk:1260,speed:345,
+      friendship:{kind:'plasma',power:280}},
+    {id:'cocytus',name:'COCYTUS',kana:'コキュートス',shape:'cocytusCrystal',color:'#3fae86',replacementImage:'images/ball1/kokyu_ball.png',type:'貫通 / バランス',hp:4400,atk:1250,speed:350,
+      friendship:{kind:'eruption',power:560,radius:160}},
+    {id:'eldorado',name:'ELDORADO',kana:'エルドラド',shape:'eldoradoSun',color:'#d6a531',replacementImage:'images/ball1/erudo_ball.png',type:'反射 / パワー',hp:4900,atk:1520,speed:275,
+      friendship:{kind:'roundBurst',power:470,radius:340,maxHits:4}},
+    {id:'scherzando',name:'SCHERZANDO',kana:'スケルツァンド',shape:'scherzandoNote',color:'#7b4fc4',replacementImage:'images/ball1/sukeru_ball.png',type:'貫通 / 砲撃',hp:4200,atk:1220,speed:325,
+      friendship:{kind:'allLaser',power:312}},
     {id:'nayuta',name:'NAYUTA',kana:'那由多',shape:'nayutaStar',color:'#7a55c9',replacementImage:'images/ball1/nayuta_ball.png',type:'反射 / スピード',hp:4100,atk:1250,speed:420,
       friendship:{kind:'friendField',power:0,radius:210}},
     {id:'araya',name:'ARAYA',kana:'阿頼耶',shape:'arayaLotus',color:'#2f5f9e',replacementImage:'images/ball1/araya_ball.png',type:'貫通 / バランス',hp:4400,atk:1250,speed:345,
       friendship:{kind:'copy',power:0}},
     {id:'serenity',name:'SERENITY',kana:'涅槃寂静',shape:'nehanDrop',color:'#7fc79b',replacementImage:'images/ball1/nehan_ball.png',type:'反射 / バランス',hp:4500,atk:1280,speed:350,
-      friendship:{kind:'crossMissile',power:440,radius:220,maxHits:3}}
+      friendship:{kind:'rampageMissile',power:340,count:6}},
+    {id:'infinity',name:'INFINITY',kana:'無量大数',shape:'infinityLoop',color:'#cf4d4db3',replacementImage:'images/ball1/muryo_ball.png',type:'反射 / スピード',hp:4300,atk:1250,speed:405,
+      friendship:{kind:'absorbSpark',power:880}},
+    {id:'mysterious',name:'MYSTERIOUS',kana:'不可思議',shape:'mysteriousEye',color:'#aa9f24',replacementImage:'images/ball1/fukashigi_ball.png',type:'反射 / 砲撃',hp:2200,atk:1080,speed:320,
+      friendship:{kind:'spiralRay',power:760,count:3}},
+    {id:'ricochet',name:'AMNEDIA',kana:'アムネディア',shape:'ricochetBomb',color:'#6dd67b',replacementImage:'images/ball1/amune_ball.png',type:'反射 / 砲撃',hp:4100,atk:1160,speed:330,
+      friendship:{kind:'wallBoostBomb',power:360}},
+    {id:'kirinji',name:'KIRINJI',kana:'キリンジ',shape:'kirinjiHorn',color:'#c9a33a',replacementImage:'images/ball1/kilinji_ball.png',type:'反射 / バランス',hp:4500,atk:1270,speed:345,
+      friendship:{kind:'boomerang',power:330,count:2}},
+    {id:'pandora',name:'PANDORA',kana:'パンドラ',shape:'pandoraBox',color:'#d872a8',replacementImage:'images/ball1/pandora_ball.png',type:'反射 / バランス',hp:4400,atk:1250,speed:350,
+      friendship:{kind:'absorbSpark',power:900}},
+    {id:'excalibur',name:'EXCALIBUR',kana:'エクスカリバー',shape:'excaliburSword',color:'#e0552e',replacementImage:'images/ball1/ekusu_ball.png',type:'反射 / 砲撃',hp:4300,atk:1240,speed:320,
+      friendship:{kind:'autoJavelinBurst',power:680,count:8}},
+    {id:'lucifer',name:'LUCIFER',kana:'ルシファー',shape:'luciferWing',color:'#9c5ad1',replacementImage:'images/ball1/rushi_ball.png',type:'反射 / 砲撃',hp:4200,atk:1260,speed:330,
+      friendship:{kind:'highEnergyCircle',power:1100}},
+    {id:'kanon',name:'KANON',kana:'カノン',shape:'kanonBell',color:'#4fb3a6',replacementImage:'images/ball1/kanon_ball.png',type:'反射 / バランス',hp:4500,atk:1240,speed:345,
+      friendship:{kind:'shotgun',power:110,ways:15,volleys:5}},
+    {id:'benzaiten',name:'BENZAITEN',kana:'弁財天',shape:'benzaitenLotus',color:'#d9ba52',replacementImage:'images/ball1/benzaiten_ball.png',type:'貫通 / スピード',hp:4000,atk:1200,speed:430,
+      friendship:{kind:'pierceHoming',power:210,count:18}},
+    {id:'gabriel',name:'GABRIEL',kana:'ガブリエル',shape:'gabrielLily',color:'#4fae5c',replacementImage:'images/ball1/gabu_ball.png',type:'貫通 / バランス',hp:4400,atk:1240,speed:350,
+      friendship:{kind:'atkSpeedUp',power:0}},
+    {id:'nostradamus',name:'NOSTRADAMUS',kana:'ノストラダムス',shape:'nostraStar',color:'#3952e1',replacementImage:'images/ball1/nos_ball.png',type:'貫通 / バランス',hp:4500,atk:1270,speed:345,
+      friendship:{kind:'dropBomb',power:300,count:8,radius:140,maxHits:3}},
+    // v35b：ガチャキャラ2体。ステータス・形・色・威力は仮
+    {id:'holmes',name:'SHERLOCK HOLMES',kana:'シャーロック・ホームズ',shape:'holmesLens',color:'#a664cf',replacementImage:'images/ball1/homes_ball.png',type:'反射 / スピード',hp:4100,atk:1240,speed:425,
+      friendship:{kind:'sonicCannon',power:54}},
+    {id:'onyankopon',name:'ONYANKOPON',kana:'オニャンコポン',shape:'onyankoponSun',color:'#b9b930',replacementImage:'images/ball1/onyan_ball.png',type:'反射 / パワー',hp:4900,atk:1520,speed:275,
+      friendship:{kind:'autoJavelinBurst',power:680,count:8}}
   ];
   // CHARACTERSと同じ順に並べる
   const SECONDARIES = {
@@ -463,9 +501,15 @@
     courser:{kind:'pierceHoming',power:210,count:18},
     citadel:{kind:'boundSphere',power:500},
     ricochet:{kind:'laser',power:570,hits:3},
+    ragnarok:{kind:'enhancedReflect',power:330,bounces:4},
+    tirnanog:{kind:'shockSplit',power:300,count:3},
+    cocytus:{kind:'homing',power:220,count:24},
+    eldorado:{kind:'boundHealBomb',power:0,count:3},
+    scherzando:{kind:'poisonBomb',power:480,radius:250,maxHits:3},
     yakumo:{kind:'atkSpeedUp',power:0},
-    masamune:{kind:'crossBomb',power:330,count:4,radius:105,maxHits:3},
+    masamune:{kind:'boundHealBomb',power:0,count:3},
     plumeria:{kind:'powerField',power:0,radius:210},
+    anemone:{kind:'crossMissile',power:440,radius:220,maxHits:3},
     barrage:{kind:'multiLock',power:280},
     ignis:{kind:'involute',power:450,count:12},
     flask:{kind:'pierceHoming',power:350,count:12},
@@ -475,7 +519,7 @@
     infinity:{kind:'speedUp',power:0},
     basara:{kind:'fireBlade',power:560},
     arsene:{kind:'bomber',power:310,count:8},
-    arca:{kind:'bubblyGift',power:0},
+    arca:{kind:'burningMeteor',power:730},
     eru:{kind:'pierce',power:150,count:32},
     mysterious:{kind:'energyBall',power:750,radius:370,maxHits:4},
     jugem:{kind:'powerField',power:0,radius:210},
@@ -486,14 +530,29 @@
     mirai:{kind:'bombThrow',power:300},
     montecristo:{kind:'cornerMissile',power:440,radius:250,maxHits:3},
     eboivory:{kind:'interference',power:500},
+    mito:{kind:'atkSpeedUp',power:0},
+    nightmare:{kind:'bomber',power:310,count:6},
     fujin:{kind:'fujinWindmill',power:520},
     chihaya:{kind:'bombThrow',power:260},
     babylon:{kind:'weakPierce',power:420},
     melancolin:{kind:'laserTurret',power:330,count:6},
+    solomon:{kind:'bombThrow',power:300},
     mebius:{kind:'heavyCannon',power:470},
     nayuta:{kind:'crossWheel',power:450},
     araya:{kind:'chaseSphere',power:620},
-    serenity:{kind:'cornerMissile',power:440,radius:250,maxHits:3}
+    serenity:{kind:'bubbleChain',power:520},
+    kirinji:{kind:'allRangeBullet',power:135},
+    pandora:{kind:'rampageMissile',power:340,count:6},
+    excalibur:{kind:'discharge',power:640},
+    lucifer:{kind:'crossBomb',power:330,count:4,radius:105,maxHits:2}, // 12/14 ユーザー指定：クロスバウンドボム（4）
+    kanon:{kind:'powerField',power:0,radius:210},
+    benzaiten:{kind:'boundHealBomb',power:0,count:3},
+    gabriel:{kind:'poisonHole',power:360},
+    nostradamus:{kind:'speedUp',power:0},
+    himiko:{kind:'wayLaser',power:180,count:16},
+    renaissance:{kind:'markedPierce',power:420,count:3},
+    holmes:{kind:'plasmaBall',power:380},
+    onyankopon:{kind:'satelliteCannon',power:600}
   };
   const BATTLE_STYLES = {
     balance: '被ダメージ20%軽減・直殴りダメージ20%アップ。',
@@ -544,7 +603,7 @@
     pkEL:['毒キラーEL','毒状態の敵に与ダメージ3倍。'],
     pa:['パワーオーラ','HP80%以上で与ダメージ1.5倍。'],
     paM:['パワーオーラM','HP80%以上で与ダメージ2倍。'],
-    sadw:['超アンチダメージウォール','ダメージウォール無効。ダメージウォールに触れると、そのショット中は攻撃力＋200（重複加算なし）。'],
+    sadw:['超アンチダメージウォール','ダメージウォール無効。ダメージウォールに触れると、そのショット中は攻撃力＋200。'],
     sagb:['超アンチ重力バリア','重力バリア無効。接触で1回加速。'],
     saw:['超アンチワープ','ワープ無効。接触で1ショット1回HP1500回復。'],
     sms:['超マインスイーパー','地雷を安全に回収し、攻撃力相当の爆発を起こす。'],
@@ -572,7 +631,10 @@
     bk:['火炎キラー','火炎状態の敵に与えるダメージが1.5倍。'],
     bkM:['火炎キラーM','火炎状態の敵に与えるダメージが2倍。'],
     bkL:['火炎キラーL','火炎状態の敵に与えるダメージが2.5倍。'],
-    bkEL:['火炎キラーEL','火炎状態の敵に与えるダメージが3倍。']
+    bkEL:['火炎キラーEL','火炎状態の敵に与えるダメージが3倍。'],
+    // v33：ダメージ耐性（敵の攻撃から受けるダメージを軽減。ダメージウォール・地雷・ダメージライン・フレアピラーなどギミックのダメージと毒の継続ダメージには効かない）
+    dr:['ダメージ耐性','敵の攻撃から受けるダメージが25%減る（ギミックのダメージには無効）。'],
+    drM:['ダメージ耐性M','敵の攻撃から受けるダメージが50%減る（ギミックのダメージには無効）。']
   };
   const KILLER_TIERS={pk:{kind:"poison",mult:1.5},pkM:{kind:"poison",mult:2},pkL:{kind:"poison",mult:2.5},pkEL:{kind:"poison",mult:3},ak:{kind:'all',mult:1.5},akM:{kind:'all',mult:2},akL:{kind:'all',mult:2.5},akEL:{kind:'all',mult:3},gk:{kind:'gravity',mult:1.5},gkM:{kind:'gravity',mult:2},gkL:{kind:'gravity',mult:2.5},gkEL:{kind:'gravity',mult:3},fk:{kind:'first',mult:1.5},fkM:{kind:'first',mult:2},fkL:{kind:'first',mult:2.5},fkEL:{kind:'first',mult:3},vk:{kind:'vital',mult:1.5},vkM:{kind:'vital',mult:2},vkL:{kind:'vital',mult:2.5},vkEL:{kind:'vital',mult:3},ftk:{kind:'fatal',mult:1.5},ftkM:{kind:'fatal',mult:2},ftkL:{kind:'fatal',mult:2.5},ftkEL:{kind:'fatal',mult:3},bk:{kind:'burn',mult:1.5},bkM:{kind:'burn',mult:2},bkL:{kind:'burn',mult:2.5},bkEL:{kind:'burn',mult:3}};
   // キラーのエフェクト・ダメージ表記の色（v19）：バイタルキラーは濃い黄緑、フェイタルキラーはピンク寄りの紫
@@ -584,6 +646,9 @@
   const DRAIN_HEAL=100;
   const ALL_KILLER_COLORS=['#46b4ff','#a46bff','#ff74c4']; // オールキラーのエフェクト色（青・紫・ピンク）
   const DASH_TIERS={dash:1.5,dashM:2,dashL:2.5,dashEL:3};
+  // ダメージ耐性（v33）：敵の攻撃から受けるダメージの倍率（battle.js の damageTeam。ギミックのダメージには掛けない）
+  const DAMAGE_RESIST_TIERS={dr:.75,drM:.5};
+  const damageResistMultiplier=u=>{for(const id of ['drM','dr'])if(u?.abilities?.includes(id))return DAMAGE_RESIST_TIERS[id];return 1;};
   const dashMultiplier=u=>{for(const id of u.abilities||[])if(DASH_TIERS[id])return DASH_TIERS[id];return 1;};
   // バブリー状態：バブリーモード持ちは各ウェーブ開始から BUBBLY_TURNS ターン、バブリーギフトを受けた手番キャラはそのターンのみ。減速率を30%緩和する。
   const BUBBLY_TURNS=8,BUBBLY_RELIEF=.30;
@@ -704,9 +769,16 @@
     citadel:['saw','adl','afp','pm','dashM'],
     courser:['ms','ab','sasw','pa','drain'],
     ricochet:['ab','adl','afp','asf'],
+    // v35（メダル交換）
+    ragnarok:['sadw','agb','ab','bk'],
+    tirnanog:['adw','saw','asw','fk','bubblyMode'],
+    cocytus:['ms','asw','asf','dash'],
+    eldorado:['sagb','ab','adl','heal'],
+    scherzando:['agb','ab','sasw','pk','fb'],
     yakumo:['adw','sagb','sasw','afp','ak','wbM'],
     masamune:['agb','antiWind','ab','sasf','fb','vkM'],
     plumeria:['sadw','saw','santiWind','ab','fk','dashM'],
+    anemone:['sms','antiWind','asw','sasf','pa','drM'],
     barrage:['antiWind','sadl','asf','fk'],
     ignis:['aw','adl','afp','heal'],
     flask:['adw','saw','bk','regen'],
@@ -727,14 +799,30 @@
     mirai:['sadw','sagb','ms','afp','ak','dash'],
     montecristo:['saw','antiWind','asw','sasf','pk','pa'],
     eboivory:['adw','ms','ab','afp','heal','ftk'],
+    mito:['sadw','aw','asw','afp','paM','drain'], // ユーザー指定の「超ダメージウォール」は超アンチダメージウォール（sadw）として実装
+    nightmare:['sadw','sms','ab','asw','fk','dr'],
     fujin:['sagb','santiWind','adl','afp','ekM','barrierM'],
     chihaya:['sagb','ms','asw','gkM','pm'],
     babylon:['santiWind','ab','asw','asf','fk'],
     melancolin:['sadw','asw','asf','pk','wb'],
+    solomon:['sadw','santiWind','asw','afp','vkM','dash'],
     mebius:['aw','sms','asw','afp','drain','wbM'],
-    nayuta:['sagb','aw','sadl','heal','barrier'], // ユーザー指定の「超ダメージライン」は超アンチダメージライン（sadl）として実装
+    nayuta:['sagb','aw','sadl','heal','barrier'],
     araya:['sagb','ab','asf','fb','bubblyMode'],
-    serenity:['sadw','agb','ms','afp','vk']
+    serenity:['sadw','agb','ms','afp','vk'],
+    kirinji:['sadw','saw','ab','fk','ftk'],
+    pandora:['adw','sagb','ms','ab','drain','wb'], 
+    excalibur:['saw','sasw','asf','barrierM'],
+    lucifer:['sadw','afp','akL','barrierM'],
+    kanon:['sagb','ab','sasw','gk','barrier'],
+    benzaiten:['sms','santiWind','asf','afp','pkM','dr'],
+    gabriel:['aw','asw','sadl','ek','dashM','bubblyMode'],
+    nostradamus:['sagb','sms','ab','afp','ak','dr'],
+    himiko:['saw','ms','adl','bkM','dr'],
+    renaissance:['sagb','aw','sasf','gkL','regen'],
+    // v35b
+    holmes:['sadw','ms','sasw','adl','ek','ftk'],
+    onyankopon:['sms','asw','asf','ek','heal']
   };
   // キャラの色は #rrggbb にそろえる（12/10：8桁 #rrggbbaa・3桁 #rgb の色だと、色の後ろに透明度を付け足す描画
   // （爆発の color+'00' など）が不正な色になって例外が出て、ゲームが止まっていた）
@@ -775,17 +863,22 @@
     highPlasma:{name:'ハイプラズマ',label:'HIGH PLASMA',describe:()=> '触れた味方との間と、その延長線上（壁まで）に、移動中ずっと太いプラズマを張る。線に触れた敵へ連続ダメージ。当たった敵は50%の確率で感電状態（3ターン）になる。'},
     spinningBlade:{name:'スピニングブレイド',label:'SPINNING BLADE',describe:()=> '手番キャラに付与され、手番キャラから最も近い敵へ貫通する刃を撃ち続ける（9〜13発。動いている時間が長いほど増える）。刃は壁を4回まですり抜ける。当たった敵は50%の確率で火炎状態（2ターン）になる。'},
     // v25：火炎の友情コンボ（friendship2.js の (5)）
-    rampageMissile:{name:'ランページウォールミサイル',label:'RAMPAGE WALL MISSILE',describe:f=>'32方向のうちランダムな'+(f.count??6)+'方向へウォールミサイルを1発ずつ放つ。ミサイルは敵を貫通し、壁に当たると広範囲に爆発しながら反射する（反射は1回。1発につき最大2回爆発）。爆発は味方の友情も誘発する。発動キャラが壁の近くにいる時は、その壁の方向へは撃たない。'},
+    rampageMissile:{name:'乱反射ウォールミサイル',label:'RAMPAGE WALL MISSILE',describe:f=>'32方向のうちランダムな'+(f.count??6)+'方向へウォールミサイルを1発ずつ放つ。ミサイルは敵を貫通し、壁に当たると広範囲に爆発しながら反射する（反射は1回。1発につき最大2回爆発）。爆発は味方の友情も誘発する。発動キャラが壁の近くにいる時は、その壁の方向へは撃たない。'},
     flameThrower:{name:'火炎放射',label:'FLAME THROWER',describe:()=> '近くの敵へ向かって扇状に火炎を放射し、範囲内の敵へ連続ダメージ。当たった敵は50%の確率で火炎状態（2ターン）になる。'},
     // v26d：新友情4種（処理・描画は friendship2.js の (7)。十字ウォールミサイルは既存のウォールミサイルの処理を流用）
     bombThrow:{name:'ボムスロー',label:'BOMB THROW',describe:f=>'手番キャラが動いている間、手番キャラに向かって等間隔（0.22秒ごと・最大'+(f.count??12)+'個）でドロップボムを投げ続ける。ボムは着地で爆発する。'},
-    allLaser:{name:'全敵レーザー',label:'ALL ENEMY LASER',describe:()=>'画面上の全ての敵へ向かって、敵を貫通して壁まで届くレーザーを放つ（3ヒット）。'},
+    allLaser:{name:'全敵レーザー',label:'ALL ENEMY LASER',describe:()=>'画面上の全ての敵へ向かって、敵を貫通して壁まで届く太いレーザーを3回放つ（レーザーと同じく3ヒット）。'},
     crossMissile:{name:'十字ウォールミサイル',label:'CROSS MISSILE',describe:()=>'上下左右の十字方向へウォールミサイルを放つ。壁に当たると広範囲に爆発し、味方の友情も誘発。'},
     growMoon:{name:'グロウムーン',label:'GROW MOON',describe:()=>'近くの敵（ボスがいればボス）へ、三日月形の貫通衝撃波を飛ばす（壁で反射）。威力は1秒ごとに2倍になり5秒で最大32倍、大きさもどんどん巨大になる。'},
     raijinDrum:{name:'雷神の太鼓',label:'THUNDER DRUM',describe:()=>'手番キャラが壁に触れる度に鼓が共鳴し、壁に触れた位置と発動キャラの位置にスパーク型の爆発を起こす（味方の友情も誘発・感電）。発動キャラの位置の爆発は、爆発が起こる度に範囲が大きくなる。'},
     glitterBall:{name:'グリッターボール',label:'GLITTER BALL',describe:()=>'光の玉を待機させ、手番キャラが停止したらその停止位置の方向へ放つ。敵に当たるとすぐに爆発する。手番キャラが停止までに触れた壁の面数に応じて威力アップ（1〜4面で2〜5倍）。'},
     fujinWindmill:{name:'風神の風車',label:'WINDMILL',describe:()=>'手番キャラに風車を付与する。手番キャラの速度が50以下になると風車が爆発し（＋ホーミング12発）、手番キャラを加速させる。'},
     energySpark:{name:'エナジースパーク',label:'ENERGY SPARK',describe:()=> '手番キャラにエネルギーが集まり（手番キャラを追従）、約1秒後にその位置で広範囲（半径330）の大放電を起こして範囲内の敵へダメージ。'},
+    // v33：新友情4種（処理・描画は friendship3.js の (10)（v35 で friendship2.js から移動））
+    highEnergyCircle:{name:'ハイエナジーサークル',label:'HIGH ENERGY CIRCLE',describe:()=>'発動キャラを中心に光の輪を画面全体へ広げ、全ての敵（弱点を含む）へ1回ずつダメージを与える。'},
+    autoJavelinBurst:{name:'オートジャベリンバースト',label:'AUTO JAVELIN BURST',describe:f=>'触れた味方に属性貫通爆破弾を最大'+(f.count??6)+'個付与し、近くの敵へ順に放つ。弾は敵を貫通し、最初に当たった敵で1回だけ爆発（広範囲・味方の友情も誘発）。'},
+    absorbSpark:{name:'アブソーブスパーク',label:'ABSORB SPARK',describe:()=>'手番キャラの停止後、発動キャラを中心にスパーク攻撃。範囲は手番キャラとの距離が遠いほど大きい。当たった敵の数×200のHPを回復する。'},
+    boundHealBomb:{name:'バウンドヒールボム',label:'BOUND HEAL BOMB',describe:f=>'ヒールボムを周囲に'+(f.count??6)+'個投げる。ボムはランダムな方向へ3回バウンドし、バウンドするたびに爆発（半径140）し、範囲内の味方のHPを1体につき150回復（ダメージ・誘発なし）。'},
     burningMeteor:{name:'バーニングメテオ',label:'BURNING METEOR',describe:()=> 'ボス（いなければHPが最も多い敵）へ巨大な燃え盛るメテオを1つ落とし、着弾と同時に大爆発して範囲内の敵を攻撃。当たった敵は50%の確率で火炎状態（2ターン）になる。'},
     molotov:{name:'火炎瓶',label:'MOLOTOV',describe:()=> '手番キャラの進行方向へ火炎瓶を投げる。最初に当たった敵の位置で割れて範囲攻撃（貫通しない）。敵に当たらず壁に当たると、その壁面全体が燃え上がり、壁際の敵へ連続ダメージ。当たった敵は50%の確率で火炎状態（2ターン）になる。'},
     fireBlade:{name:'ファイヤーブレイド',label:'FIRE BLADE',describe:()=> '炎をまとった巨大な剣を近くの敵へ向かって振る（剣の届く距離のみ）。振り切ると巨大な三日月形の衝撃波が飛び、貫通して攻撃する。当たった敵は50%の確率で火炎状態（2ターン）になる。'},
@@ -875,7 +968,7 @@
     poisonHole:{name:'ポイズンフィールド',label:'POISON FIELD',describe:()=> '壁に触れるたび毒の円が拡大し、範囲内に攻撃。'},
     poisonBomb:{name:'ポイズンドロップボム',label:'POISON BOMB',describe:()=> 'ランダムな位置へ毒の爆弾を2個投下する。'}
   };
-  const friendshipTitle=f=>{if(f.displayName)return f.displayName;if(f.kind==='spiralRay')return f.count===4?'クロススパイラルレイ':'トライデントスパイラルレイ';const name=FRIENDSHIP_KINDS[f.kind].name;if(f.kind==='oathSwords'||f.kind==='markedPierce')return name+'（'+(f.count??3)+'）';if(f.kind==='blastHoming'&&f.count)return name+'（'+f.count+'）';if(f.kind==='poisonSpread')return name+'（'+f.ways+'×'+f.volleys+'）';if(f.kind==='poisonMeteor')return name+'（'+f.count+'）';if(f.kind==='wayLaser')return f.count+'方向レーザー';if(['reflectLaser','reflectCross','enhancedReflect'].includes(f.kind))return name+'（'+f.bounces+'）';if(['bomber','laserTurret','sniper','homing','meteor','pierce','dropBomb','splitShot','machinegun','drones','satellites','involute','crossBomb','counterRing','shockSplit','pierceHoming','boomerang','beamSaber','rampageMissile'].includes(f.kind))return name+'（'+(f.count??5)+'）';if(f.kind==='spread'||f.kind==='shotgun')return name+'（'+f.ways+'×'+f.volleys+'）';return name;};
+  const friendshipTitle=f=>{if(f.displayName)return f.displayName;if(f.kind==='spiralRay')return f.count===4?'クロススパイラルレイ':'トライデントスパイラルレイ';const name=FRIENDSHIP_KINDS[f.kind].name;if(f.kind==='oathSwords'||f.kind==='markedPierce')return name+'（'+(f.count??3)+'）';if(f.kind==='blastHoming'&&f.count)return name+'（'+f.count+'）';if(f.kind==='poisonSpread')return name+'（'+f.ways+'×'+f.volleys+'）';if(f.kind==='poisonMeteor')return name+'（'+f.count+'）';if(f.kind==='wayLaser')return f.count+'方向レーザー';if(['reflectLaser','reflectCross','enhancedReflect'].includes(f.kind))return name+'（'+f.bounces+'）';if(['bomber','laserTurret','sniper','homing','meteor','pierce','dropBomb','splitShot','machinegun','drones','satellites','involute','crossBomb','counterRing','shockSplit','pierceHoming','boomerang','beamSaber','rampageMissile','autoJavelinBurst','boundHealBomb'].includes(f.kind))return name+'（'+(f.count??5)+'）';if(f.kind==='spread'||f.kind==='shotgun')return name+'（'+f.ways+'×'+f.volleys+'）';return name;};
 
   // 敵の攻撃。mult は基本ダメージ（ウェーブごとに上昇）に対する倍率。
   // 敵データ側の attacks: [{ kind, ...上書き }] で個別に調整できます。

@@ -44,7 +44,7 @@ function touchPowerUpWalls(unit,sides){
     state.winds=(g.winds||[]).map(w=>({...w,remaining:w.countdown??1,active:false}));
     state.pickups=[...(g.mines||[]).map(p=>({...p,kind:'mine'})),...(g.photons||[]).map(p=>({...p,kind:'photon'}))];
     state.areaContainers=[...(g.containers||[]),...(g.cannonContainers||[]).map(c=>({...c,cannon:true})),...(g.sparkContainers||[]).map(c=>({...c,spark:true}))];
-    resetSparkShot();resetVisionShot();
+    resetSparkShot();resetVisionShot();resetPowerChangeShot();
     for(const u of state.units){u.photons=hasAbility(u,'pm')?4:0;u.boostTime=0;u.inGravity=false;u.blockGrace=new Set((g.blocks||[]).map((b,i)=>overlapsBlock(u,b)?i:-1).filter(i=>i>=0));u.containerGrace=new Set(state.areaContainers.map((c,i)=>overlapsBlock(u,containerRect(c))?i:-1).filter(i=>i>=0));}
   }
   // Wind devices pulse during the enemy turn, one device at a time.
@@ -314,7 +314,7 @@ function touchPowerUpWalls(unit,sides){
         }
         continue;
       }
-      damageTeam(line.damage??1000,unit.x,unit.y,unit);
+      damageTeam(line.damage??1000,unit.x,unit.y,unit,{gimmick:true});
       if(state.phase==='gameover')return;
     }
   }
@@ -330,16 +330,19 @@ function touchPowerUpWalls(unit,sides){
     applySlowFloors(unit);
     unit.boostTime=Math.max(0,(unit.boostTime||0)-dt);
     if(state.enemies.some(e=>e.alive&&!e.transparent&&e.gravity&&distance(unit,e)<e.gravity+unit.r))superOnce(unit,'sagb',()=>superAccelerate(unit));
-    const inGravity=!hasAbility(unit,'agb')&&state.enemies.some(e=>e.alive&&!e.transparent&&e.gravity&&distance(unit,e)<e.gravity+unit.r);
+    const gravityNear=!hasAbility(unit,'agb')&&state.enemies.some(e=>e.alive&&!e.transparent&&e.gravity&&distance(unit,e)<e.gravity+unit.r);
+    const inGravity=gravityNear&&!ultimateIgnoreSlow(unit,!unit.gravityIgnored); // ルシファーのショットスキル（v33）：重力バリアの減速を受けない（表示は入った時だけ）
+    unit.gravityIgnored=gravityNear&&!inGravity;
     if(inGravity){const drag=unit.inGravity?Math.exp(-2.8*dt):.48;unit.vx*=drag;unit.vy*=drag;if(!unit.inGravity)floatingText(unit.x,unit.y-40,'GRAVITY','#6574be',12);}
     unit.inGravity=inGravity;
     for(const p of state.pickups||[]){
       if(p.taken||distance(unit,p)>unit.r+12)continue;
       if(p.kind==='photon'&&unit.photons>=4)continue;
       p.taken=true;
+      if(p.kind==='mine')ultimateMineTouch(unit); // ノストラダムスのサポート（v33）：地雷に触れると1度だけ加速
       if(p.kind==='mine'&&hasAbility(unit,'ms')){if(hasAbility(unit,'sms')){queueEffect({type:'mineFlash',x:p.x,y:p.y,age:0,life:.55,radius:150});ring(p.x,p.y,'#ffb94f',150,.5);burst(p.x,p.y,'#ffb94f',24,190);for(const enemy of state.enemies)if(enemy.alive&&distance(p,enemy)<=150+enemy.r)damageEnemy(enemy,effectiveAttack(unit),true,{owner:unit,hit:{x:p.x,y:p.y,radius:150}});}ring(p.x,p.y,'#6ba6a0',35,.25);floatingText(p.x,p.y-25,'MINE CLEAR','#5a8f89',11);}
       else if(p.kind==='photon'){unit.photons=Math.min(4,(unit.photons||0)+1);ring(p.x,p.y,'#d3a128',45,.3);floatingText(p.x,p.y-25,'PHOTON '+unit.photons+'/4','#b88a16',12);}
-      else {ring(p.x,p.y,'#e56565',85,.4);burst(p.x,p.y,'#e56565',20,180);damageTeam(p.damage??1000,unit.x,unit.y,unit);if(state.phase==='gameover')break;}
+      else {ring(p.x,p.y,'#e56565',85,.4);burst(p.x,p.y,'#e56565',20,180);damageTeam(p.damage??1000,unit.x,unit.y,unit,{gimmick:true});if(state.phase==='gameover')break;}
     }
     state.pickups=(state.pickups||[]).filter(p=>!p.taken);
     if(state.phase==='gameover')return;
@@ -544,6 +547,7 @@ function touchPowerUpWalls(unit,sides){
       if(slowFloorUsed(i))return; // このターンはもう使われた床
       superOnce(unit,'sasf',()=>superAccelerate(unit));
       if(hasAbility(unit,'asf')){floatingText(unit.x,unit.y-38,'ANTI SLOW','#a68a12',11);return;} // アンチ持ちは床の状態を変えない（v22）
+      if(ultimateIgnoreSlow(unit))return; // ルシファーのショットスキル（v33）：アンチ減速床と同じ扱い（床は使われない）
       (state.slowFloorUsed??=new Map()).set(i,state.turn);(state.slowFloorFlashes??=new Map()).set(i,state.clock);
       const rr=bubblyRelax(unit,p.retention??SLOW_FLOOR.retention);unit.vx*=rr;unit.vy*=rr;
       ring(p.x,p.y,'#f3d33a',p.r+26,.4);burst(p.x,p.y,'#ffe35a',10,170);floatingText(unit.x,unit.y-38,'SLOW FLOOR','#b8960c',12);tone(180,.12,'sawtooth',.02,0,90);
@@ -558,6 +562,7 @@ function touchPowerUpWalls(unit,sides){
       if(!on||pos<w.start||pos>w.end){state.slowWallContacts.delete(key);continue;}
       superOnce(unit,'sasw',()=>superAccelerate(unit));
       if(hasAbility(unit,'asw')||state.slowWallContacts.has(key))continue;
+      if(ultimateIgnoreSlow(unit)){state.slowWallContacts.set(key,true);continue;} // ルシファーのショットスキル（v33）
       state.slowWallContacts.set(key,true);{const rr=bubblyRelax(unit,w.retention??.35);unit.vx*=rr;unit.vy*=rr;}
       floatingText(unit.x,unit.y-38,'SLOW WALL','#478fcc',12);
     }
@@ -572,7 +577,7 @@ function touchPowerUpWalls(unit,sides){
       if(onWall&&position>=w.start&&position<=w.end&&state.clock-(state.hazardContacts[unit.id+':'+w.side]??-100)>.18){
         superOnce(unit,'sadw',()=>{unit.superWallAttack=200;floatingText(unit.x,unit.y-45,'ATK +200','#ed8b39',14);});
         if(hasAbility(unit,'adw'))continue;
-        state.hazardContacts[unit.id+':'+w.side]=state.clock;damageTeam(w.damage,unit.x,unit.y,unit);if(state.phase==='gameover')return;
+        state.hazardContacts[unit.id+':'+w.side]=state.clock;damageTeam(w.damage,unit.x,unit.y,unit,{gimmick:true});if(state.phase==='gameover')return;
       }
     }
   }
@@ -735,6 +740,7 @@ function touchPowerUpWalls(unit,sides){
         raijinDrumWallTouch(unit); // 雷神の太鼓：鼓の共鳴（friendship2.js の (8)）
         sparkWallHit(unit,hitSides); // スパークウォール：爆発するか、壁タッチ回数（レベル）を進める（このファイル末尾）
         for(const side of hitSides)placeLaserGen(side,unit);
+        touchPowerChangeWalls(unit,hitSides); // パワーチェンジウォール（このファイル末尾）
         applyDamageWalls(unit);
     applyHeartPanels(unit);
     applyHeartFruits(unit);
@@ -937,6 +943,7 @@ function touchTypeBoosts(unit){
     state.typeBoostUsed.add(p.id);p.stepped=true;
     const c=TYPE_BOOST.colors[p.color],match=(unit.shotType==='pierce'?'pierce':'reflect')===c.type;
     if(match){unit.vx*=TYPE_BOOST.accel;unit.vy*=TYPE_BOOST.accel;unit.boostTime=1.1;ring(p.x,p.y,c.main,100,.5);burst(p.x,p.y,c.main,18,240);floatingText(p.x,p.y-35,'TYPE BOOST','#'+(p.color==='red'?'c43a35':'2c62c0'),15);}
+    else if(ultimateIgnoreSlow(unit))ring(p.x,p.y,'#7d8794',50,.3); // ルシファーのショットスキル（v33）：撃種が合わなくても減速しない
     else{const rr=bubblyRelax(unit,TYPE_BOOST.slow);unit.vx*=rr;unit.vy*=rr;ring(p.x,p.y,'#7d8794',70,.4);floatingText(p.x,p.y-35,'SLOW','#66707c',14);}
   }
 }
@@ -1206,4 +1213,38 @@ function updateVisionClones(dt){
     if(state.phase==='moving')stepVisionClone(c,dt);
   }
   state.visionClones=state.visionClones.filter(c=>!c.done||c.fade<VISION_BASE.fade);
+}
+
+// ===========================================================================
+// パワーチェンジウォール（v31・第20層〜。描画は rendering.js 末尾の drawPowerChangeWalls）
+//   ・ステージ（またはエリア）の powerChangeMultipliers=[Lv.1,Lv.2,Lv.3 の倍率] があると、外周の4面すべてがパワーチェンジウォールになる（レーザージェネレーターと同じ「壁そのものが特殊」な型）。
+//   ・手番キャラが壁に触れるたびに攻撃力アップの Lv が1つ上がる（Lv.1→2→3）。Lv.3 で触れると Lv.1 に戻る。
+//   ・倍率は味方全員の与えるダメージ（直殴り＋友情＋レーザー等）に乗る（battle.js damageEnemy）。HP共有などの反映分には重ねない。
+//   ・触れた壁面の数で変わる：同じショットで同じ面に何度触れても変化しない。1手番で変化するのは最大4回。
+//   ・Lv はエリアを移っても引き継ぐ（バトル開始時は Lv.1）。ランチャーで発射されたキャラは対象外（手番キャラのみ・Claude の判断）。
+// ===========================================================================
+const POWER_CHANGE_WALL={maxChanges:4,colors:['#3d8fe8','#e2a81c','#e0473d'],light:['#bfe0ff','#ffe9a3','#ffc0b8']};
+function powerChangeMultipliers(){const w=state.waves?.[state.wave];return w?.powerChangeMultipliers??state.stage?.powerChangeMultipliers??null;}
+const powerChangeStage=()=>!!powerChangeMultipliers();
+function powerChangeLevel(){return state.powerChange?.level||1;}
+// 与えるダメージの倍率（パワーチェンジウォールのないステージでは1）
+function powerChangeMultiplier(){const m=powerChangeMultipliers();if(!m)return 1;const lv=powerChangeLevel();return m[Math.min(lv,m.length)-1]??1;}
+// ショット開始・次の手番の準備・エリア開始で呼ぶ（Lv はそのまま、触れた面と変化回数だけを戻す）
+function resetPowerChangeShot(){
+  state.powerChange??={level:1};
+  state.powerChange.sides=new Set();state.powerChange.changes=0;state.powerChange.flashAt??={};
+}
+function touchPowerChangeWalls(unit,hitSides){
+  if(!powerChangeStage()||unit.launching||unit!==state.units[state.activeUnit])return;
+  if(!state.powerChange?.sides)resetPowerChangeShot();
+  const pc=state.powerChange;
+  for(const side of hitSides){
+    if(pc.sides.has(side)||pc.changes>=POWER_CHANGE_WALL.maxChanges)continue;
+    pc.sides.add(side);pc.changes++;
+    pc.level=pc.level>=3?1:pc.level+1;pc.flashAt[side]=state.clock; // 描画で触れた面を少し光らせる
+    const color=POWER_CHANGE_WALL.colors[pc.level-1];
+    floatingText(unit.x,unit.y-48,'POWER Lv.'+pc.level+' ×'+powerChangeMultiplier(),color,15);
+    ring(unit.x,unit.y,color,62,.4);
+    tone(pc.level===1?360:420+pc.level*120,.08,'triangle',.022,0,pc.level===1?240:620+pc.level*140);
+  }
 }

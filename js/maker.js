@@ -31,7 +31,7 @@
   };
   // 敵の攻撃のうち ENEMY_ATTACKS に定義のないもの（メーカー用の初期値）
   const extraAttacks = { flarePillar: { name: 'フレアピラー', defaults: { count: 4, radius: 125, flareDamage: 1500, pillarCount: 1 } }, rampage: { name: 'ランページ', defaults: { count: 10, width: 96 } }, poisonFog: { name: '毒霧', defaults: { radius: 900, force: 420, poisonDamage: 1500 } } };
-  const wallBehavior = { walls: { damage: 500 }, slowWalls: { retention: .35 }, powerUpWalls: {}, throughWalls: {} };
+  const wallBehavior = { walls: { damage: 1000 }, slowWalls: { retention: .35 }, powerUpWalls: {}, throughWalls: {} };
   const attackKinds = [...Object.keys(ENEMY_ATTACKS).filter(kind => FRIENDSHIP_KINDS[kind]), ...Object.keys(extraAttacks)];
   const attackName = kind => extraAttacks[kind]?.name ?? FRIENDSHIP_KINDS[kind]?.enemyName ?? FRIENDSHIP_KINDS[kind]?.name ?? kind;
   const shapes = { 3: '三角形', 4: '四角形', 5: '五角形', 6: '六角形', 7: '七角形', 8: '八角形', circle: '円', cruciform: '十字', starBattery: '星形' };

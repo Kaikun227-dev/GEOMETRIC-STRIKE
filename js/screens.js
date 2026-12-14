@@ -4,7 +4,7 @@
   // ---------------------------------------------------------------------------
   // SCREENS: title / formation / stage select / battle
   // ---------------------------------------------------------------------------
-  const SCREEN_NAMES = ['title', 'mycharacters', 'gacha', 'chipforge', 'category', 'formation', 'stage', 'battle', 'maker'];
+  const SCREEN_NAMES = ['title', 'mycharacters', 'gacha', 'chipforge', 'medal', 'missions', 'category', 'formation', 'stage', 'battle', 'maker'];
 
   // ステージメーカーのテストプレイ中だけ使うチーム（maker.js）。テスト開始時に本来のチームをここへ退避し、戦闘画面を出る時に戻す。
   let makerSavedTeam = null;
@@ -18,12 +18,15 @@
     if (name === 'mycharacters') renderMyCharacters();
     if (name === 'gacha') renderGacha();
     if (name === 'chipforge') renderChipForge();
+    if (name === 'medal') renderMedalExchange();
+    if (name === 'missions') renderMissions();
+    if (name === 'formation') renderFormationMissionBadge();
     if (name === 'category') renderCategorySelect();
     if (name === 'formation') renderFormation();
     if (name === 'stage') renderStageSelect();
     if (name === 'battle') resize();
     if (options.focus !== false) {
-      const target = { mycharacters: $('mycharacters-heading'), gacha: $('gacha-heading'), chipforge: $('chipforge-heading'), title: $('title-start'), category: $('category-heading'), formation: $('formation-heading'), stage: $('stage-heading'), battle: canvas, maker: $('maker-heading') }[name];
+      const target = { mycharacters: $('mycharacters-heading'), gacha: $('gacha-heading'), chipforge: $('chipforge-heading'), medal: $('medal-heading'), missions: $('missions-heading'), title: $('title-start'), category: $('category-heading'), formation: $('formation-heading'), stage: $('stage-heading'), battle: canvas, maker: $('maker-heading') }[name];
       if (target) target.focus({ preventScroll: true });
     }
     if (options.scroll !== false) window.scrollTo(0, 0);
@@ -97,17 +100,20 @@
 
   const rosterFilters={shot:'',style:'',ability:'',ability2:'',ability3:'',friendship:''};
   function filteredCharacters(){return CHARACTERS.filter(c=>(!rosterFilters.shot||c.shotType===rosterFilters.shot)&&(!rosterFilters.style||c.battleStyle===rosterFilters.style)&&['ability','ability2','ability3'].every(key=>!rosterFilters[key]||c.abilities.some(id=>baseAbilityId(id)===rosterFilters[key]))&&(!rosterFilters.friendship||[c.friendship,c.secondary].some(f=>f?.kind===rosterFilters.friendship))).map((c,i)=>({c,i,g:rosterGroup(c)})).sort((a,b)=>a.g-b.g||a.i-b.i).map(x=>x.c);}
-  // 編成画面のキャラ一覧の並び：通常 → ガチャ → チップ交換 → アルティメット → マイキャラ（各グループ内は元の順番）。v16 / v18 / v26
-  // アルティメットの中は EX報酬 → スペシャルステージ報酬 → ディープ報酬 → ガチャ → チップ交換 の順（v26）。
+  // 編成画面のキャラ一覧の並び：通常 → ガチャ → チップ交換 → メダル交換 → アルティメット → マイキャラ（各グループ内は元の順番）。v16 / v18 / v26 / v34
+  // アルティメットの中は EX報酬 → スペシャルステージ報酬 → ディープ報酬 → ガチャ → チップ交換 → メダル交換 の順（v26 / v34）。
   function rosterGroup(c){
     if(MY_CHARACTER_IDS.includes(c.id))return 9;
     if(isUltimateCharacter(c.id)){
       const unlock=CHARACTER_UNLOCKS[c.id]||'';
-      return isChipExchangeCharacter(c.id)?7.4:isGachaCharacter(c.id)?7.3:unlock.endsWith('-EX')?7:unlock.startsWith('S-')?7.1:STAGE_BY_ID[unlock]?.category==='deep'?7.2:7.5;
+      return isMedalExchangeCharacter(c.id)?7.45:isChipExchangeCharacter(c.id)?7.4:isGachaCharacter(c.id)?7.3:unlock.endsWith('-EX')?7:unlock.startsWith('S-')?7.1:STAGE_BY_ID[unlock]?.category==='deep'?7.2:7.5;
     }
-    return isChipExchangeCharacter(c.id)?2:isGachaCharacter(c.id)?1:0;
+    return isMedalExchangeCharacter(c.id)?3:isChipExchangeCharacter(c.id)?2:isGachaCharacter(c.id)?1:0;
   }
-  const sourceBadgeHTML=id=>isGachaCharacter(id)?'<b class="gacha-badge">GACHA</b>':isChipExchangeCharacter(id)?'<b class="gacha-badge">CHIP</b>':'';
+  // 入手方法のバッジ：GACHA（青）／ CHIP（緑・v34）／ MEDAL（紫・v34）
+  const sourceBadgeHTML=id=>isGachaCharacter(id)?'<b class="gacha-badge">GACHA</b>':isChipExchangeCharacter(id)?'<b class="gacha-badge chip-badge">CHIP</b>':isMedalExchangeCharacter(id)?'<b class="gacha-badge medal-badge">MEDAL</b>':'';
+  // 編成画面の「ミッション」ボタン：受け取れる報酬の件数を表示（v34）
+  function renderFormationMissionBadge(){const n=pendingMissionCount(),b=$('formation-missions');if(b)b.textContent='ミッション'+(n?'（'+n+'）':'');}
   const baseAbilityId=id=>Object.keys(SUPER_ANTI).find(base=>SUPER_ANTI[base]===id)||id.replace(/(EL|M|L)$/,suffix=>ABILITIES[id.slice(0,-suffix.length)]?'':suffix);
   const filterAbilityName=id=>SUPER_ANTI[id]?ABILITIES[id][0]+'/'+ABILITIES[SUPER_ANTI[id]][0]:[ABILITIES[id][0],...['M','L','EL'].filter(rank=>ABILITIES[id+rank])].join('/');
   const abilityIds=[...new Set(CHARACTERS.flatMap(c=>c.abilities).map(baseAbilityId))].sort((a,b)=>filterAbilityName(a).localeCompare(filterAbilityName(b),'ja')); 
@@ -190,7 +196,7 @@
   }
 
   function toggleMember(id) {
-    if (!isCharacterUnlocked(id)) { setFormationNote(isChipExchangeCharacter(id) ? "チップ生成画面でチップの欠片"+CHIP_EXCHANGE_COSTS[id]+"個と交換すると編成できます。" : isGachaCharacter(id) ? "ガチャで入手すると編成できます。" : CHARACTER_UNLOCKS[id] + "クリアで解放されます。"); return; }
+    if (!isCharacterUnlocked(id)) { setFormationNote(isMedalExchangeCharacter(id) ? "メダル交換画面でメダル"+MEDAL_EXCHANGE_COSTS[id]+"枚と交換すると編成できます。" : isChipExchangeCharacter(id) ? "チップ生成画面でチップの欠片"+CHIP_EXCHANGE_COSTS[id]+"個と交換すると編成できます。" : isGachaCharacter(id) ? "ガチャで入手すると編成できます。" : CHARACTER_UNLOCKS[id] + "クリアで解放されます。"); return; }
     const index = team.indexOf(id);
     if (index >= 0) {
       team.splice(index, 1);
@@ -281,10 +287,13 @@
       `${groupHTML('reflect','反射')}${groupHTML('pierce','貫通')}`:
       '<span class="stage-recommendation-empty">全ギミック対応キャラなし</span>'}</div></div>`;
   };
+  const DIFFICULTY_STAR_POINTS='12.00,2.00 14.59,9.04 22.08,9.32 16.18,13.96 18.23,21.18 12.00,17.00 5.77,21.18 7.82,13.96 1.92,9.32 9.41,9.04';
   function stageDifficultyHTML(stage){
     const level=STAGE_DIFFICULTIES[stage.id];
-    if(!Number.isInteger(level)||level<1||level>6)return '<span class="stage-difficulty is-unset">難易度未設定</span>';
-    return '<span class="stage-difficulty difficulty-'+level+'" aria-label="難易度 '+level+' / 6">'+ '★'.repeat(level)+'</span>';
+    if(!Number.isInteger(level)||level<1||level>7)return '<span class="stage-difficulty is-unset">難易度未設定</span>';
+    // 難易度7（12/14 ユーザー指定）：黒枠の赤星。文字の影だと枠が太くにじむので、星を1つずつ SVG で描く
+    const stars=level===7?('<svg class="difficulty-star" viewBox="0 0 24 24" aria-hidden="true"><polygon points="'+DIFFICULTY_STAR_POINTS+'"/></svg>').repeat(level):'★'.repeat(level);
+    return '<span class="stage-difficulty difficulty-'+level+'" aria-label="難易度 '+level+' / 7">'+stars+'</span>';
   }
   function renderStageSelect() {
     if (!STAGE_BY_ID[selectedStageId]) selectedStageId = STAGES[0].id;

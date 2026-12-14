@@ -1,6 +1,6 @@
 'use strict';
 // 友情コンボ（追加分）。旧 friendship-ex.js / friendship-ex2.js / friendship-ex3.js を1つにまとめたファイル（v17）。
-// これから新しく作る友情コンボはこのファイルに追加する。基本の仕組みは friendship.js（spawnNewFriendship / updateNewFriendship / drawNewFriendship）。
+// これまでの友情コンボ（(1)〜(9)）。v35 からは新しい友情コンボは js/friendship3.js に追加する（(10) 以降もそちら）。基本の仕組みは friendship.js（spawnNewFriendship / updateNewFriendship / drawNewFriendship）。
 // 定義（名前・説明）は data.js の FRIENDSHIP_KINDS、キャラへの割り当ては data.js の CHARACTERS / SECONDARIES。
 
 // ===========================================================================
@@ -2281,15 +2281,20 @@ updateNewFriendship=function(e,dt){
 const esDrawPrevious=drawNewFriendship;
 drawNewFriendship=function(e){
   if(e.type!=='energySpark')return esDrawPrevious(e);
-  const C=ENERGY_SPARK,frame=Math.floor(state.clock*24);
+  const C=ENERGY_SPARK;
+  energySparkFx(e,C.radius,e.phase==='charge'?Math.min(1,e.t/C.charge):Math.min(1,e.t/C.blast));
+};
+// エナジースパークの見た目（v33：アブソーブスパークでも使うため関数に分けた）。radius：放電の範囲、k：溜め（phase==='charge'）または放電（それ以外）の進み具合 0→1
+function energySparkFx(e,radius,k){
+  const frame=Math.floor(state.clock*24);
   ctx.save();ctx.beginPath();ctx.rect(FIELD.left,FIELD.top,FIELD.right-FIELD.left,FIELD.bottom-FIELD.top);ctx.clip();ctx.lineCap='round';ctx.lineJoin='round';
   if(e.phase==='charge'){
-    const k=Math.min(1,e.t/C.charge),R=18+k*34;
+    const R=18+k*34;
     // 範囲の予告（点線の円）
-    ctx.globalAlpha=.25+.25*k;ctx.strokeStyle=e.color;ctx.lineWidth=2;ctx.setLineDash([8,10]);ctx.beginPath();ctx.arc(e.x,e.y,C.radius,0,TAU);ctx.stroke();ctx.setLineDash([]);
+    ctx.globalAlpha=.25+.25*k;ctx.strokeStyle=e.color;ctx.lineWidth=2;ctx.setLineDash([8,10]);ctx.beginPath();ctx.arc(e.x,e.y,radius,0,TAU);ctx.stroke();ctx.setLineDash([]);
     // 集まってくる光の粒
     ctx.globalAlpha=1;ctx.fillStyle=e.color;
-    for(let i=0;i<14;i++){const a=e.seed+i*TAU/14+e.t*2.4,d=(1-((e.t*1.6+i/14)%1))*(C.radius*.55)+R;ctx.beginPath();ctx.arc(e.x+Math.cos(a)*d,e.y+Math.sin(a)*d,2.4,0,TAU);ctx.fill();}
+    for(let i=0;i<14;i++){const a=e.seed+i*TAU/14+e.t*2.4,d=(1-((e.t*1.6+i/14)%1))*(Math.min(radius,330)*.55)+R;ctx.beginPath();ctx.arc(e.x+Math.cos(a)*d,e.y+Math.sin(a)*d,2.4,0,TAU);ctx.fill();}
     // 光球
     const g=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,R*1.6);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.35,pfRgba(e.color,.7));g.addColorStop(1,pfRgba(e.color,0));
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(e.x,e.y,R*1.6,0,TAU);ctx.fill();
@@ -2299,7 +2304,7 @@ drawNewFriendship=function(e){
       for(let i=odd;i<6+Math.round(k*6);i+=2){const a=e.seed+i*1.9+frame*.7,b=a+.9+plasmaRand(frame+i)*1.2;addSparkBolt(e.x+Math.cos(a)*R,e.y+Math.sin(a)*R,e.x+Math.cos(b)*R*1.4,e.y+Math.sin(b)*R*1.4,5+k*4,frame*1.3+i*5.1);}
       ctx.stroke();}
   }else{
-    const p=Math.min(1,e.t/C.blast),alpha=1-p,R=C.radius;
+    const p=k,alpha=1-p,R=radius;
     // 白い閃光
     const g=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,R);g.addColorStop(0,'rgba(255,255,255,'+(.9*alpha)+')');g.addColorStop(.45,pfRgba(e.color,.45*alpha));g.addColorStop(1,pfRgba(e.color,0));
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(e.x,e.y,R*(.6+.4*Math.min(1,p*3)),0,TAU);ctx.fill();
@@ -2321,8 +2326,10 @@ drawNewFriendship=function(e){
 // ボムスロー：手番キャラが動いている間、発動キャラから手番キャラの今の位置へ interval 秒ごとにドロップボムを投げ続ける（最大 max 個）。
 //   ボムは既存のドロップボム（attacks.js の dropBomb：放物線で飛んで着地で爆発）をそのまま使う。
 const BOMB_THROW={interval:.45,max:12,radius:140,maxHits:3};
-// 全敵レーザー：画面上の全ての敵へ、それぞれの敵を通って壁まで届く貫通レーザーを放つ。ticks 回（gap 秒ごと）ダメージ。
-const ALL_LASER={width:20,ticks:3,gap:.12,life:.5};
+// 全敵レーザー：画面上の全ての敵へ、それぞれの敵を通って壁まで届く貫通レーザーを放つ。
+// 12/14 ユーザー指定（v35）：レーザーを太く（width 20→44）、通常のレーザー友情と同じように3回（volleys）撃つ。
+//   wait 秒の照準（細い点線）のあと interval 秒ごとに1回ずつ発射し、発射のたびに光って（flash）ダメージ。
+const ALL_LASER={width:44,volleys:3,wait:.15,interval:.17,fade:4};
 // 十字ウォールミサイル：上下左右の4方向へウォールミサイル（既存の trident の処理）。
 // グロウムーン：近くの敵（ボス・中ボスがいればボス）へ三日月形の貫通衝撃波を飛ばす。壁では反射。
 //   威力は1秒ごとに2倍（1→2→4→8→16→32倍、5秒で最大）。大きさも r0→r1 へ巨大化。同じ敵へは hitGap 秒に1回。life 秒で消える。
@@ -2349,7 +2356,7 @@ spawnNewFriendship=function(owner,f,carrier,damage){
     const targets=v19Living();
     if(!targets.length){showFriendshipActivation(owner.x,owner.y,e.color,FRIENDSHIP_KINDS.allLaser.label);return true;}
     e.beams=targets.map(t=>{const a=Math.atan2(t.y-owner.y,t.x-owner.x);return {to:rayEnd(owner.x,owner.y,Math.cos(a),Math.sin(a))};});
-    Object.assign(e,{ticks:0,wait:0});
+    Object.assign(e,{fired:0,wait:ALL_LASER.wait,flash:0});
   }else{
     const a=v19Angle(carrier); // 向きは発射時（手番キャラの停止後）に決め直す
     Object.assign(e,{waiting:true,vx:Math.cos(a),vy:Math.sin(a),t:0,wait:0,hits:new Map(),trail:[],trailWait:0,step:0,r:GROW_MOON.r0,mult:1,glints:[],glintWait:0});
@@ -2368,9 +2375,12 @@ updateNewFriendship=function(e,dt){
     tone(300,.05,'triangle',.015,0,500);return true;
   }
   if(e.type==='allLaser'){
+    e.flash=Math.max(0,e.flash-dt*ALL_LASER.fade);
+    if(e.fired>=ALL_LASER.volleys)return e.flash>0;
     e.wait-=dt;
-    if(e.ticks<ALL_LASER.ticks&&e.wait<=0){e.wait+=ALL_LASER.gap;e.ticks++;for(const b of e.beams)damageAlongSegment(e,b.to,ALL_LASER.width,e.damage,.4);tone(1100,.05,'sawtooth',.015,0,700);}
-    return e.age<ALL_LASER.life;
+    if(e.wait<=0){e.wait+=ALL_LASER.interval;e.fired++;e.flash=1;state.shake=Math.max(state.shake||0,1.5);
+      for(const b of e.beams)damageAlongSegment(e,b.to,ALL_LASER.width,e.damage,.4);tone(1180-e.fired*90,.07,'sawtooth',.016,0,700);}
+    return true;
   }
   // グロウムーン
   // チャージ（音波砲・レールガンと同じく、発動した時点から）：威力は1秒ごとに2倍、大きさも時間で大きくなる。発射後も5秒までは育ち続ける
@@ -2461,13 +2471,17 @@ drawNewFriendship=function(e){
   if(!V26D_KINDS.includes(e.type))return v26dDrawPrevious(e);
   if(e.type==='bombThrow')return; // 投げたボムは dropBomb として描かれる
   if(e.type==='allLaser'){
-    const p=Math.min(1,e.age/ALL_LASER.life),alpha=1-p*p;
+    // 通常のレーザー友情（rendering.js の laser）と同じ描き方：発射前は細い点線、発射のたびに太く光ってから細くなる（3回）
+    const W=ALL_LASER.width,f=e.flash||0;
     ctx.save();ctx.lineCap='round';
     for(const b of e.beams){
-      ctx.globalAlpha=alpha*.45;ctx.strokeStyle=e.color;ctx.lineWidth=ALL_LASER.width*(1.6-p*.6);ctx.shadowColor=e.color;ctx.shadowBlur=16;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(b.to.x,b.to.y);ctx.stroke();
-      ctx.globalAlpha=alpha;ctx.shadowBlur=0;ctx.strokeStyle='#ffffff';ctx.lineWidth=ALL_LASER.width*.35;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(b.to.x,b.to.y);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(b.to.x,b.to.y);
+      if(!e.fired){ctx.globalAlpha=.4+Math.sin(e.age*40)*.12;ctx.strokeStyle=e.color;ctx.lineWidth=1.5;ctx.setLineDash([6,8]);ctx.stroke();ctx.setLineDash([]);continue;}
+      const fading=e.fired>=ALL_LASER.volleys?f:1; // 3回目の後は消えていく
+      ctx.globalAlpha=(.28+f*.72)*fading;ctx.strokeStyle=e.color;ctx.shadowColor=e.color;ctx.shadowBlur=16;ctx.lineWidth=W*(.45+.55*f);ctx.stroke();
+      ctx.shadowBlur=0;ctx.strokeStyle='#ffffff';ctx.lineWidth=W*.3*(.4+.6*f);ctx.stroke();
     }
-    ctx.globalAlpha=alpha;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(e.x,e.y,14*(1-p)+4,0,TAU);ctx.fill();
+    if(e.fired){ctx.globalAlpha=.4+f*.6;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(e.x,e.y,6+f*14,0,TAU);ctx.fill();}
     ctx.restore();return;
   }
   ctx.save();drawGrowMoon(e);ctx.restore();
@@ -2771,3 +2785,5 @@ drawNewFriendship=function(e){
   if(e.type!=='glitterBall')return v26nDrawPrevious(e);
   ctx.save();drawGlitterBall(e);ctx.restore();
 };
+
+// (10) v33 以降の友情コンボ（ハイエナジーサークル〜）は js/friendship3.js へ移動（v35・12/14 ユーザー指定）。新しい友情コンボは friendship3.js に追加する。

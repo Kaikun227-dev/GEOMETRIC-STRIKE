@@ -13,7 +13,6 @@ const special1Layouts=[
 ];
 const special1Point=([x,y])=>[28+x*.94,28+y*.90];
 const stageS1={id:'S-1',category:'special',name:'反転する連撃の深淵',enemyTouchMultiplier:3,directMultiplier:20,weakMultiplier:12,
- hint:'異なる敵に触れるたび直殴り攻撃力が+300％ずつ加算（1体で4倍、2体で7倍）。青い敵と紫の敵の反撃で弱点がON／OFF反転する。緑の敵は中ボス・ボスとHP共有。黄色の星型敵と紫の敵も倒せる。蘇生役は4ターンごとに雑魚・共有敵・制限敵を蘇生。ボス3は紫の敵を全て倒すと姿を現す。',
  waves:special1Layouts.map((a,i)=>{
   const target=a.mid?'mid':'boss',toggle=[{type:'toggleWeak',targets:'all'}];
   const weak=(on,external=false,angle=0)=>{const point={internal:!external,angle,radius:16};return {toggleWeakPoint:point,weakEnabled:!!on,...(on?{weakPoint:{...point}}:{})};};
@@ -66,7 +65,6 @@ const special2Layouts=[
  {name:'噴炎王・終焉の炉',boss:[290,665,230],pink:[],purple:[[177,303,135],[417,303,135]],blue:[],gold:[],gray:[[297,122],[80,535],[520,535]],dark:[],reserveBlue:[[54,237],[547,237]],reserveDark:[[297,43,190],[302,507,190]]}
 ];
 const stageS2={id:'S-2',category:'special',name:'蒼炎に繋がれた星炉',allyTouchMultiplier:20,directMultiplier:10,weakMultiplier:15,
- hint:'味方に一度触れるとそのターンの直殴りが20倍。水色枠の敵に触れるとリンクし、ダメージをリンク中の敵に均等分配する。青い敵の赤い収束弱点は50倍。青い予告円は次の手番終了時に噴火（15000ダメージ）するので範囲外で停止しよう。黄色は硬化100000。ボス2・3は黄色／グレーの敵全滅で出現する。',
  waves:special2Layouts.map((a,i)=>{
   const enemies=[],reserves=[],pinkKeys=[],purpleKeys=a.purple.map((_,j)=>'purple-'+j);
   const mob=(key,p,hp,extra={})=>c8Mob(key,0,...special1Point(p),hp,{r:43,shape:'polygon',sides:6,tint:'#e68288',weakEnabled:false,damageLink:true,...(p[2]?{gravity:p[2]*.94}:{}),attacks:[c7Attack('homing',{count:4,mult:.17,countdown:1,interval:2})],...extra});
@@ -151,7 +149,6 @@ const S3_ATTACKS=[
 const S3_RAMPAGE={mid:c7Attack('rampage',{count:10,gap:.085,countdown:2,interval:3}),boss:c7Attack('rampage',{count:20,gap:.045,countdown:2,interval:3})};
 const stageS3={id:'S-3',category:'special',name:'射出する撃種の迷宮',directMultiplier:10,
  gimmickOrder:['ダメージウォール','ワープ','反射制限','貫通制限','ランチャーパネル','撃種加速パネル','撃種変化パネル','HP共有','防御ダウン（3倍）','直殴り倍率アップ（5倍）'],
- hint:'ランチャーパネル初登場：踏んだキャラは停止後に最後に踏んだランチャーパネルへ移動し、次のターン手番キャラと同時に反対方向へ発射される（1回だけ）。発射されたキャラも友情を発動でき、パネルを踏め、敵を殴れる。紫の敵は2ターンごとに制限敵を含む他の敵を2体蘇生。緑のHP共有敵を全て倒すとクロスドクロでボスの防御が3倍ダウン。ボス2は紫の蘇生敵を全て倒しても同じ防御ダウンが発動する。水色＝反射制限、灰色＝貫通制限。中ボス・ボスはランページ（周囲64方向のいずれかへ反射しない極太レーザーを順に放つ。中ボス10本・ボス20本）を使う。ダメージウォール4面・直殴り倍率5倍。',
  waves:special3Layouts.map((a,i)=>{
   const P=(p,r=0)=>s3Point(a.box,p,r);
   const enemies=[],shareKeys=a.share.map((_,j)=>'share-'+j),reviveKeys=a.revive.map((_,j)=>'revive-'+j),target=a.mid?'mid':a.boss?'boss':null;
@@ -178,7 +175,7 @@ const stageS3={id:'S-3',category:'special',name:'射出する撃種の迷宮',di
   const panel=(list,extra={})=>list.map(p=>{const [x,y]=P(p,27);return {x,y,r:27,...extra};});
   const warps=a.warp.map(pair=>pair.map(p=>P(p,22)));
   return {name:a.name,step:'SPECIAL / '+(i+1),...(a.boss?{bossPhase:i-4}:{}),enemies,crossSkulls,
-   gimmicks:{walls:['top','right','bottom','left'].map(s=>c6Wall(s,600)),warps:c7Warps(...warps),
+   gimmicks:{walls:['top','right','bottom','left'].map(s=>c6Wall(s)),warps:c7Warps(...warps),
     typeBoosts:[...panel(a.red,{color:'red'}),...panel(a.blue,{color:'blue'})],
     ...(a.launch.length?{launchers:panel(a.launch)}:{}),...(a.type.length?{typePanels:panel(a.type)}:{})}};
  })};
@@ -248,7 +245,6 @@ const S4_CONVERGE=angles=>({weakEnabled:true,convergenceWeak:{angles,startLevel:
 const S4_STEALTH_AREAS=[2,5],S4_START_STEALTH_AREAS=[6,7]; // 道中3・ボス1＝紫が毎ターン透明化、ボス2・3＝最初から透明
 const stageS4={id:'S-4',category:'special',name:'迸る火花の回廊',directMultiplier:20,sparkMultipliers:[2,4,8,24,72],
  gimmickOrder:['ウィンド','減速床','ブロック','スパークウォール','スパークコンテナ','収束弱点','防御ダウン（5倍）','直殴り倍率アップ（20倍）'],
- hint:'スパークウォール・スパークコンテナ初登場：壁に触れた回数でレベルが上がり（0／1／2／3／4回で攻撃力の2／4／8／24／72倍。直殴り倍率20倍も乗る）、水色の壁やコンテナに触れると爆発する。爆発するとレベルは最初に戻り、同じ壁・コンテナはそのショット中は1回だけ。青い敵は毎ターン、中ボス・ボスは2ターンごとに毒霧（倒せない青い敵は他の敵が全滅すると撤退）。黄色の敵は収束弱点（橙×3・赤×50）で硬化（40,000,000以下のダメージは1）。紫の敵は2ターンごとに他の敵を2体蘇生（黄色は蘇生しない）。紫の敵（いなければ黄色の敵）を全て倒すと中ボス・ボスが姿を現し、防御が5倍ダウン。中ボス・ボスは4ターンごとに移動。直殴り倍率20倍。',
  waves:special4Layouts.map((a,i)=>{
   const P=(p,r=0)=>s4Point(i,p,r),enemies=[],target=a.mid?'mid':a.boss?'boss':null;
   const angleOf=(center,p)=>{const c=P(center),w=P(p);return Math.atan2(w[1]-c[1],w[0]-c[0]);};
@@ -286,3 +282,135 @@ const stageS4={id:'S-4',category:'special',name:'迸る火花の回廊',directMu
     ...(a.blocks.length?{blocks:a.blocks.map(([l,t,r,b])=>{const [x0,y0]=P([l,t]),[x1,y1]=P([r,b]);return {x:x0,y:y0,w:x1-x0,h:y1-y0};})}:{})}};
  })};
 STAGES.push(stageS4);STAGE_BY_ID[stageS4.id]=stageS4;
+
+
+// ===========================================================================
+// スペシャル S-5（12/13・ユーザーの設計図8エリア）
+// ===========================================================================
+// ギミック：ダメージウォール（4面）・重力バリア・フレアピラー（赤文字）＋反撃モード・パワースイッチ（50）・剣持ち敵（50）・フォトンコンテナ・透明パネル・
+//   ランチャーパネル・撃種変化パネル・加速パネル・防御アップ／ダウン（5）・直殴り倍率アップ（30）・フォトン倍率アップ（10）。
+// 座標はユーザーの設計図（画像のピクセル座標）をそのまま書き、各エリアの枠（S5_BOX）から盤面へ換算する（S-3・S-4 と同じ方式）。
+// 敵の仕様（ユーザー指定）：制限敵・剣持ち敵以外は全て四角。蘇生敵（薄紫）は2ターンごとに他の蘇生敵を1体蘇生。
+//   灰色＝貫通制限（標準の c7Restrict）/ 水色の大きな円＝その敵の重力バリア / 黄色の丸＝弱点（中央＝内部弱点。2か所はターンごとに交互）/ 枠付き＝開幕時に透明
+//   青（#2e75b6）＝道中2は反撃モードの敵、道中3・ボス3はフレアピラーの敵（どちらも倒せず、他の敵が全滅すると撤退）
+// 雑魚敵のHPはエリアごとに設定する（ユーザー指定・S-5のみ）：各エリアの hp:{種類:HP} を書き換える。中ボス・ボスのHPも同じ hp に置いた。HP は仮の値。
+const S5_BOX=[[11,12,586,750],[759,12,585,750],[14,7,586,750],[762,7,585,750],[5,12,586,750],[753,12,586,750],[13,10,586,750],[761,10,585,750]];
+const s5Point=(i,[x,y],r=0)=>{const [bx,by,bw,bh]=S5_BOX[i];return [clamp(28+(x-bx)/bw*564,28+r,592-r),clamp(28+(y-by)/bh*684,28+r,712-r)];};
+// 各エリアの配置。敵は [x,y,重力バリアの半径(盤面px・0でなし),開幕透明(1)]。
+// revive=蘇生敵 / restrict=貫通制限 / red=通常の雑魚 / counter=反撃モードの青 / flare=フレアピラーの青 / sword=剣持ち敵
+// orange=[x,y,弱点x,弱点y,重力] / dpurple・yellow・summoner＝オレンジを全て倒すと召喚される（道中5）
+// mid／boss={at,weak:[弱点の位置…]|internal,grav,move?(移動先),hide?(開幕透明),skullWeak?(蘇生敵全滅で弱点付与)}
+// containers=[x,y,回数]（フォトンコンテナ）/ switches=パワースイッチ（数字1＝1回触れると点灯）/ trans=透明パネル / launch=ランチャーパネル / types=撃種変化パネル / boosts=加速パネル
+const special5Layouts=[
+ {name:'光子の重力檻',hp:{revive:500000,restrict:200000},
+  revive:[[304,134,104],[56,271,104],[551,270,104],[304,401,104]],restrict:[[57,54],[552,54],[176,338],[441,338]],
+  containers:[[304,270,2],[304,521,2]]},
+ {name:'反撃の双重力',hp:{red:2000000,mid:10000000},
+  counter:[[1043,87,210],[1053,686,210]],red:[[1237,226],[856,565]],mid:{at:[1043,387],internal:true},
+  types:[[846,198],[1239,594]]},
+ {name:'灼柱と点灯の路',hp:{red:6000000,restrict:200000,mid:60000000},
+  red:[[169,57,104],[60,155,104],[441,392],[276,639,104]],restrict:[[86,358],[192,424],[303,493]],flare:[[60,716]],
+  mid:{at:[434,167],weak:[[534,170],[438,268]],grav:190,move:[437,601]},switches:[[158,536]]},
+ {name:'剣と透明の回廊',hp:{red:6000000,mid:60000000},
+  red:[[1301,184,104,1],[1214,404],[1301,606,104,1]],sword:[[950,85,104],[808,627,0,1]],
+  mid:{at:[928,397],weak:[[830,401],[1026,401]],grav:196,hide:1},
+  trans:[[837,68],[1090,404],[968,696]],types:[[1153,101],[794,402],[1207,693]],boosts:[[1308,404]]},
+ {name:'射出と攻防の陣',hp:{restrict:200000,orange:1000000,dpurple:60000,yellow:60000,mid:30000000},
+  restrict:[[298,256],[240,355],[353,355]],orange:[[79,357,158,356,158],[516,357,438,356,158]],dpurple:[[51,228]],yellow:[[545,233]],summoner:[561,721],
+  mid:{at:[290,582],weak:[[289,675]]},launch:[[290,76],[290,733]],boosts:[[295,440]]},
+ {name:'引力王・蘇生の環',hp:{revive:300000,restrict:200000,boss:6000000},
+  revive:[[799,76,104],[898,523,104],[984,604,104],[1294,720,104]],restrict:[[1122,329],[804,418],[1105,718]],
+  boss:{at:[1246,146],weak:[[1150,169],[1245,262]],grav:200,skullWeak:true},containers:[[895,612,4]]},
+ {name:'引力王・二重の点灯',hp:{red:8000000,boss:150000000},
+  red:[[458,62],[366,156],[550,156],[460,254],[151,533],[59,624],[243,624],[148,716]],
+  boss:{at:[120,149],internal:true,grav:200,move:[462,618]},
+  switches:[[410,360],[175,395]],launch:[[458,156],[150,625]],types:[[292,375]],boosts:[[296,39],[292,731]]},
+ {name:'引力王・透明の終局',hp:{revive:200000,boss:40000000},
+  revive:[[1235,71,104,1],[1235,226,104,1],[980,435,104],[1145,433,104]],
+  boss:{at:[923,598],weak:[[829,598],[921,690]],hide:1},reserveFlare:[[1300,717]],
+  trans:[[1235,147],[1063,433],[794,605],[921,735]]}
+];
+const S5_SQUARE={shape:'square',sides:4};
+const S5_MID_R=104; // 中ボス・ボスの大きさ（12/13 ユーザー指定で中ボス84→104、ボス88→104。中心は設計図の円の中心、壁際では盤面内に収まるよう寄せる）
+// 雑魚の攻撃（並び順でずらして変化をつける。弾数多め）
+const S5_MOB_ATTACKS=[
+ c7Attack('homing',{count:6,mult:.16,countdown:1,interval:2}),c7Attack('spread',{ways:12,volleys:2,mult:.13,countdown:2,interval:2}),
+ c7Attack('pierce',{count:5,mult:.16,countdown:2,interval:3}),c7Attack('meteor',{count:3,mult:.17,countdown:1,interval:3}),
+ c7Attack('reflectLaser',{bounces:2,mult:.17,countdown:2,interval:3}),c7Attack('wayLaser',{count:8,mult:.13,countdown:1,interval:3}),
+ c7Attack('dropBomb',{count:3,radius:100,mult:.17,countdown:2,interval:3}),c7Attack('reflectCross',{bounces:2,mult:.15,countdown:1,interval:2})
+];
+const s5MobAttack=n=>S5_MOB_ATTACKS[n%S5_MOB_ATTACKS.length];
+// フレアピラー：3ターンごと（初手は1ターン）に1本、キャラの位置へ。範囲は少し大きめ（160。第16層などの「中ぐらい」は125）
+const S5_FLARE={kind:'flarePillar',count:1,aimed:1,radius:160,pillarCount:1,flareDamage:2000,countdown:1,interval:3};
+// 中ボス・ボスの攻撃は移動を含めて必ず4つ（エリアごとに変える）
+const S5_MID_ATTACKS={
+ 1:[c7Attack('homing',{count:10,mult:.17,countdown:1,interval:2}),c7Attack('wayLaser',{count:12,hits:2,width:24,mult:.14,countdown:2,interval:3}),c7Attack('dropBomb',{count:4,radius:110,mult:.18,countdown:3,interval:3}),c7Attack('crossLaser',{bounces:2,mult:.18,countdown:2,interval:2})],
+ 2:[c7Attack('spread',{ways:16,volleys:2,mult:.13,countdown:1,interval:2}),c7Attack('reflectLaser',{bounces:3,mult:.18,countdown:2,interval:3}),c7Attack('meteor',{count:5,mult:.18,countdown:3,interval:3})], // ＋移動（4ターンごと）
+ 3:[c7Attack('pierce',{count:10,mult:.15,countdown:1,interval:2}),c7Attack('reflectCross',{bounces:3,mult:.16,countdown:2,interval:3}),c7Attack('poisonSpread',{ways:16,volleys:2,mult:.12,countdown:3,interval:3}),c7Attack('plusLaser',{hits:3,mult:.18,countdown:2,interval:2})],
+ 4:[c7Attack('meteor',{count:4,mult:.18,countdown:1,interval:3}),c7Attack('homing',{count:12,mult:.16,countdown:2,interval:2}),c7Attack('explosion',{radius:180,maxHits:3,mult:.2,countdown:3,interval:3}),c7Attack('wayLaser',{count:16,hits:2,width:24,mult:.13,countdown:2,interval:3})]
+};
+const S5_BOSS_ATTACKS={
+ 5:[c7Attack('spiralRay',{count:12,countdown:1,interval:3}),c7Attack('meteor',{count:6,mult:.19,countdown:2,interval:2}),c7Attack('reflectLaser',{bounces:3,mult:.19,countdown:3,interval:3}),c7Attack('dropBomb',{count:5,radius:110,mult:.18,countdown:2,interval:3})],
+ 6:[c7Attack('spiralRay',{count:12,countdown:1,interval:2}),c7Attack('homing',{count:14,mult:.16,countdown:2,interval:3}),c7Attack('spread',{ways:24,volleys:2,mult:.12,countdown:2,interval:2})], // ＋移動（3ターンごと）
+ 7:[c7Attack('spiralRay',{count:12,countdown:1,interval:2}),c7Attack('poisonBomb',{mult:.19,radius:220,maxHits:2,countdown:2,interval:3}),c7Attack('wayLaser',{count:20,hits:2,width:24,mult:.13,countdown:3,interval:3}),c7Attack('pierce',{count:14,mult:.14,countdown:2,interval:2})]
+};
+const stageS5={id:'S-5',category:'special',name:'重力と剣光の聖域',directMultiplier:30,photonMultiplier:10,switchMultiplier:50,
+ hideGimmicks:['パワースイッチ'],
+ gimmickOrder:['ダメージウォール','重力バリア','フレアピラー','貫通制限','反撃モード','パワースイッチ（50倍）','剣持ち敵（50倍）','フォトンコンテナ','透明パネル','ランチャーパネル','撃種変化パネル','加速パネル','防御アップ（5倍）','防御ダウン（5倍）','直殴り倍率アップ（30倍）','フォトン倍率アップ（10倍）'],
+ waves:special5Layouts.map((a,i)=>{
+  const P=(p,r=0)=>s5Point(i,p,r),hp=a.hp||{},enemies=[],reserves=[],target=a.mid?'mid':a.boss?'boss':null;
+  const angleOf=(center,p)=>{const c=P(center),w=P(p);return Math.atan2(w[1]-c[1],w[0]-c[0]);};
+  const opt=(grav,hide)=>({...(grav?{gravity:grav}:{}),...(hide?{startTransparent:true}:{})});
+  const mob=(key,n,[x,y,grav,hide],hpValue,extra={})=>c8Mob(key,n,...P([x,y],42),hpValue,{...S5_SQUARE,r:42,weakEnabled:false,attacks:[s5MobAttack(n)],...opt(grav,hide),...extra});
+  const list=k=>a[k]||[],keys=(k,prefix)=>list(k).map((_,j)=>prefix+'-'+j);
+  const reviveKeys=keys('revive','revive'),redKeys=keys('red','red');
+  // 蘇生敵：2ターンごとに他の蘇生敵を1体蘇生
+  enemies.push(...list('revive').map((p,j)=>mob(reviveKeys[j],i+j,p,hp.revive,{tint:'#c39af5',
+   ...(a.boss?.skullWeak||list('reserveFlare').length?{crossSkull:a.boss?.skullWeak?'s5Weak':'s5Defense'}:{}),
+   attacks:[{kind:'revive',targets:reviveKeys.filter(k=>k!==reviveKeys[j]),limit:1,countdown:2,interval:2},s5MobAttack(i+j+3)]})));
+  // 貫通制限（灰色）：標準の c7Restrict。制限敵自身の蘇生は外す
+  enemies.push(...list('restrict').map(([x,y],j)=>{const e=c7Restrict('restrict-'+j,'pierce',i+j,...P([x,y],38),[],hp.restrict);return {...e,attacks:e.attacks.filter(q=>q.kind!=='revive')};}));
+  // 通常の雑魚。道中2は内部弱点つき（反撃モードの青が毎ターン消し、反撃で付け直す）
+  const counterArea=list('counter').length>0;
+  enemies.push(...list('red').map((p,j)=>mob(redKeys[j],i+j,p,hp.red,{tint:'#ef7b7f',...(counterArea?{weakEnabled:true,internalWeak:true,weakRadius:13}:{})})));
+  // 剣持ち敵（50倍）：丸。ダメージを受けず、他の敵が全滅すると撤退
+  enemies.push(...list('sword').map(([x,y,grav,hide],j)=>c8Mob('sword-'+j,j,...P([x,y],42),1000000000,{shape:'circle',r:42,tint:'#f2b51d',weakEnabled:false,sword:50,retreatWhenAlone:true,
+   attacks:[c7Attack(j%2?'spread':'homing',j%2?{ways:10,volleys:1,mult:.13,countdown:2,interval:3}:{count:4,mult:.15,countdown:2,interval:3})],...opt(grav,hide)})));
+  // 反撃モードの青（道中2）：被弾で他の敵へ内部弱点付与＋フォトン10個散布。毎ターン他の敵の弱点を消す
+  const weakTargets=[...redKeys,...(target?[target]:[])];
+  enemies.push(...list('counter').map(([x,y,grav],j)=>mob('counter-'+j,j,[x,y,grav],1e12,{tint:'#2e75b6',cannotBeDefeated:true,retreatWhenAlone:true,
+   counterEffects:[{type:'grantWeak',targets:weakTargets,internal:true,radius:13},{type:'photons',count:10}],
+   attacks:[{kind:'effect',countdown:1,interval:1,effects:[{type:'removeWeak',targets:weakTargets}]},c7Attack(j?'pierce':'spread',j?{count:6,mult:.15,countdown:2,interval:2}:{ways:12,volleys:2,mult:.13,countdown:2,interval:2})]})));
+  // フレアピラーの青（道中3・ボス3）：倒せず、他の敵が全滅すると撤退
+  const flare=(p,j)=>mob('flare-'+j,j,p,1e12,{tint:'#2e75b6',cannotBeDefeated:true,retreatWhenAlone:true,attacks:[S5_FLARE,c7Attack('homing',{count:4,mult:.15,countdown:2,interval:2})]});
+  enemies.push(...list('flare').map(flare));reserves.push(...list('reserveFlare').map(flare));
+  // 道中5：オレンジ（外側の弱点）を全て倒すと、クロスドクロで紫（防御アップ）・黄色（防御ダウン）・召喚敵を召喚（12/13 ユーザー指定）。召喚敵は毎ターン紫と黄色を蘇生
+  const summonKeys=[...keys('dpurple','dpurple'),...keys('yellow','yellow'),...(a.summoner?['summoner']:[])];
+  enemies.push(...list('orange').map(([x,y,wx,wy,grav],j)=>{const angle=angleOf([x,y],[wx,wy]);
+   return c8Mob('orange-'+j,j,...P([x,y],70),hp.orange,{...S5_SQUARE,r:70,tint:'#ed7d31',gravity:grav,weakEnabled:true,weakPoint:{angle,radius:15},crossSkull:'s5Summon',
+    attacks:[c7Attack(j?'wayLaser':'reflectCross',j?{count:10,mult:.14,countdown:1,interval:2}:{bounces:2,mult:.16,countdown:1,interval:2}),c7Attack(j?'meteor':'homing',j?{count:4,mult:.17,countdown:2,interval:3}:{count:6,mult:.16,countdown:2,interval:3})]});}));
+  const skullMob=(key,n,[x,y],tint,type)=>({...mob(key,n,[x,y],hp[key.split('-')[0]],{r:36,tint,retreatWhenAlone:true,skullEffects:[{type,targets:[target],multiplier:5,notOnRetreat:true}]}),r:36});
+  reserves.push(...list('dpurple').map((p,j)=>skullMob('dpurple-'+j,j+1,p,'#7030a0','defenseUp')),...list('yellow').map((p,j)=>skullMob('yellow-'+j,j+2,p,'#f2cf1d','defenseDown')));
+  if(a.summoner)reserves.push(c8Mob('summoner',0,...P(a.summoner,18),1e12,{...S5_SQUARE,r:18,tint:'#c7ae31',weakEnabled:false,summoner:true,retreatWhenAlone:true,
+   attacks:[{kind:'revive',targets:summonKeys.filter(k=>k!=='summoner'),countdown:1,interval:1}]}));
+  // 中ボス・ボス
+  const moveTo=(b,r,turns)=>b.move?[{kind:'move',path:[{x:P(b.move,r)[0],y:P(b.move,r)[1]}],countdown:turns,interval:turns}]:[];
+  const weakOf=(b,r)=>b.internal?{weakEnabled:true,internalWeak:true,weakRadius:16}:b.skullWeak?{weakEnabled:false}:
+   (()=>{const angles=b.weak.map(w=>angleOf(b.at,w));return {weakEnabled:true,weakAngles:angles,weakPoint:{angle:angles[0],radius:15}};})();
+  if(a.mid){const angles=a.mid.internal?[0]:a.mid.weak.map(w=>angleOf(a.mid.at,w));
+   enemies.push(c7Mid('mid',...P(a.mid.at,S5_MID_R),hp.mid,angles,[...S5_MID_ATTACKS[i],...moveTo(a.mid,S5_MID_R,4)],{...S5_SQUARE,r:S5_MID_R,tint:'#4472c4',...weakOf(a.mid,S5_MID_R),...opt(a.mid.grav,a.mid.hide)}));}
+  if(a.boss)enemies.push(c7Boss('引力王',...P(a.boss.at,S5_MID_R),hp.boss,'#bf9000',[...S5_BOSS_ATTACKS[i],...moveTo(a.boss,S5_MID_R,3)],{...S5_SQUARE,r:S5_MID_R,...weakOf(a.boss,S5_MID_R),...opt(a.boss.grav,a.boss.hide)}));
+  // クロスドクロ：道中5＝オレンジを全て倒すと紫・黄色・召喚敵を召喚。ボス1＝蘇生敵を全て倒すとボスに弱点付与（2か所は交互）。ボス3＝蘇生敵を全て倒すとボスの防御5倍ダウン＆青（フレアピラー）を召喚
+  const crossSkulls=[];
+  if(a.boss?.skullWeak)crossSkulls.push({id:'s5Weak',members:reviveKeys,effects:[{type:'grantWeak',targets:['boss'],angles:a.boss.weak.map(w=>angleOf(a.boss.at,w)),radius:15}]});
+  if(list('orange').length)crossSkulls.push({id:'s5Summon',members:keys('orange','orange'),effects:[{type:'summon',keys:summonKeys}]});
+  if(list('reserveFlare').length)crossSkulls.push({id:'s5Defense',members:reviveKeys,effects:[{type:'defenseDown',targets:['boss'],multiplier:5},{type:'summon',keys:reserves.map(e=>e.key)}]});
+  const panel=(k,r=27)=>list(k).map(p=>{const [x,y]=P(p,r);return {x,y,r};});
+  return {name:a.name,step:'SPECIAL / '+(i+1),...(a.boss?{bossPhase:i-4}:{}),enemies,reserves,crossSkulls,
+   gimmicks:{walls:['top','right','bottom','left'].map(s=>c6Wall(s)),
+    ...(a.containers?{containers:a.containers.map(([x,y,n])=>{const [px,py]=P([x,y],33);return {x:px,y:py,r:33,n};})}:{}),
+    ...(a.switches?{powerSwitches:a.switches.map(p=>{const [x,y]=P(p,24);return {x,y,r:24,initial:1};})}:{}),
+    ...(a.trans?{transPanels:panel('trans')}:{}),...(a.launch?{launchers:panel('launch')}:{}),
+    ...(a.types?{typePanels:panel('types')}:{}),...(a.boosts?{boosts:panel('boosts')}:{})}};
+ })};
+STAGES.push(stageS5);STAGE_BY_ID[stageS5.id]=stageS5;

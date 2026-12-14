@@ -3,7 +3,7 @@
 // 全ステージ（stages.js・stage-sp.js・stage-ex.js）の読み込み後に読み込む。新しいステージを追加したら、ここに難易度（と画像）を書き足す。
 
 // ===== 難易度区分 =====
-// 難易度は1〜6。書いていないステージは「未設定」表示。各ステージの数値をここで編集する。
+// 難易度は1〜7。書いていないステージは「未設定」表示。各ステージの数値をここで編集する。
 const STAGE_DIFFICULTIES={
  // ノーマル（第1〜10章・各章EX）
  '1-1':1,'1-2':1,'1-3':1,'1-4':1,'1-5':1,'1-6':1,'1-EX':2,
@@ -17,10 +17,10 @@ const STAGE_DIFFICULTIES={
  '9-1':3,'9-2':4,'9-3':3,'9-4':6,'9-5':4,'9-6':5,'9-EX':6,
  '10-1':5,'10-2':5,'10-3':5,'10-4':6,'10-5':6,'10-6':6,'10-EX':6,
  // スペシャル（stage-sp.js）
- 'S-1':6,'S-2':6,'S-3':6,'S-4':6,
+ 'S-1':6,'S-2':7,'S-3':6,'S-4':7,'S-5':6,
  // ディープ（stage-ex.js。id は層番号）
  '1':3,'2':3,'3':3,'4':4,'5':3,'6':3,'7':3,'8':3,'9':3,'10':4,
- '11':4,'12':4,'13':4,'14':5,'15':5,'16':5,'17':4,'18':4
+ '11':4,'12':4,'13':4,'14':5,'15':5,'16':5,'17':4,'18':4,'19':4,'20':4
 };
 
 // ===== ボス・中ボスの画像差し替え =====
@@ -30,7 +30,8 @@ const STAGE_DIFFICULTIES={
 const STAGE_ENEMY_IMAGES={
  'S-1':['setuna1','setuna2'],'S-2':['philo1','philo2'],
  'S-3':['reku1','reku2'],'S-4':['hurai1','hurai2'],
- '10-1':[null,'suta'],'10-2':['idea1','idea2'],'10-3':['korlo1','korlo2'],
+ 'S-5':[null,'fukashigi'],
+ '10-1':[null,'suta'],'10-2':['idea1','idea2'],'10-3':['noku1','noku2'],
  '10-4':['dijen1','dijen2'],'10-5':['fogi1','fogi2'],
  '10-6':['buta1','buta2'],'10-EX':[null,'naraku4'],'5-EX':[null,'tem'],
  '9-EX':['paladox1','paladox2'],'6-EX':['erudo1','erudo2'],
@@ -41,11 +42,12 @@ const STAGE_ENEMY_IMAGES={
 '10':[null,'apoka'],'11':['jipang1','jipang2'],'12':['thiru1','thiru2'],
 '13':['zanado1','zanado2'],'14':[null,'eryu'],'15':['agaruta1','agaruta2'],
 '16':['gehena1','gehena2'],'17':['hell1','hell2'],'18':['kokyu1','kokyu2'],
+'19':['abi1','abi2'],'20':['teine1','teine2']
 
 };
 // ステージ区分（category）ごとの画像フォルダ。category なし＝ノーマル。
 const STAGE_IMAGE_FOLDERS={normal:'stages',deep:'deep1',special:'sp'};
-// エリアごとの例外（S-1 道中1の中ボスは差し替えなし、10-5 の中ボスは道中3のみ、10-EX の中ボスはエリア順に naraku1〜3）
+// エリアごとの例外（S-1 道中1の中ボスは差し替えなし、S-5 道中2〜5は名前順の画像、10-5 の中ボスは道中3のみ、10-EX の中ボスはエリア順に naraku1〜3）
 // game.js の起動処理で呼ぶ。
 function initializeStageEnemyImages(){
  for(const [id,[mid,boss]] of Object.entries(STAGE_ENEMY_IMAGES)){
@@ -55,6 +57,7 @@ function initializeStageEnemyImages(){
    for(const enemy of [...wave.enemies,...(wave.reserves||[])]){
     let image=enemy.boss?boss:enemy.midBoss?mid:null;
     if(enemy.midBoss&&id==='S-1'&&index===0)image=null;
+     if(enemy.midBoss&&id==='S-5')image=['','nayuta','araya','muryo','nehan'][index]||null;
     if(enemy.midBoss&&id==='10-5'&&index!==2)image=null;
     if(enemy.midBoss&&id==='10-EX'&&index<3)image='naraku'+(index+1);
     if(image)enemy.replacementImage='images/'+folder+'/'+image+'.png';
