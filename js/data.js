@@ -187,7 +187,7 @@
     {id:'hemlock',name:'HEMLOCK',kana:'ヘムロック',shape:'shuriken',color:'#6234a8',type:'貫通 / 砲撃',hp:4100,atk:1180,speed:335,
       friendship:{kind:'poisonBomb',power:480,radius:250,maxHits:3}},
     {id:'dartwing',name:'DARTWING',kana:'ダートウィング',shape:'dartwing',color:'#199899',type:'反射 / スピード',hp:3950,atk:1170,speed:410,
-      friendship:{kind:'cornerMissile',power:440,radius:250,maxHits:3}},
+      friendship:{kind:'cornerMissile',power:540,radius:250,maxHits:3}},
     {id:'geode',name:'GEODE',kana:'ジオード',shape:'geode',color:'#8156bc',type:'反射 / 砲撃',hp:4200,atk:1160,speed:315,
       friendship:{kind:'shockSplit',power:300,count:3}},
     {id:'cadence',name:'CADENCE',kana:'ケイデンス',shape:'cadence',color:'#49a365',type:'貫通 / バランス',hp:4500,atk:1200,speed:340,
@@ -303,7 +303,7 @@
     {id:'arsene',name:'ARSENE',kana:'アルセーヌ',shape:'arseneHat',color:'#9d51cf',replacementImage:'images/ball1/aruse_ball.png',type:'反射 / スピード',hp:4400,atk:1290,speed:365,
       friendship:{kind:'enhancedScramble',power:440}},
     {id:'arca',name:'ARCA',kana:'アルカ',shape:'arcaDrop',color:'#d451db',replacementImage:'images/ball1/aruka_ball.png',type:'貫通 / バランス',hp:4400,atk:1240,speed:345,
-      friendship:{kind:'autoJavelinBurst',power:680,count:8}},
+      friendship:{kind:'autoJavelinBurst',power:570,count:8}},
     {id:'eru',name:'ERU',kana:'エル',shape:'eruWing',color:'#d9b32c',replacementImage:'images/ball1/eru_ball.png',type:'反射 / スピード',hp:4200,atk:1240,speed:405,
       friendship:{kind:'energySpark',power:950}},
     {id:'renaissance',name:'RENAISSANCE',kana:'ルネサンス',shape:'renaissanceDome',color:'#3f8fc4',replacementImage:'images/ball1/rune_ball.png',type:'反射 / バランス',hp:4500,atk:1260,speed:345,
@@ -357,7 +357,7 @@
     {id:'araya',name:'ARAYA',kana:'阿頼耶',shape:'arayaLotus',color:'#2f5f9e',replacementImage:'images/ball1/araya_ball.png',type:'貫通 / バランス',hp:4400,atk:1250,speed:345,
       friendship:{kind:'copy',power:0}},
     {id:'serenity',name:'SERENITY',kana:'涅槃寂静',shape:'nehanDrop',color:'#7fc79b',replacementImage:'images/ball1/nehan_ball.png',type:'反射 / バランス',hp:4500,atk:1280,speed:350,
-      friendship:{kind:'rampageMissile',power:340,count:6}},
+      friendship:{kind:'rampageMissile',power:420,count:6}},
     {id:'infinity',name:'INFINITY',kana:'無量大数',shape:'infinityLoop',color:'#cf4d4db3',replacementImage:'images/ball1/muryo_ball.png',type:'反射 / スピード',hp:4300,atk:1250,speed:405,
       friendship:{kind:'absorbSpark',power:880}},
     {id:'mysterious',name:'MYSTERIOUS',kana:'不可思議',shape:'mysteriousEye',color:'#aa9f24',replacementImage:'images/ball1/fukashigi_ball.png',type:'反射 / 砲撃',hp:2200,atk:1080,speed:320,
@@ -369,7 +369,7 @@
     {id:'pandora',name:'PANDORA',kana:'パンドラ',shape:'pandoraBox',color:'#d872a8',replacementImage:'images/ball1/pandora_ball.png',type:'反射 / バランス',hp:4400,atk:1250,speed:350,
       friendship:{kind:'absorbSpark',power:900}},
     {id:'excalibur',name:'EXCALIBUR',kana:'エクスカリバー',shape:'excaliburSword',color:'#e0552e',replacementImage:'images/ball1/ekusu_ball.png',type:'反射 / 砲撃',hp:4300,atk:1240,speed:320,
-      friendship:{kind:'autoJavelinBurst',power:680,count:8}},
+      friendship:{kind:'autoJavelinBurst',power:570,count:8}},
     {id:'lucifer',name:'LUCIFER',kana:'ルシファー',shape:'luciferWing',color:'#9c5ad1',replacementImage:'images/ball1/rushi_ball.png',type:'反射 / 砲撃',hp:4200,atk:1260,speed:330,
       friendship:{kind:'highEnergyCircle',power:1100}},
     {id:'kanon',name:'KANON',kana:'カノン',shape:'kanonBell',color:'#4fb3a6',replacementImage:'images/ball1/kanon_ball.png',type:'反射 / バランス',hp:4500,atk:1240,speed:345,
@@ -384,7 +384,7 @@
     {id:'holmes',name:'SHERLOCK HOLMES',kana:'シャーロック・ホームズ',shape:'holmesLens',color:'#a664cf',replacementImage:'images/ball1/homes_ball.png',type:'反射 / スピード',hp:4100,atk:1240,speed:425,
       friendship:{kind:'sonicCannon',power:54}},
     {id:'onyankopon',name:'ONYANKOPON',kana:'オニャンコポン',shape:'onyankoponSun',color:'#b9b930',replacementImage:'images/ball1/onyan_ball.png',type:'反射 / パワー',hp:4900,atk:1520,speed:275,
-      friendship:{kind:'autoJavelinBurst',power:680,count:8}}
+      friendship:{kind:'autoJavelinBurst',power:570,count:8}}
   ];
   // CHARACTERSと同じ順に並べる
   const SECONDARIES = {
@@ -452,7 +452,7 @@
     fizz:{kind:'bubblyGift',power:0},
     chaser:{kind:'wheel',power:380},
     blossom:{kind:'sakuraBurst',power:390,radius:120},
-    sonata:{kind:'cornerMissile',power:480,radius:250,maxHits:3},
+    sonata:{kind:'cornerMissile',power:540,radius:250,maxHits:3},
     belladonna:{kind:'bubblyGift',power:0},
     miasma:{kind:'poisonSpread',power:130,ways:16,volleys:3},
     hemlock:{kind:'slash',power:205},
@@ -528,7 +528,7 @@
     laplace:{kind:'poisonSpread',power:130,ways:32,volleys:5},
     anastasia:{kind:'crossMissile',power:440,radius:220,maxHits:3},
     mirai:{kind:'bombThrow',power:300},
-    montecristo:{kind:'cornerMissile',power:440,radius:250,maxHits:3},
+    montecristo:{kind:'cornerMissile',power:540,radius:250,maxHits:3},
     eboivory:{kind:'interference',power:500},
     mito:{kind:'atkSpeedUp',power:0},
     nightmare:{kind:'bomber',power:310,count:6},
@@ -542,7 +542,7 @@
     araya:{kind:'chaseSphere',power:620},
     serenity:{kind:'bubbleChain',power:520},
     kirinji:{kind:'allRangeBullet',power:135},
-    pandora:{kind:'rampageMissile',power:340,count:6},
+    pandora:{kind:'rampageMissile',power:420,count:6},
     excalibur:{kind:'discharge',power:640},
     lucifer:{kind:'crossBomb',power:330,count:4,radius:105,maxHits:2}, // 12/14 ユーザー指定：クロスバウンドボム（4）
     kanon:{kind:'powerField',power:0,radius:210},

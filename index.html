@@ -19,13 +19,16 @@
   <script src="js/stage-ex.js" defer></script>
   <script src="js/stage-settings.js" defer></script>
   <script src="js/enemy-gimmicks.js" defer></script>
+  <script src="js/medal-exchange.js" defer></script>
   <script src="js/gacha.js" defer></script>
   <script src="js/progression.js" defer></script>
+  <script src="js/missions.js" defer></script>
   <script src="js/chip-forge.js" defer></script>
   <script src="js/battle.js" defer></script>
   <script src="js/attacks.js" defer></script>
   <script src="js/friendship.js" defer></script>
   <script src="js/friendship2.js" defer></script>
+  <script src="js/friendship3.js" defer></script>
   <script src="js/controls.js" defer></script>
   <script src="js/simulation.js" defer></script>
   <script src="js/rendering.js" defer></script>
@@ -93,13 +96,23 @@
       <dialog class="gacha-dialog" id="gacha-dialog" aria-labelledby="gacha-dialog-title"><div class="gacha-show" id="gacha-show"></div></dialog>
     </section>
     <section class="screen" id="screen-chipforge" aria-labelledby="chipforge-heading" hidden>
-      <div class="screen-head"><div><p class="eyebrow">CHIP FORGE</p><h2 id="chipforge-heading" tabindex="-1">チップ生成</h2><p class="screen-sub">ガチャやステージクリアで手に入るチップの欠片を消費して、好きなチップを生成できます（等級30／M60／L100）。チップ交換限定のキャラも欠片で入手できます。</p></div><button id="chipforge-back" class="outline-button" type="button">戻る</button></div>
+      <div class="screen-head"><div><p class="eyebrow">CHIP FORGE</p><h2 id="chipforge-heading" tabindex="-1">チップ生成</h2><p class="screen-sub">ガチャやステージクリアで手に入るチップの欠片を消費して、好きなチップを生成できます（等級30／M60／L100）。</p></div><button id="chipforge-back" class="outline-button" type="button">戻る</button></div>
       <div id="chipforge-wallet" class="gacha-wallet"></div>
       <div id="chipforge-body"></div><p id="chipforge-status" class="gacha-status" role="status"></p>
     </section>
+    <section class="screen" id="screen-medal" aria-labelledby="medal-heading" hidden>
+      <div class="screen-head"><div><p class="eyebrow">MEDAL EXCHANGE</p><h2 id="medal-heading" tabindex="-1">メダル交換</h2><p class="screen-sub">メダルでチップの欠片・拡張・メダル交換限定のキャラと交換できます（メダルはディープ・スペシャルのクリア時に5%でドロップ）。</p></div><button id="medal-back" class="outline-button" type="button">戻る</button></div>
+      <div id="medal-wallet" class="gacha-wallet"></div>
+      <p id="medal-status" class="gacha-status" role="status"></p><div id="medal-body"></div>
+    </section>
+    <section class="screen" id="screen-missions" aria-labelledby="missions-heading" hidden>
+      <div class="screen-head"><div><p class="eyebrow">MISSIONS</p><h2 id="missions-heading" tabindex="-1">ミッション</h2><p class="screen-sub">ミッションを達成すると報酬を受け取れます。クリア回数のミッションは、達成した回数分を貯めて受け取れます。</p></div><button id="missions-back" class="outline-button" type="button">戻る</button></div>
+      <div id="missions-wallet" class="gacha-wallet"></div>
+      <p id="missions-status" class="gacha-status" role="status"></p><div id="missions-body"></div>
+    </section>
     <section class="screen formation-screen" id="screen-formation" data-screen="formation" aria-labelledby="formation-heading" hidden>
       <div class="screen-head">
-        <div><p class="eyebrow"><span class="tiny-line"></span> FORMATION</p><h2 id="formation-heading" tabindex="-1">編成</h2><span class="formation-links"><button id="formation-mycharacters" class="outline-button" type="button">マイキャラを編集</button><button id="formation-gacha" class="outline-button" type="button">ガチャ</button><button id="formation-chipforge" class="outline-button" type="button">チップ生成</button></span><p class="screen-sub">最大4体まで選べます。出番は左のキャラから順に回ります。編成を空にもできますが、1体以上いないと決定できません。</p></div>
+        <div><p class="eyebrow"><span class="tiny-line"></span> FORMATION</p><h2 id="formation-heading" tabindex="-1">編成</h2><span class="formation-links"><button id="formation-mycharacters" class="outline-button" type="button">マイキャラを編集</button><button id="formation-gacha" class="outline-button" type="button">ガチャ</button><button id="formation-chipforge" class="outline-button" type="button">チップ生成</button><button id="formation-medal" class="outline-button" type="button">メダル交換</button><button id="formation-missions" class="outline-button" type="button">ミッション</button></span><p class="screen-sub">最大4体まで選べます。出番は左のキャラから順に回ります。編成を空にもできますが、1体以上いないと決定できません。</p></div>
         <div class="team-total"><span>チームHP</span><strong id="formation-hp">12,000</strong></div>
       </div>
       <div class="formation-layout">
@@ -260,8 +273,6 @@
         </section>
 
         <section class="progress-panel"><div class="section-label"><h2>STAGE PROGRESS</h2><span class="small-muted" id="progress-range">01 — 03</span></div><div class="wave-steps" id="wave-steps"></div><div class="battle-stats"><span>残りの敵 <strong id="enemy-count">3</strong></span><span>最大コンボ <strong><span id="combo-value">0</span><small> HITS</small></strong></span></div></section>
-
-        <section class="tip-panel"><span class="tip-spark" aria-hidden="true">✳</span><div><p class="eyebrow">A LITTLE TIP</p><p>仲間の上を通り抜けると、<br><strong>友情コンボ</strong>が発動。<br>ひとつの軌道が、連鎖になる。</p></div><span class="tip-decoration" aria-hidden="true">↗</span></section>
       </aside>
     </div>
     <section class="how-to-strip" aria-label="基本操作"><div><span class="instruction-number">01</span><span><strong>引っぱる</strong><small>光る味方をつかむ</small></span><svg class="instruction-art pull-art" viewBox="0 0 60 38" aria-hidden="true"><circle cx="18" cy="19" r="8"/><path d="M29 19h21m-5-5 5 5-5 5"/><circle cx="18" cy="19" r="14"/></svg></div><span class="instruction-separator">→</span><div><span class="instruction-number">02</span><span><strong>狙いを決める</strong><small>壁の反射を味方に</small></span><svg class="instruction-art" viewBox="0 0 60 38" aria-hidden="true"><path d="m8 31 24-24 20 20M24 7h8v8M6 4h48"/></svg></div><span class="instruction-separator">→</span><div><span class="instruction-number">03</span><span><strong>指を離す</strong><small>連鎖を楽しもう</small></span><svg class="instruction-art" viewBox="0 0 60 38" aria-hidden="true"><path d="m30 4 3 11 11-6-6 10 14 2-14 3 6 10-12-6-4 9-2-11-12 5 7-10-12-5 13 1 1-12 7 9Z"/></svg></div></section>
