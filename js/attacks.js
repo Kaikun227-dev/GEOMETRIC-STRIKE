@@ -671,13 +671,13 @@
       }
       return;
     }
-    if(['poisonSpread','poisonMeteor','poisonBomb'].includes(f.kind)){spawnPoisonAttack('ally',ally,f,f.power*(effectiveAttack(ally)/1000)*(state.skillShot?1.7:1)*(ally.battleStyle==='artillery'?2:1));return;}
+    if(['poisonSpread','poisonMeteor','poisonBomb'].includes(f.kind)){spawnPoisonAttack('ally',ally,f,f.power*(effectiveAttack(ally)/1000)*(ally.battleStyle==='artillery'?2:1));return;}
     const targets = friendshipVisualTargets(ally);
     if (!targets.length&&f.kind!=='weakPierce') {
       showFriendshipActivation(ally.x,ally.y,ally.color,kind.label);
       return;
     }
-    const damage = f.power * friendBoost(ally) * (ally.chipFriendMultiplier||1) * (effectiveAttack(ally) / 1000) * (state.skillShot ? 1.7 : 1) * (ally.battleStyle === 'artillery' ? 2 : 1);
+    const damage = f.power * friendBoost(ally) * (ally.chipFriendMultiplier||1) * (effectiveAttack(ally) / 1000) * (ally.battleStyle === 'artillery' ? 2 : 1);
     const mover=trigger;
     const direction=Math.hypot(mover.vx,mover.vy)>.01?{vx:mover.vx,vy:mover.vy}:state.shotDirection||{vx:0,vy:-1};
     const carrier=mover;
@@ -706,7 +706,7 @@
     else if (f.kind === 'sniper') fireSniper(ally, targets.slice(0, f.count), damage, ally.color);
     else if (f.kind === 'laser') spawnLaser('ally', ally, targets[0], { hits: f.hits, damage, color: ally.color });
     else if (f.kind === 'homing') spawnHoming('ally', ally, targets, { count: f.count, damage, color: ally.color });
-    else if (f.kind === 'explosion') spawnExplosion('ally', ally, targets, { radius: f.radius * (state.skillShot ? 1.2 : 1), maxHits: f.maxHits, damage, color: ally.color });
+    else if (f.kind === 'explosion') spawnExplosion('ally', ally, targets, { radius: f.radius, maxHits: f.maxHits, damage, color: ally.color });
     tone(720, 0.2, 'sine', 0.035, 0, 1150);
   }
 

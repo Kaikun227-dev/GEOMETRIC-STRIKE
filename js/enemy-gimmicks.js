@@ -279,6 +279,7 @@ const GIMMICK_RED_BLOCK_STAGES=['3-5','6-2','8-5','10-1','10-6','6-EX','11','13'
 // ワープは原則として赤（危険）。対策が不要な 3-2・8-2 だけ青（強化）で表示する。
 const GIMMICK_BLUE_WARP_STAGES=['3-2','8-2','10-EX'];
 function gimmickTone(name,stage){
+  if(stage?.id==='S-5'&&name.startsWith('フレアピラー'))return 'blue';
   if(name==='ブロック')return GIMMICK_RED_BLOCK_STAGES.includes(stage?.id)?'red':'blue';
   if(name==='ワープ')return GIMMICK_BLUE_WARP_STAGES.includes(stage?.id)?'blue':'red';
   if(GIMMICK_TONE_RED.some(n=>name.startsWith(n)))return 'red';

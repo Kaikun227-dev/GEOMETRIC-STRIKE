@@ -3,16 +3,16 @@
 // メダル・メダル交換（v34。12/14 ユーザー指定でこのファイルで管理）
 // ・メダル：ストーン・チップの欠片と同じ資源（保存は chipSave.gacha.medals。初期化・旧セーブの引き継ぎは js/gacha.js）。
 // ・入手：ディープ・スペシャルのクリア時にドロップ（rollClearMedals。progression.js の recordStageClear から）、
-//   チップ生成でチップの欠片 MEDAL_SHARDS 個と交換（js/chip-forge.js の forgeMedal）、ステージの報酬欄の medals（progression.js の stageReward）。
+//   ステージの報酬欄の medals（progression.js の stageReward）。v36：チップ生成での欠片 → メダル変換は削除（ユーザー指定）。
 // ・メダル交換画面：編成画面の「メダル交換」から。
 // index.html では gacha.js の直前に読み込む（gacha.js のセーブ読み込みと progression.js の isCharacterUnlocked が isMedalExchangeCharacter を使うため）。
 // 画面の処理（下半分）はボタンを押した時に動くので、gacha.js / progression.js の関数を使ってよい。
 // ===========================================================================
 // メダル（v34）：ストーン・チップの欠片と同じ資源。ディープ・スペシャルのクリア時に MEDAL_DROP_RATE の確率で1枚（採掘チップで上がる：採掘L（+16%）で10%）。
-// チップ生成でチップの欠片 MEDAL_SHARDS 個 → メダル1枚、メダル交換でメダル1枚 → チップの欠片 MEDAL_SHARDS 個／拡張1個／メダル交換キャラ。
+// メダル交換でメダル1枚 → チップの欠片 MEDAL_SHARDS 個／拡張1個／メダル交換キャラ。
 // メダル交換キャラ：id: 必要なメダルの数（交換画面はこのファイルの下半分）
 // v35：ラグナロク・ティルナノーグ・コキュートス・エルドラド・スケルツァンドを追加（数はユーザーの指定がなかったので、那由多などと同じ2枚に仮決め）
-const MEDAL_EXCHANGE_COSTS={ragnarok:1,tirnanog:1,cocytus:1,eldorado:1,scherzando:1,nayuta:2,araya:2,serenity:2,infinity:2,mysterious:6,ricochet:4,melancolin:2}; // v35b：メラン＆コリン（ガチャから移動・ユーザー指定で2枚）
+const MEDAL_EXCHANGE_COSTS={ragnarok:1,tirnanog:1,cocytus:1,eldorado:1,scherzando:1,nayuta:2,araya:2,serenity:2,infinity:2,mysterious:6,melancolin:2,ricochet:4}; // v35b：メラン＆コリン（ガチャから移動・ユーザー指定で2枚）
 const isMedalExchangeCharacter=id=>Object.hasOwn(MEDAL_EXCHANGE_COSTS,id);
 const MEDAL_SHARDS=100,MEDAL_EXPAND_COST=1;
 const MEDAL_DROP_RATE=.05,MEDAL_MINING_SCALE=.05/.16; // 採掘補正（編成全員の合計）1あたりの上昇。採掘L1枚（.16）で+5% → 10%

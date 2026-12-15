@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 // ガチャ・ストーンの保存（v18）。チップ・クリア記録と同じセーブに入れ、報酬の二重取りや部分保存を防ぐ。
 // ガチャ産キャラ：ここに id を足すだけで排出対象・ピックアップ候補・編成の並び（通常の次）に反映され、キャラ枠12%を等分する。
-const GACHA_CHARACTER_IDS=['courser','himiko','yakumo','masamune','basara','arsene','arca','eru','renaissance','jugem','schrodinger','maxwell','chihaya','babylon','solomon','mebius','kirinji','pandora','excalibur','lucifer','kanon','benzaiten','gabriel','nostradamus','holmes','onyankopon']; // v26c：バサラ〜マクスウェルを追加。v33：キリンジ〜ノストラダムスを追加。v34：アムネディア・不可思議をメダル交換へ移し、その枠に卑弥呼・ルネサンスを追加。v35（12/14 ユーザー指定）：クロノス〜シタデルの12体を通常キャラに降格（ガチャから除外）。v35b：メラン＆コリンをメダル交換へ移し、その枠にソロモン。シャーロック・ホームズ・オニャンコポンを追加
+const GACHA_CHARACTER_IDS=['courser','himiko','yakumo','masamune','basara','arsene','arca','eru','renaissance','jugem','schrodinger','maxwell','chihaya','babylon','solomon','mebius','kirinji','pandora','excalibur','lucifer','kanon','benzaiten','gabriel','nostradamus','holmes','onyankopon','satori','gilty','gekirin','mose','ebisu','carmilla']; // v26c：バサラ〜マクスウェルを追加。v33：キリンジ〜ノストラダムスを追加。v34：アムネディア・不可思議をメダル交換へ移し、その枠に卑弥呼・ルネサンスを追加。v35（12/14 ユーザー指定）：クロノス〜シタデルの12体を通常キャラに降格（ガチャから除外）。v35b：メラン＆コリンをメダル交換へ移し、その枠にソロモン。シャーロック・ホームズ・オニャンコポンを追加。v38：サトリ・ギルティ・ゲキリン・モーセ・えびす・カーミラを追加
 const GACHA_COST=5;                 // 1回あたりのストーン（10回で50）
 const GACHA_PITY=50;                // 50回ごとにピックアップ（なければ全ガチャキャラ）から1体確定
 const GACHA_PICKUP_MAX=4;
@@ -41,7 +41,7 @@ function stageClearShardRange(stage){
 }
 function rollClearShards(stage,random=Math.random){const [lo,hi]=stageClearShardRange(stage);return lo+Math.min(hi-lo,Math.floor(random()*(hi-lo+1)));}
 // チップ交換キャラ（v26）：チップの欠片で交換して入手する（交換画面は js/chip-forge.js のチップ生成画面）。id: 必要な欠片の数
-const CHIP_EXCHANGE_COSTS={sanzu:200,eris:200,laplace:200,anastasia:200,mirai:200,montecristo:200,eboivory:500,mito:200,nightmare:500}; // v26d の5体は Claude の仮決め（通常200・アルティメット500）。v34：無量大数はメダル交換へ。v35b：水戸光圀200・ナイトメア500（ユーザーの指定がなかったので同じ基準で仮決め）
+const CHIP_EXCHANGE_COSTS={sanzu:200,eris:200,laplace:200,anastasia:200,mirai:200,montecristo:200,mito:200,diablos:200,pirika:200,tartarus:200,klimt:200,luna:200,eboivory:500,nightmare:500,kamui:500,scarlet:500}; // v26d の5体は Claude の仮決め（通常200・アルティメット500）。v34：無量大数はメダル交換へ。v35b：水戸光圀200・ナイトメア500（ユーザーの指定がなかったので同じ基準で仮決め）。v37：ディアボロス〜ルナ200・カムイ／スカーレット（アルティメット）500（同じ基準で仮決め）
 const isChipExchangeCharacter=id=>Object.hasOwn(CHIP_EXCHANGE_COSTS,id);
 // メダル（v34）の設定・ドロップ・メダル交換キャラは js/medal-exchange.js（このファイルの直前に読み込む）。保存は下の chipSave.gacha.medals / medalExchanged / rewardMedals。
 {

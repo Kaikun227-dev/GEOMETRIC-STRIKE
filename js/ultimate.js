@@ -25,7 +25,7 @@ const ULTIMATE_CHARACTERS={
     shot:{name:'オーバーブースト',text:'壁に触れると一度だけ加速する'}, // v22：「守護の継承（最初に触れた味方にバリア300）」から変更
     support:{name:'オーバードライブ',text:'HPが50%以上の時、スピードが30%アップする'}},
   neo:{
-    shot:{name:'ネオフィールド',text:'ショット後、停止位置にパワーフィールドを展開する（1ターン継続）'},
+    shot:{name:'ネオフィールド',text:'ショット後、停止位置にパワーフィールドを展開する（3ターン継続）'}, // v39：1ターン → 3ターン
     support:{name:'ノーダメヒール',text:'ダメージを受けなかったキャラはHPを400回復する（毎ターン）'}},
   // マエストロ：v19 で新しいスキルに変更（旧スキルはマサムネへ）
   maestro:{
@@ -86,12 +86,30 @@ const ULTIMATE_CHARACTERS={
   nightmare:{
     shot:{name:'悪夢の疾駆',text:'敵に触れると稀に加速する（発動確率60%。発動するたびに確率が半分になる）'},
     support:{name:'夢魔の加護',text:'撃種が貫通のキャラのHPが2000アップする'}},
+  // v37：カムイ・スカーレット（チップ交換）。スキル内容はユーザー指定、スキル名は Claude の仮決め
+  kamui:{
+    shot:{name:'神威の刃',text:'壁に触れる度に、攻撃力（直殴り）が50アップする（最大6回・＋300）'},
+    support:{name:'神威の加護',text:'攻撃力（直殴り）が10%アップする'}},
+  scarlet:{
+    shot:{name:'緋炎の砲火',text:'触れた敵を火炎状態にする。停止後、近くの敵に向かってレーザー砲を放つ（威力380×8）'}, // v38：レーザー砲から炎の要素を除去
+    support:{name:'緋色の追い風',text:'全ての壁に触れると一度だけ加速する'}},
+  // v38：ギルティ・カーミラ（ガチャ）。スキル内容はユーザー指定、スキル名は Claude の仮決め
+  gilty:{
+    shot:{name:'断罪の剣',text:'壁に触れるとアイテム「剣」の効果を獲得する'},
+    support:{name:'背水の罪',text:'HPが50%以下の時、攻撃力（直殴り）が25%アップする'}},
+  carmilla:{
+    shot:{name:'血華の爆裂',text:'敵に触れると一度だけ爆発（威力500）を起こす'},
+    support:{name:'夜の眷属',text:'友情コンボの威力が15%アップする'}},
+  // v39：アルファ（S-5 の初クリア報酬）。スキル内容はユーザー指定、スキル名は Claude の仮決め
+  alpha:{
+    shot:{name:'アルファフィールド',text:'停止後、停止位置に友情フィールドを展開する（3ターン継続）'},
+    support:{name:'始まりの疾風',text:'敵を倒すと1度だけ加速する'}},
 };
 const ULTIMATE_MEBIUS={atk:1.2}; // ショットスキルの剣は simulation.js のステージアイテム「剣」と同じ効果（そのキャラの次の手番が終わるまで）
 const ULTIMATE_BOMB={power:320,radius:140,maxHits:3};
 const ULTIMATE_SUPPORT_HEAL=500,ULTIMATE_WALL_HEAL=2000,ULTIMATE_ATK_UP=1.2,ULTIMATE_ATK_TOUCHES=3,ULTIMATE_BUBBLY_TURNS=4;
 const ULTIMATE_AEGIS={chance:.6,support:1.1},ULTIMATE_OMEGA={speed:1.3,hpRatio:.5};
-const ULTIMATE_NEO={heal:400},ULTIMATE_MAESTRO={heart:.15},ULTIMATE_PHILO={power:666,support:1.2};
+const ULTIMATE_NEO={heal:400,fieldTurns:3},ULTIMATE_MAESTRO={heart:.15},ULTIMATE_PHILO={power:666,support:1.2};
 const ULTIMATE_ARCANA={heal:200,atkStep:.05,keepChance:.5};
 // v19：マエストロ（新）・ヤクモ・マサムネ（マエストロの旧スキル）・プルメリア
 const ULTIMATE_MAESTRO_NEW={barrier:500,allyHeal:100};
@@ -108,6 +126,15 @@ const ULTIMATE_NOSTRA={atk:200,power:450,recallPower:900};
 const ULTIMATE_ANEMONE={accel:2,heal:1000};
 // v35b：ナイトメア（ショット：敵に触れると稀に加速（マクスウェルと同じ確率）／サポート：アルティメット以外の貫通キャラのHP+hp）
 const ULTIMATE_NIGHTMARE={chance:.6,hp:2000};
+// v37：カムイ（ショット：壁に触れる度に攻撃力+atk、最大 max 回／サポート：アルティメット以外の攻撃力（直殴り）×support）
+// スカーレット（ショット：触れた敵を火炎状態に。停止後の炎のレーザー砲は friendship3.js の (12) SCARLET_BLAZE / spawnScarletBlaze。サポートは全ての壁で1度だけ加速）
+const ULTIMATE_KAMUI={atk:50,max:6,support:1.1};
+// v38：ギルティ（ショット：壁に触れると剣（ステージアイテムと同じ効果）／サポート：HPが hpRatio 以下の時、アルティメット以外の攻撃力（直殴り）×atk）
+// カーミラ（ショット：敵に触れると1ショットに1度だけ、触れた位置で爆発（威力 power・半径 radius）／サポート：アルティメット以外の友情×friend）
+const ULTIMATE_GILTY={hpRatio:.5,atk:1.25};
+const ULTIMATE_CARMILLA={power:500,radius:150,maxHits:1,friend:1.15};
+// v39：アルファ（ショット：停止位置に友情フィールド（FRIEND_FIELD と同じ範囲・倍率）を fieldTurns ターン／サポート：アルティメット以外の手番キャラが敵を倒すと1ショットに1度だけ加速）
+const ULTIMATE_ALPHA={fieldTurns:3};
 // 風神＆雷神（v26e）：ショットスキルの電撃は friendship2.js の FUJIN_STORM / spawnFujinStorm
 const POWER_FIELD={radius:210,mult:1.5};
 // 友情フィールド（v26r・友情コンボ）：パワーフィールドと同じ仕組みで、範囲内のキャラ（発動キャラ自身も含む）の友情の威力×1.5
@@ -137,7 +164,7 @@ function ultimateHeal(unit,amount,label,color){const heal=Math.min(amount,state.
 // ショット開始時：1ショットごとの状態をリセット（state.skillShot は確定済み）
 function ultimateOnLaunch(unit){
   for(const u of state.units)u.ultAtkUp=1;
-  state.ult={eruChance:ULTIMATE_ERU.chance,maxwellChance:ULTIMATE_MAXWELL.chance,nightmareChance:ULTIMATE_NIGHTMARE.chance,touched:new Set(),bombFired:false,wallHealed:false,supportHealed:false,supportAccel:false,aegisChance:ULTIMATE_AEGIS.chance,invincibleNote:0,lastAlly:null,yakumoAccel:false,omegaAccel:false,fujinAccel:false,fujinShotAccel:false,mebiusSword:false,mebiusAtk:false,nosAtk:false,nosTouched:new Set(),nosStars:null,nosMineAccel:false,anemoneAccel:0,anemoneHealed:false};
+  state.ult={eruChance:ULTIMATE_ERU.chance,maxwellChance:ULTIMATE_MAXWELL.chance,nightmareChance:ULTIMATE_NIGHTMARE.chance,touched:new Set(),bombFired:false,wallHealed:false,supportHealed:false,supportAccel:false,aegisChance:ULTIMATE_AEGIS.chance,invincibleNote:0,lastAlly:null,yakumoAccel:false,omegaAccel:false,fujinAccel:false,fujinShotAccel:false,mebiusSword:false,mebiusAtk:false,nosAtk:false,nosTouched:new Set(),nosStars:null,nosMineAccel:false,anemoneAccel:0,anemoneHealed:false,giltySword:false,carmillaBlast:false,alphaAccel:false};
 }
 const ultState=unit=>state.ult||(ultimateOnLaunch(unit),state.ult);
 // 発射速度の倍率（オメガのサポート：アルティメット以外の味方は、HP50%以上でスピード1.3倍）
@@ -164,6 +191,15 @@ function ultimateEnemyTouch(unit,enemy){
   if(ultimateSkillOn(unit,'maxwell')&&!unit.launching&&Math.random()<s.maxwellChance){s.maxwellChance/=2;superAccelerate(unit);} // マクスウェルのショットスキル（v26c）
   if(ultimateSkillOn(unit,'nightmare')&&!unit.launching&&Math.random()<s.nightmareChance){s.nightmareChance/=2;superAccelerate(unit);} // ナイトメアのショットスキル（v35b）
   if(ultimateSkillOn(unit,'philosophia')&&typeof applyPoison==='function')applyPoison(enemy);
+  if(ultimateSkillOn(unit,'scarlet')&&!unit.launching&&unit===activeMover()&&typeof applyBurn==='function')applyBurn(enemy); // スカーレットのショットスキル（v37）：触れた敵を火炎状態に
+  // カーミラのショットスキル（v38）：敵に触れると1ショットに1度だけ、触れた位置で爆発（味方の友情も誘発する通常の爆発）
+  if(ultimateSkillOn(unit,'carmilla')&&!unit.launching&&unit===activeMover()&&!s.carmillaBlast){
+    s.carmillaBlast=true;
+    const C=ULTIMATE_CARMILLA,d=Math.hypot(unit.x-enemy.x,unit.y-enemy.y)||1,off=Math.min(d,enemy.r||30),p={x:enemy.x+(unit.x-enemy.x)/d*off,y:enemy.y+(unit.y-enemy.y)/d*off};
+    const damage=C.power*(effectiveAttack(unit)/1000)*(unit.chipFriendMultiplier||1)*(typeof friendBoost==='function'?friendBoost(unit):1);
+    withDamageOwner(unit,()=>spawnExplosion('ally',p,state.enemies.filter(e=>targetable(e)),{radius:C.radius,maxHits:C.maxHits,damage,color:unit.color}));
+    floatingText(unit.x,unit.y-70,'BLOOD BURST',unit.color,15);
+  }
   // 風神＆雷神（v26e）：ショットスキル＝感電状態の敵に触れると自身がバブリー（そのターン）＋1ショットに1度だけ加速（v31）。サポート＝敵に触れた時に1度だけ加速
   if(ultimateSkillOn(unit,'fujin')&&!unit.launching&&enemy.shockTurns>0){
     if(!unit.bubblyGift){unit.bubblyGift=true;floatingText(unit.x,unit.y-70,'BUBBLY','#3aa7d8',15);ring(unit.x,unit.y,'#7fd8ff',70,.45);}
@@ -213,6 +249,14 @@ function ultimateWallTouch(unit){
     s.mebiusAtk=true;unit.ultAtkUp=(unit.ultAtkUp||1)*ULTIMATE_MEBIUS.atk;floatingText(unit.x,unit.y-84,'ATK +20%','#2f9a85',14);ring(unit.x,unit.y,'#3fb9a0',70,.45);
   }
   if(supportActive('blossom')&&supportTarget(unit)&&!s.supportAccel&&(state.wallSides?.size||0)>=4){s.supportAccel=true;superAccelerate(unit);}
+  // カムイのショットスキル（v37）：壁に触れる度に攻撃力+50（そのショット中、最大6回）
+  if(ultimateSkillOn(unit,'kamui')&&!unit.launching&&unit===activeMover()&&(s.kamuiWalls||0)<ULTIMATE_KAMUI.max){s.kamuiWalls=(s.kamuiWalls||0)+1;floatingText(unit.x,unit.y-70,'ATK +'+ULTIMATE_KAMUI.atk*s.kamuiWalls,unit.color,15);ring(unit.x,unit.y,unit.color,60,.35);}
+  // ギルティのショットスキル（v38）：壁に触れるとアイテム「剣」の効果（そのキャラの次の手番が終わるまで。1ショットに1度）
+  if(ultimateSkillOn(unit,'gilty')&&!unit.launching&&unit===activeMover()&&!s.giltySword){
+    s.giltySword=true;unit.itemSword={turn:state.turn};floatingText(unit.x,unit.y-70,'SWORD ×'+STAGE_ITEMS.sword.mult,'#bc8130',15);ring(unit.x,unit.y,'#e0a84a',70,.45);
+  }
+  // スカーレットのサポート（v37）：アルティメット以外の手番キャラが全ての壁に触れると1度だけ加速
+  if(supportActive('scarlet')&&supportTarget(unit)&&!unit.launching&&unit===activeMover()&&!s.scarletAccel&&(state.wallSides?.size||0)>=4){s.scarletAccel=true;superAccelerate(unit);}
 }
 function giveUltimateBarrier(ally,amount,color){
   if((ally.barrierHp||0)>=amount)return false;
@@ -237,8 +281,15 @@ function ultimateTeamDamaged(){
   for(const u of state.units)if(supportTarget(u))any=giveUltimateBarrier(u,ULTIMATE_YAKUMO.barrier,'#d3a90f')||any;
   if(any){const m=activeMover()||state.units[0];floatingText(310,FIELD.top+70,'YAKUMO BARRIER','#b8900c',17);ring(m.x,m.y,'#f0d24a',90,.5);}
 }
+// アルファのサポート（v39）：アルティメット以外の手番キャラが（自身の攻撃で）敵を倒すと、1ショットに1度だけ加速
+function ultimateAlphaKill(owner){
+  if(!owner||!supportActive('alpha')||!supportTarget(owner)||owner.launching||owner!==activeMover()||state.phase!=='moving'||state.unitStopped)return;
+  const s=ultState(owner);if(s.alphaAccel)return;
+  s.alphaAccel=true;superAccelerate(owner);floatingText(owner.x,owner.y-84,'ALPHA BOOST','#2f4fa8',13);
+}
 // 敵を倒した時（v19）：プルメリアのサポート。倒した味方（アルティメット以外）の攻撃力（直殴り）+5%（加算で重ねがけ。12/08からそのターンのみ：次のターン開始時に ultimateNextTurn で0に戻す）
 function ultimateEnemyDefeated(owner,enemy){
+  ultimateAlphaKill(owner);
   if(!owner||!supportActive('plumeria')||!supportTarget(owner)||!state.units.includes(owner))return;
   owner.ultKillAtk=(owner.ultKillAtk||0)+ULTIMATE_PLUMERIA.killStep;
   floatingText(owner.x,owner.y-70,'ATK +'+Math.round(owner.ultKillAtk*100)+'%','#ec6f9c',13);
@@ -248,9 +299,11 @@ function ultimateOnStop(unit){
   if(ultimateSkillOn(unit,'maestro')){const ally=ultState(unit).lastAlly;if(ally&&ally!==unit)giveUltimateBarrier(ally,ULTIMATE_MAESTRO_NEW.barrier,'#f579b3');}
   if(ultimateSkillOn(unit,'eboivory')&&ultState(unit).firstWall){const w=ultState(unit).firstWall;spawnStageItemOnWall(w.side,w.along);}
   if(ultimateSkillOn(unit,'fujin'))spawnFujinStorm(unit);
+  if(ultimateSkillOn(unit,'scarlet')&&typeof spawnScarletBlaze==='function')spawnScarletBlaze(unit); // スカーレットのショットスキル（v37）：レーザー砲（v38 で炎の要素を除去）
   if(ultimateSkillOn(unit,'nostradamus')&&typeof recallNostraStars==='function')recallNostraStars(unit); // ノストラダムスのショットスキル（v33）：刺さった星弾の回収 // 風神＆雷神のショットスキル（v26e）：全画面電撃3回
   if(ultimateSkillOn(unit,'mysterious'))giveUltimateBarrier(unit,ULTIMATE_INFINITY.barrier,'#7b5ce6'); // 不可思議のショットスキル（v26 無量大数 → v34 不可思議へ移動）
-  if(ultimateSkillOn(unit,'neo'))addPowerField(unit.x,unit.y,POWER_FIELD.radius,'#5aa0e8',state.turn+1,'neo');
+  if(ultimateSkillOn(unit,'alpha'))addPowerField(unit.x,unit.y,FRIEND_FIELD.radius,unit.color,state.turn+ULTIMATE_ALPHA.fieldTurns,'alpha','friend'); // アルファのショットスキル（v39）：友情フィールド3ターン
+  if(ultimateSkillOn(unit,'neo'))addPowerField(unit.x,unit.y,POWER_FIELD.radius,'#5aa0e8',state.turn+ULTIMATE_NEO.fieldTurns,'neo'); // v39：3ターン継続（ULTIMATE_NEO.fieldTurns）
   if(ultimateSkillOn(unit,'philosophia')){
     const targets=state.enemies.filter(e=>e.alive&&!e.transparent&&e.poisonTurns>0);
     if(targets.length){
@@ -326,13 +379,18 @@ function ultimateDirectMultiplier(unit){
   if(supportActive('aegisblade')&&supportTarget(unit))m*=ULTIMATE_AEGIS.support;
   if(supportActive('eru')&&supportTarget(unit)){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_ERU.atk)/a;}
   if(ultimateSkillOn(unit,'nostradamus')&&state.ult?.nosAtk&&unit===activeMover()){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_NOSTRA.atk)/a;} // ノストラダムス（v33）：最初の壁で攻撃力+200（そのショット） // エルのサポート（v26b）：攻撃力＋250（直殴りのみ）
+  if(supportActive('kamui')&&supportTarget(unit))m*=ULTIMATE_KAMUI.support; // カムイのサポート（v37）：攻撃力+10%
+  if(ultimateSkillOn(unit,'kamui')&&state.ult?.kamuiWalls&&unit===activeMover()){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_KAMUI.atk*state.ult.kamuiWalls)/a;} // カムイ（v37）：壁に触れる度に攻撃力+50
+  if(supportActive('gilty')&&supportTarget(unit)&&state.maxHp>0&&state.hp<=state.maxHp*ULTIMATE_GILTY.hpRatio)m*=ULTIMATE_GILTY.atk; // ギルティのサポート（v38）：HP50%以下で攻撃力+25%
   if(inPowerField(unit))m*=POWER_FIELD.mult;
   return m;
 }
 // 直殴り・友情の両方に乗る倍率（与えるダメージ）。友情で持ち主が不明な場合は、アルティメット以外の味方として扱う。
 function ultimateDamageMultiplier(owner,enemy,friendship){
-  return plumeriaFirstMultiplier(owner,enemy)*philosophiaSupportMultiplier(owner,enemy,friendship)*eboivorySupportMultiplier(owner,friendship);
+  return plumeriaFirstMultiplier(owner,enemy)*philosophiaSupportMultiplier(owner,enemy,friendship)*eboivorySupportMultiplier(owner,friendship)*carmillaSupportMultiplier(owner,friendship);
 }
+// カーミラのサポート（v38）：アルティメット以外の味方の友情×1.15（持ち主が不明な友情もアルティメット以外として扱う）
+const carmillaSupportMultiplier=(owner,friendship)=>friendship&&supportActive('carmilla')&&(owner?supportTarget(owner):true)?ULTIMATE_CARMILLA.friend:1;
 // エボニー＆アイボリーのサポート（v26d）：バリアを持つ味方（アルティメット以外）の友情のダメージ×1.5
 const eboivorySupportMultiplier=(owner,friendship)=>friendship&&supportActive('eboivory')&&supportTarget(owner)&&(owner.barrierHp||0)>0?ULTIMATE_EBOIVORY.friend:1;
 function philosophiaSupportMultiplier(owner,enemy,friendship){

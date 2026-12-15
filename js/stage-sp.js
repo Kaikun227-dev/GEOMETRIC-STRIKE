@@ -17,14 +17,14 @@ const stageS1={id:'S-1',category:'special',name:'反転する連撃の深淵',en
   const target=a.mid?'mid':'boss',toggle=[{type:'toggleWeak',targets:'all'}];
   const weak=(on,external=false,angle=0)=>{const point={internal:!external,angle,radius:16};return {toggleWeakPoint:point,weakEnabled:!!on,...(on?{weakPoint:{...point}}:{})};};
   const mob=(key,j,point,hp,extra={})=>c8Mob(key,j,...special1Point(point),hp,{r:43,shape:'square',sides:4,weakEnabled:false,...extra});
-  const enemies=a.pink.map((p,j)=>mob('mob-'+j,j,p,400000+i*50000,{shape:'polygon',sides:6}));
+  const enemies=a.pink.map((p,j)=>mob('mob-'+j,j,p,500000+i*50000,{shape:'polygon',sides:6}));
   enemies.push(...a.high.map((p,j)=>mob('high-'+j,j,p,1e12,{shape:'circle',sides:0,tint:'#367db1',cannotBeDefeated:true,retreatWhenAlone:true,counterEffects:toggle})));
   enemies.push(...a.restrict.map((p,j)=>({...c7Restrict('restrict-'+j,'reflect',j,...special1Point(p),[],200000+i*20000),attacks:[c7Attack('homing',{count:3,mult:.16,countdown:1,interval:2})]})));
-  const shares=a.shares.map(([x,y,on],j)=>mob('share-'+j,j,[x,y],4000000+i*200000,{shape:'polygon',sides:6,tint:'#58893a',hpShare:[target],retreatWhenShareDead:true,...weak(on)}));
+  const shares=a.shares.map(([x,y,on],j)=>mob('share-'+j,j,[x,y],6400000+i*200000,{shape:'polygon',sides:6,tint:'#58893a',hpShare:[target],retreatWhenShareDead:true,...weak(on)}));
   const reserves=i===7?shares:[];if(i!==7)enemies.push(...shares);
-  enemies.push(...a.stars.map(([x,y,on],j)=>mob('star-'+j,j,[x,y],8000000+i*200000,{shape:'starBattery',sides:8,r:78,tint:'#d4b535',...weak(on),attacks:[c7Attack('reflectCross',{mult:.15,countdown:1,interval:3}),c7Attack('meteor',{count:4,mult:.2,countdown:2,interval:3})]})));
+  enemies.push(...a.stars.map(([x,y,on],j)=>mob('star-'+j,j,[x,y],10000000+i*200000,{shape:'starBattery',sides:8,r:78,tint:'#d4b535',...weak(on),attacks:[c7Attack('reflectCross',{mult:.15,countdown:1,interval:3}),c7Attack('meteor',{count:4,mult:.2,countdown:2,interval:3})]})));
   const purpleKeys=a.purple.map((_,j)=>'purple-'+j);
-  enemies.push(...a.purple.map(([x,y,on,angle],j)=>mob(purpleKeys[j],j,[x,y],6000000+i*150000,{shape:'polygon',sides:8,r:74,tint:'#a27bc5',counterEffects:toggle,...weak(on,true,angle),
+  enemies.push(...a.purple.map(([x,y,on,angle],j)=>mob(purpleKeys[j],j,[x,y],8000000+i*150000,{shape:'polygon',sides:8,r:74,tint:'#a27bc5',counterEffects:toggle,...weak(on,true,angle),
    ...(i===7?{crossSkull:'reveal'}:{}),attacks:[{kind:'revive',targets:purpleKeys.filter(k=>k!==purpleKeys[j]),countdown:2,interval:2},c7Attack('spread',{ways:8,volleys:2,mult:.12,countdown:1,interval:2})]})));
   const revivalTargets=[...enemies.filter(e=>e.key.startsWith('mob-')||e.key.startsWith('share-')||e.key.startsWith('restrict-')).map(e=>e.key),...reserves.map(e=>e.key)];
   enemies.push(mob('summoner',0,a.summon,1e12,{r:18,tint:'#c7ae31',summoner:true,retreatWhenAlone:true,attacks:[{kind:'revive',targets:revivalTargets,countdown:4,interval:4}]}));
@@ -44,7 +44,7 @@ const stageS1={id:'S-1',category:'special',name:'反転する連撃の深淵',en
    if(i!==0)pattern.push({kind:'effect',countdown:3,interval:4,effects:[{type:'enableCounter',durationTurns:1}]});
    const extra={shape:'polygon',sides:i===0?5:7,r:a.boss?108:92,tint:i===0?'#367db1':'#666975',...(i===0?{weakEnabled:false}:{...weak(false),timedCounterEffects:toggle}),...(i===7?{startTransparent:true,stealthManaged:true}:{})};
    const pos=special1Point(a.mid||a.boss);
-   enemies.push(a.mid?c7Mid('mid',...pos,i===0?12000000:18000000,[],pattern,extra):c7Boss('反転王',...pos,[24000000,30000000,36000000][i-5],'#565967',pattern,extra));
+   enemies.push(a.mid?c7Mid('mid',...pos,i===0?24000000:36000000,[],pattern,extra):c7Boss('反転王',...pos,[48000000,64000000,86000000][i-5],'#565967',pattern,extra));
   }
   const crossSkulls=i===7?[{id:'reveal',members:purpleKeys,effects:[{type:'reveal',targets:['boss']},{type:'summon',keys:reserves.map(e=>e.key)}]}]:[];
   const w=a.warp.map(special1Point);
@@ -266,10 +266,10 @@ const stageS4={id:'S-4',category:'special',name:'迸る火花の回廊',directMu
   const moveTo=b=>b.move?[{kind:'move',path:[{x:P(b.move,b===a.mid?76:88)[0],y:P(b.move,b===a.mid?76:88)[1]}],countdown:4,interval:4}]:[];
   const stealth=target&&S4_START_STEALTH_AREAS.includes(i)?{startTransparent:true,stealthManaged:true}:{};
   if(a.mid){const angles=a.mid.weak.map(w=>angleOf(a.mid.at,w));
-   enemies.push(c7Mid('mid',...P(a.mid.at,76),120000000,angles,[...S4_MID_ATTACKS,...moveTo(a.mid)],{...S4_SQUARE,r:76,tint:'#4472c4',weakAngles:angles,weakPoint:{angle:angles[0],radius:15},...stealth}));}
+   enemies.push(c7Mid('mid',...P(a.mid.at,76),180000000,angles,[...S4_MID_ATTACKS,...moveTo(a.mid)],{...S4_SQUARE,r:76,tint:'#4472c4',weakAngles:angles,weakPoint:{angle:angles[0],radius:15},...stealth}));}
   if(a.boss){const angles=a.boss.weak.map(w=>angleOf(a.boss.at,w));
    const weak=a.boss.converge?S4_CONVERGE(angles):{weakAngles:angles,weakPoint:{angle:angles[0],radius:15}};
-   enemies.push(c7Boss('火花王',...P(a.boss.at,88),[220000000,360000000,5400000000][i-5],'#33c9cb',[...S4_BOSS_ATTACKS[i-5],...moveTo(a.boss)],{...S4_SQUARE,r:88,...weak,...stealth}));}
+   enemies.push(c7Boss('火花王',...P(a.boss.at,88),[280000000,360000000,4000000000][i-5],'#33c9cb',[...S4_BOSS_ATTACKS[i-5],...moveTo(a.boss)],{...S4_SQUARE,r:88,...weak,...stealth}));}
   // クロスドクロ：紫（いなければ黄色）を全て倒すと、中ボス・ボスが姿を現し防御5倍ダウン
   const skullKeys=purpleKeys.length?purpleKeys:yellowKeys;
   const crossSkulls=target&&skullKeys.length?[{id:'s4Defense',members:skullKeys,effects:[{type:'reveal',targets:[target]},{type:'defenseDown',targets:[target],multiplier:5}]}]:[];

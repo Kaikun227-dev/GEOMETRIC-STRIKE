@@ -116,8 +116,15 @@
   function renderFormationMissionBadge(){const n=pendingMissionCount(),b=$('formation-missions');if(b)b.textContent='ミッション'+(n?'（'+n+'）':'');}
   const baseAbilityId=id=>Object.keys(SUPER_ANTI).find(base=>SUPER_ANTI[base]===id)||id.replace(/(EL|M|L)$/,suffix=>ABILITIES[id.slice(0,-suffix.length)]?'':suffix);
   const filterAbilityName=id=>SUPER_ANTI[id]?ABILITIES[id][0]+'/'+ABILITIES[SUPER_ANTI[id]][0]:[ABILITIES[id][0],...['M','L','EL'].filter(rank=>ABILITIES[id+rank])].join('/');
-  const abilityIds=[...new Set(CHARACTERS.flatMap(c=>c.abilities).map(baseAbilityId))].sort((a,b)=>filterAbilityName(a).localeCompare(filterAbilityName(b),'ja')); 
-  const group=id=>SUPER_ANTI[id]||id==='ab'||id==='afp'?'メインギミック':ABILITIES[id][0].includes('キラー')?'キラー':'その他';
+  const abilityIds=[...new Set(CHARACTERS.flatMap(c=>c.abilities).map(baseAbilityId))];
+  const mainGimmickOrder=['adw','agb','aw','ms','ab','antiWind','asw','adl','afp','asf'];
+  const sortAbilityIds=(a,b)=>{
+    const mainA=mainGimmickOrder.indexOf(a),mainB=mainGimmickOrder.indexOf(b);
+    if(mainA!==-1||mainB!==-1)return (mainA===-1?Infinity:mainA)-(mainB===-1?Infinity:mainB);
+    return filterAbilityName(a).localeCompare(filterAbilityName(b),'ja');
+  };
+  abilityIds.sort(sortAbilityIds);
+  const group=id=>mainGimmickOrder.includes(id)||id==='ab'||id==='afp'?'メインギミック':ABILITIES[id][0].includes('キラー')?'キラー':'その他';
   const abilityOptions=['メインギミック','キラー','その他'].map(label=>'<optgroup label="'+label+'">'+abilityIds.filter(id=>group(id)===label).map(id=>'<option value="'+id+'">'+filterAbilityName(id)+'</option>').join('')+'</optgroup>').join('');
   for(const key of ['ability','ability2','ability3'])$('filter-'+key).innerHTML+=abilityOptions;
   $('filter-friendship').innerHTML+=[...new Set(CHARACTERS.flatMap(c=>[c.friendship.kind,c.secondary.kind]))].sort((a,b)=>FRIENDSHIP_KINDS[a].name.localeCompare(FRIENDSHIP_KINDS[b].name,'ja')).map(id=>'<option value="'+id+'">'+FRIENDSHIP_KINDS[id].name+'</option>').join('');

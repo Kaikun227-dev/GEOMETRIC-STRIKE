@@ -649,6 +649,8 @@ function touchPowerUpWalls(unit,sides){
     }
     sakuraTouch(unit,enemy);
     if(typeof multiLockTouch==='function')multiLockTouch(unit,enemy); // マルチロックミサイルのロック
+    if(typeof absorbSparkTouch==='function')absorbSparkTouch(unit,enemy); // アブソーブスパークの範囲（手番キャラが触れた敵。friendship3.js の (11)）
+    if(typeof highAttachTouch==='function')highAttachTouch(unit,enemy); // ハイアタッチレイのマーキング（手番キャラが触れた位置。friendship3.js の (12)）
     for(const e of state.effects)if(e.type==='markedPierce'&&e.phase==='wait'&&e.carrier===unit)e.marks.set(enemy.id,enemy);
     if(state.firstTouchId==null&&!enemy.sword)state.firstTouchId=enemy.id;
     if(hasAbility(unit,'drain')){const heal=Math.min(DRAIN_HEAL,state.maxHp-state.hp);if(heal>0){state.hp+=heal;floatingText(unit.x,unit.y-35,'DRAIN +'+heal,'#2a9a56',14);}}
@@ -660,7 +662,7 @@ function touchPowerUpWalls(unit,sides){
     if(unit.battleStyle==='power'&&!state.powerHitUsed){state.powerHitUsed=true;styleMultiplier=2;floatingText(unit.x,unit.y-38,'POWER ×2',unit.color,14);}
     const switchMultiplier=powerSwitchMultiplier();
     const waterBoost=state.waterPower?3:1;state.waterPower=false;
-    return waterMultiplier()*waterBoost*baseDamage*(state.waves[state.wave].directMultiplier??state.stage.directMultiplier??1)*(effectiveAttack(unit)/1000)*(state.skillShot&&!unit.launching?2.4:1)*styleMultiplier*(1+(state.swordBonus||0))*(state.atkUp||1)*wallBoostMultiplier(unit)*switchMultiplier*ultimateDirectMultiplier(unit)*slowPowerMultiplier(unit)*(photonMultiplier??consumePhoton(unit));
+    return waterMultiplier()*waterBoost*baseDamage*(state.waves[state.wave].directMultiplier??state.stage.directMultiplier??1)*(effectiveAttack(unit)/1000)*(state.skillShot&&!unit.launching?STRIKE_BURST.direct:1)*styleMultiplier*(1+(state.swordBonus||0))*(state.atkUp||1)*wallBoostMultiplier(unit)*switchMultiplier*ultimateDirectMultiplier(unit)*slowPowerMultiplier(unit)*(photonMultiplier??consumePhoton(unit));
   }
   // キューブ状態：手番以外の味方は正方形の当たり判定を持つ（移動中の味方は反射し、友情は接触で発動）。
   function cubeActive(){return !!(state.waves[state.wave].cube??state.stage.cube??stageSettings.cube);}
@@ -822,7 +824,7 @@ function touchPowerUpWalls(unit,sides){
       return;
     }
     if(Math.hypot(unit.vx,unit.vy)>.01)state.shotDirection={vx:unit.vx,vy:unit.vy};
-    const friction = Math.exp(-(unit.boostTime>0 ? 0.12 : state.skillShot ? 0.54 : 0.73) * dt);
+    const friction = Math.exp(-(unit.boostTime>0 ? 0.12 : state.skillShot ? STRIKE_BURST.friction : 0.73) * dt);
     unit.vx *= friction;
     unit.vy *= friction;
     state.trail.push({ x: unit.x, y: unit.y, life: 0.25, max: 0.25 });

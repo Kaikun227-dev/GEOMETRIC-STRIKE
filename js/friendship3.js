@@ -6,7 +6,7 @@
 // (10) は friendship2.js から移動（番号は friendship2.js の続き）。
 
 // ===========================================================================
-// (10) v33：ハイエナジーサークル／オートジャベリンバースト／アブソーブスパーク／バウンドヒールボム（12/14）・ノストラダムスの星弾
+// (10) v33：ハイエナジーサークル／オートジャベリンバースト／スケーリングスパーク（旧アブソーブスパーク）／バウンドヒールボム（12/14）・ノストラダムスの星弾
 // ===========================================================================
 // 定義（名前・説明）は data.js の FRIENDSHIP_KINDS。色は全て発動キャラの色。
 // ハイエナジーサークル（モンストのハイエナジーサークルが元ネタ）：発動キャラの位置から光の輪が画面全体へ広がり、輪が通った敵へ1回ずつダメージ。
@@ -27,9 +27,11 @@ function highEnergyRadius(e,t){
 //   弾は敵を貫通し（各敵1回）、最初に当たった敵の位置で1回だけ爆発（spawnExplosion：半径 blast・maxHits 段・味方の友情も誘発）。
 //   12/14 ユーザー指定（v35）：発射間隔を長く（interval .14→.28、停止後 .09→.18）、その代わり爆発範囲を大きく（blast 175→250）。
 const AUTO_JAVELIN={orbit:40,spin:4.2,seek:300,interval:.28,stopInterval:.18,speed:1150,r:9,len:46,blast:250,maxHits:2,trail:6};
-// アブソーブスパーク：発動キャラの位置で待機し、手番キャラの停止後に発動キャラを中心に放電（見た目はエナジースパーク）。
-//   範囲＝base＋手番キャラとの距離×perDist（min〜max）。当たった敵の数×heal のHPを回復。
-const ABSORB_SPARK={base:120,perDist:.5,min:150,max:600,blast:.7,heal:200,orb:.5};
+// スケーリングスパーク：発動キャラの位置で待機し、手番キャラの停止後に発動キャラを中心に放電（見た目はエナジースパーク）。
+//   範囲＝base＋手番キャラとの距離×perDist（min〜max）。
+//   v36（12/15 ユーザー指定）：アブソーブスパーク（absorbSpark）から名前と ID を変更（scalingSpark）。hits 回ヒット（gap 秒間隔で放電）。回復はなし。
+//   新しいアブソーブスパークは (11)。
+const SCALING_SPARK={base:120,perDist:.5,min:150,max:600,blast:.7,hits:3,gap:.22};
 // バウンドヒールボム：ランダムな方向へ跳ねながら2回動くヒールボムを count 個投げる。味方に当たるとHP heal 回復（ダメージ・誘発なし）。
 //   12/14 ユーザー指定：ドロップボム／クロスバウンドボムを参考に作り直し。見た目は同じ六角形のボム（導火線つき・着地点に点線の円・影）で、
 //   1回目は発動キャラからドロップボムのように放物線で投げ（throwTime 秒・高さ throwHeight）、着地するとクロスバウンドボムのように
@@ -43,7 +45,7 @@ const BOUND_HEAL_BOMB={hops:3,throwTime:.5,throwHeight:120,hopTime:.34,hopHeight
 //   12/14 ユーザー指定：停止後、刺さった星弾を一斉に（recallDelay 秒後）自身の位置へ向けて放つ。星弾はノストラダムスを貫通してそのまま直進し、
 //   壁の外へ出たら fade 秒でフェードアウト。戻りでも通り道の敵へダメージ（各敵1回）。停止後に刺さった星弾もすぐに同じように戻る。
 const NOSTRA_STAR={speed:950,returnSpeed:1100,r:11,recallDelay:.25,fade:.25,trail:7};
-const V33_KINDS=['highEnergyCircle','autoJavelinBurst','absorbSpark','boundHealBomb','nosStars'];
+const V33_KINDS=['highEnergyCircle','autoJavelinBurst','scalingSpark','boundHealBomb','nosStars'];
 NEW_COMBOS.push(...V33_KINDS);
 const v33Field=()=>({l:FIELD.left,r:FIELD.right,t:FIELD.top,b:FIELD.bottom});
 function v33Heal(x,y,amount,label,color='#2a9a56'){
@@ -64,9 +66,9 @@ spawnNewFriendship=function(owner,f,carrier,damage){
     const mover=state.units[state.activeUnit]||carrier||owner,count=f.count??6;
     queueEffect({...base,carrier:mover,spin:0,wait:.05,javelins:Array.from({length:count},(_,i)=>({slot:i,count,state:'idle',x:mover.x,y:mover.y,hits:new Set(),exploded:false,trail:[]}))});
     ring(mover.x,mover.y,owner.color,60,.4);tone(900,.12,'triangle',.025,0,1300);
-  }else if(f.kind==='absorbSpark'){
+  }else if(f.kind==='scalingSpark'){
     const mover=state.units[state.activeUnit]||carrier||owner;
-    queueEffect({...base,mover,x:owner.x,y:owner.y,phase:'charge',t:0,radius:ABSORB_SPARK.min,orbs:[]});
+    queueEffect({...base,mover,x:owner.x,y:owner.y,phase:'charge',t:0,radius:SCALING_SPARK.min,pulses:0});
     tone(300,.6,'sine',.025,0,900);
   }else if(f.kind==='boundHealBomb'){
     const C=BOUND_HEAL_BOMB,count=f.count??6;
@@ -149,22 +151,23 @@ updateNewFriendship=function(e,dt){
     if(!living.length||!m)for(const j of e.javelins)if(j.state==='idle')j.state='done';
     return e.javelins.some(j=>j.state!=='done');
   }
-  if(e.type==='absorbSpark'){
-    const C=ABSORB_SPARK;e.t+=dt;
+  if(e.type==='scalingSpark'){
+    const C=SCALING_SPARK;e.t+=dt;
     e.x=e.owner.x;e.y=e.owner.y;
     const m=e.mover&&state.units.includes(e.mover)?e.mover:null;
     if(e.phase==='charge'){
       if(m)e.radius=clamp(C.base+Math.hypot(m.x-e.x,m.y-e.y)*C.perDist,C.min,C.max);
       if(state.phase==='moving'&&!state.unitStopped&&m)return true;
-      let hits=0;
-      for(const en of v19Living())if(enemyGap(en,e,e)<=e.radius){hits++;damageEnemy(en,e.damage,true,{owner:e.owner,charge:.6,hit:{x:e.x,y:e.y,radius:e.radius}});e.orbs.push({x:en.x,y:en.y,t:0});}
-      ring(e.x,e.y,e.color,e.radius,.5);burst(e.x,e.y,'#ffffff',22,420);burst(e.x,e.y,e.color,22,360);
-      state.shake=Math.max(state.shake||0,9);tone(90,.5,'sawtooth',.06,0,40);tone(1400,.25,'square',.02,0,300);
-      if(hits)v33Heal(e.x,e.y,hits*C.heal,'ABSORB');
-      e.phase='blast';e.t=0;return true;
+      e.phase='blast';e.t=C.gap; // すぐに1回目の放電
     }
-    for(const o of e.orbs)o.t+=dt;
-    return e.t<Math.max(C.blast,C.orb+.1);
+    // 放電：gap 秒ごとに hits 回。範囲内の敵へ毎回ダメージ（範囲は停止時に確定）
+    if(e.pulses<C.hits&&e.t>=C.gap){
+      e.pulses++;e.t=0;e.seed=Math.random()*TAU;
+      for(const en of v19Living())if(enemyGap(en,e,e)<=e.radius)damageEnemy(en,e.damage,true,{owner:e.owner,charge:.6,hit:{x:e.x,y:e.y,radius:e.radius}});
+      ring(e.x,e.y,e.color,e.radius,.5);burst(e.x,e.y,'#ffffff',16,420);burst(e.x,e.y,e.color,16,360);
+      state.shake=Math.max(state.shake||0,e.pulses===1?9:6);tone(90+e.pulses*20,.4,'sawtooth',.05,0,40);tone(1400,.2,'square',.02,0,300);
+    }
+    return e.pulses<C.hits||e.t<C.blast;
   }
   if(e.type==='boundHealBomb'){
     const C=BOUND_HEAL_BOMB;let alive=false;
@@ -257,15 +260,10 @@ drawNewFriendship=function(e){
       if(j.state==='fly')for(let i=j.trail.length-1;i>=1;i--){const q=j.trail[i],k=1-i/j.trail.length;ctx.globalAlpha=k*.45;ctx.fillStyle=e.color;ctx.beginPath();ctx.arc(q.x,q.y,C.r*k,0,TAU);ctx.fill();}
       ctx.globalAlpha=1;v33Javelin(j.x,j.y,j.state==='fly'?j.ang:j.ang,j.state==='fly'?C.len:C.len*.7,e.color);
     }
-  }else if(e.type==='absorbSpark'){
-    const C=ABSORB_SPARK;
+  }else if(e.type==='scalingSpark'){
+    const C=SCALING_SPARK;
     if(e.phase==='charge')energySparkFx(e,e.radius,Math.min(1,e.t/1));
-    else{
-      energySparkFx(e,e.radius,Math.min(1,e.t/C.blast));
-      // 当たった敵から発動キャラへ吸い込まれる光の粒（回復）
-      for(const o of e.orbs){const k=Math.min(1,o.t/C.orb);if(k>=1)continue;const x=o.x+(e.x-o.x)*k*k,y=o.y+(e.y-o.y)*k*k;
-        ctx.globalAlpha=1-k*.4;const g=ctx.createRadialGradient(x,y,0,x,y,14);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.5,'rgba(120,235,160,.8)');g.addColorStop(1,'rgba(120,235,160,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,14,0,TAU);ctx.fill();}
-    }
+    else if(e.pulses>0)energySparkFx(e,e.radius,Math.min(1,e.t/C.blast)); // 放電のたびに見た目も最初から
   }else if(e.type==='boundHealBomb'){
     // ドロップボム／クロスバウンドボムと同じ作り：着地点の点線の円・影・六角形のボム＋導火線。中に白い十字（回復）
     const C=BOUND_HEAL_BOMB;ctx.lineCap='round';
@@ -293,4 +291,292 @@ drawNewFriendship=function(e){
     }
   }
   ctx.restore();
+};
+
+// ===========================================================================
+// (11) v36：アブソーブスパーク（12/15）
+// ===========================================================================
+// 定義（名前・説明）は data.js の FRIENDSHIP_KINDS。色は発動キャラの色。見た目はエナジースパーク（energySparkFx）と同じ放電＋回復の光の粒。
+// 発動キャラの位置で溜め、手番キャラの停止後に発動キャラを中心に放電。範囲（半径）＝このショットで手番キャラが触れた敵のうち、
+// 発動キャラから最も遠い敵の中心までの距離（触れた敵がいない時は min）。範囲内の敵へ1回ずつダメージ。当たった敵の数×heal のHPを回復する。
+// 手番キャラが触れた敵は simulation.js の onEnemyTouch → absorbSparkTouch で state.absorbTouched に記録（ショット開始時に controls.js の launch でリセット）。
+const ABSORB_SPARK={min:60,blast:.7,heal:250,orb:.5};
+function absorbSparkTouch(unit,enemy){
+  if(unit!==state.units[state.activeUnit])return;
+  (state.absorbTouched??=new Map()).set(enemy.id,enemy);
+}
+// 範囲：発動キャラ（x,y）から、手番キャラが触れた敵の中心までの最も遠い距離
+function absorbSparkRadius(x,y){
+  let r=0;for(const en of (state.absorbTouched||new Map()).values())r=Math.max(r,Math.hypot(en.x-x,en.y-y));
+  return Math.max(ABSORB_SPARK.min,r);
+}
+const absorbSpawnPrevious=spawnNewFriendship;
+spawnNewFriendship=function(owner,f,carrier,damage){
+  if(f.kind!=='absorbSpark')return absorbSpawnPrevious(owner,f,carrier,damage);
+  const mover=state.units[state.activeUnit]||carrier||owner;
+  queueEffect({type:'absorbSpark',side:'ally',owner,ownerId:owner.id,mover,color:owner.color,damage,age:0,seed:Math.random()*TAU,x:owner.x,y:owner.y,phase:'charge',t:0,radius:absorbSparkRadius(owner.x,owner.y),orbs:[]});
+  tone(300,.6,'sine',.025,0,900);return true;
+};
+NEW_COMBOS.push('absorbSpark');
+const absorbUpdatePrevious=updateNewFriendship;
+updateNewFriendship=function(e,dt){
+  if(e.type!=='absorbSpark')return absorbUpdatePrevious(e,dt);
+  const C=ABSORB_SPARK;e.t+=dt;
+  e.x=e.owner.x;e.y=e.owner.y;
+  const m=e.mover&&state.units.includes(e.mover)?e.mover:null;
+  if(e.phase==='charge'){
+    e.radius=absorbSparkRadius(e.x,e.y);
+    if(state.phase==='moving'&&!state.unitStopped&&m)return true;
+    let hits=0;
+    for(const en of v19Living())if(enemyGap(en,e,e)<=e.radius){hits++;damageEnemy(en,e.damage,true,{owner:e.owner,charge:.6,hit:{x:e.x,y:e.y,radius:e.radius}});e.orbs.push({x:en.x,y:en.y,t:0});}
+    ring(e.x,e.y,e.color,e.radius,.5);burst(e.x,e.y,'#ffffff',22,420);burst(e.x,e.y,e.color,22,360);
+    state.shake=Math.max(state.shake||0,9);tone(90,.5,'sawtooth',.06,0,40);tone(1400,.25,'square',.02,0,300);
+    if(hits)v33Heal(e.x,e.y,hits*C.heal,'ABSORB');
+    e.phase='blast';e.t=0;return true;
+  }
+  for(const o of e.orbs)o.t+=dt;
+  return e.t<Math.max(C.blast,C.orb+.1);
+};
+const absorbDrawPrevious=drawNewFriendship;
+drawNewFriendship=function(e){
+  if(e.type!=='absorbSpark')return absorbDrawPrevious(e);
+  const C=ABSORB_SPARK;
+  if(e.phase==='charge'){energySparkFx(e,e.radius,Math.min(1,e.t/1));return;}
+  energySparkFx(e,e.radius,Math.min(1,e.t/C.blast));
+  // 当たった敵から発動キャラへ吸い込まれる光の粒（回復）
+  ctx.save();
+  for(const o of e.orbs){const k=Math.min(1,o.t/C.orb);if(k>=1)continue;const x=o.x+(e.x-o.x)*k*k,y=o.y+(e.y-o.y)*k*k;
+    ctx.globalAlpha=1-k*.4;const g=ctx.createRadialGradient(x,y,0,x,y,14);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.5,'rgba(120,235,160,.8)');g.addColorStop(1,'rgba(120,235,160,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,14,0,TAU);ctx.fill();}
+  ctx.restore();
+};
+
+// ===========================================================================
+// (12) v37：ハイアタッチレイX／フェロードロップボム／一閃（12/15）・スカーレットのショットスキルの炎のレーザー砲
+// ===========================================================================
+// 定義（名前・説明）は data.js の FRIENDSHIP_KINDS。色は全て発動キャラの色。
+// ハイアタッチレイX（モンストのハイアタッチレイ6が元ネタ）：発動後、手番キャラが敵に触れる度に、触れた位置（敵の表面）にマーキング印を残す。
+//   マークが count 個になった時、もしくは手番キャラが停止した時に、発動キャラから各マークへ湾曲するレイを1本ずつ放つ。
+//   レイはアブソリュートクロスレイ（friendship.js の curvedCrossBeams）の片側1本をそのまま使う（マークで交差する向きを交互に変える）。
+//   マークの位置で止まらず画面端まで抜け、通り道の敵へ1回ずつダメージ。マークは触れた敵について動く（倒れた時はその場に残る）。
+//   手番キャラの接触は simulation.js の onEnemyTouch → highAttachTouch。
+const HIGH_ATTACH_RAY={surface:.72,gap:.05,width:16,speed:3600};
+// フェロードロップボム：止まっている味方（v39：発動キャラ・手番キャラ以外）の位置へドロップボムを1個ずつ投げる（attacks.js の dropBomb をそのまま使う。味方の友情も誘発）。
+//   爆発範囲は通常のドロップボム（140）より少し大きい radius（data.js 側で上書き可）。味方がいない時は発動キャラの位置へ1個。
+const FELLOW_DROP_BOMB={radius:190,maxHits:3,gap:.08};
+// 一閃：発動キャラの位置に刀が現れ（appear 秒）、一番近い敵へ向かって高速（speed px/秒）で貫通しながら突っ込み、画面端まで抜ける。
+//   通った敵へ1回ずつダメージ。抜けた後、経路上に残った一線が hold 秒後に閃き、線上の敵へもう一度（×slashMult）ダメージ（各敵1回）。
+const ISSEN={appear:.24,speed:2900,width:34,len:104,hold:.14,flash:.12,fade:.55,slashMult:1};
+// スカーレットのショットスキル（ultimate.js の ultimateOnStop → spawnScarletBlaze）：停止後、近くの敵へ向けてレーザー砲（威力 power × hits 回）。
+//   レーザーは画面端まで届き、太さ width の範囲の全ての敵へ gap 秒ごとに hits 回ダメージ。
+//   v38（12/15 ユーザー指定）：炎の要素を除去（炎の素材・火炎の色をやめ、キャラの色＋白芯の光線に）。
+const SCARLET_BLAZE={power:380,hits:8,charge:.38,gap:.09,width:80,fade:.4};
+const V37_KINDS=['highAttachRay','issen','scarletBlaze'];
+NEW_COMBOS.push(...V37_KINDS);
+const v37Nearest=(p)=>v19Living().reduce((best,en)=>{const g=enemyGap(en,p,p);return !best||g<best.g?{en,g}:best;},null)?.en||null;
+// ハイアタッチレイのマーキング（手番キャラが敵に触れた時。simulation.js の onEnemyTouch から）
+function highAttachTouch(unit,enemy){
+  for(const e of state.effects){
+    if(e.type!=='highAttachRay'||e.phase!=='mark'||e.mover!==unit)continue;
+    let dx=unit.x-enemy.x,dy=unit.y-enemy.y;const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
+    const off=Math.min(d,(enemy.r||30)*HIGH_ATTACH_RAY.surface);
+    e.marks.push({enemy,ox:dx*off,oy:dy*off,x:enemy.x+dx*off,y:enemy.y+dy*off,t:0,spin:Math.random()*TAU});
+    tone(1500,.05,'triangle',.015,0,2100);
+    if(e.marks.length>=e.max)highAttachFire(e);
+  }
+}
+const highAttachPoint=m=>{if(m.enemy?.alive){m.x=m.enemy.x+m.ox;m.y=m.enemy.y+m.oy;}return m;};
+function highAttachFire(e){
+  if(e.phase!=='mark')return;
+  e.phase='fire';e.t=0;
+  if(!e.marks.length)return;
+  const o=e.owner,beams=[];
+  e.marks.forEach((m,i)=>{const p=highAttachPoint(m),b=curvedCrossBeams(o,{x:p.x,y:p.y})[i%2];b.delay=i*HIGH_ATTACH_RAY.gap;beams.push(b);});
+  // 湾曲するレイの処理と描画はアブソリュートクロスレイと共通
+  queueEffect({type:'absoluteCross',side:'ally',x:o.x,y:o.y,damage:e.damage,color:e.color,age:0,ownerId:e.ownerId,beams,speed:HIGH_ATTACH_RAY.speed,width:HIGH_ATTACH_RAY.width,doneAge:0});
+  ring(o.x,o.y,e.color,70,.4);floatingText(o.x,o.y-58,'ATTACH RAY ×'+e.marks.length,e.color,13);tone(760,.18,'sawtooth',.02,0,1500);
+}
+// スカーレットのレーザー砲（ultimate.js から）
+function spawnScarletBlaze(unit){
+  const target=v37Nearest(unit);if(!target)return;
+  const C=SCARLET_BLAZE,ang=Math.atan2(target.y-unit.y,target.x-unit.x),end=rayEnd(unit.x,unit.y,Math.cos(ang),Math.sin(ang));
+  const damage=C.power*(effectiveAttack(unit)/1000)*(unit.chipFriendMultiplier||1)*(typeof friendBoost==='function'?friendBoost(unit):1);
+  queueEffect({type:'scarletBlaze',side:'ally',owner:unit,ownerId:unit.id,x:unit.x,y:unit.y,ang,end,len:Math.hypot(end.x-unit.x,end.y-unit.y),color:unit.color,damage,phase:'charge',t:0,ticks:0,wait:0,seed:Math.random()*100,age:0});
+  floatingText(unit.x,unit.y-66,'SCARLET LASER',unit.color,15);tone(180,.4,'sawtooth',.03,0,90);
+}
+const v37SpawnPrevious=spawnNewFriendship;
+spawnNewFriendship=function(owner,f,carrier,damage){
+  if(f.kind==='fellowDropBomb'){
+    const C=FELLOW_DROP_BOMB,mover=state.units[state.activeUnit],allies=state.units.filter(u=>u!==owner&&u!==mover&&!u.launching),spots=allies.length?allies:[owner]; // v39（12/15 ユーザー指定）：止まっている味方の位置のみ（手番キャラ・ランチャーで飛んでいる味方は除く）
+    queueEffect({type:'dropBomb',side:'ally',x:owner.x,y:owner.y,bombs:spots.map((a,i)=>({x:a.x,y:a.y,delay:i*C.gap,elapsed:0})),radius:f.radius??C.radius,maxHits:f.maxHits??C.maxHits,damage,color:owner.color,age:0});
+    return true;
+  }
+  if(!V37_KINDS.includes(f.kind))return v37SpawnPrevious(owner,f,carrier,damage);
+  const base={type:f.kind,side:'ally',owner,ownerId:owner.id,color:owner.color,damage,age:0,t:0,seed:Math.random()*100};
+  if(f.kind==='highAttachRay'){
+    const mover=state.units[state.activeUnit]||carrier||owner;
+    queueEffect({...base,x:owner.x,y:owner.y,mover,max:Math.max(1,f.count??6),marks:[],phase:'mark'});
+    ring(mover.x,mover.y,owner.color,56,.35);tone(1200,.08,'triangle',.02,0,1600);
+  }else if(f.kind==='issen'){
+    const target=v37Nearest(owner);if(!target)return true;
+    const ang=Math.atan2(target.y-owner.y,target.x-owner.x),end=rayEnd(owner.x,owner.y,Math.cos(ang),Math.sin(ang));
+    queueEffect({...base,x:owner.x,y:owner.y,ang,end,total:Math.hypot(end.x-owner.x,end.y-owner.y)+ISSEN.len,head:0,phase:'appear',hits:new Set(),cuts:[],slashed:false});
+    tone(2400,.12,'sine',.02,0,3200);
+  }
+  return true;
+};
+const v37UpdatePrevious=updateNewFriendship;
+updateNewFriendship=function(e,dt){
+  if(!V37_KINDS.includes(e.type))return v37UpdatePrevious(e,dt);
+  e.t+=dt;
+  if(e.type==='highAttachRay'){
+    for(const m of e.marks){m.t+=dt;highAttachPoint(m);}
+    if(e.phase==='mark'){
+      const m=e.mover&&state.units.includes(e.mover)?e.mover:null;
+      if(m&&state.phase==='moving'&&!state.unitStopped&&state.units[state.activeUnit]===m)return true;
+      highAttachFire(e);
+    }
+    return e.t<.25; // 発射後はマークを少しだけ残して消す
+  }
+  if(e.type==='issen'){
+    const C=ISSEN,dx=Math.cos(e.ang),dy=Math.sin(e.ang);
+    if(e.phase==='appear'){if(e.t<C.appear)return true;e.phase='dash';e.t=0;e.head=C.len;tone(3000,.1,'square',.015,0,600);}
+    if(e.phase==='dash'){
+      const from={x:e.x+dx*e.head,y:e.y+dy*e.head},next=Math.min(e.total,e.head+C.speed*dt),to={x:e.x+dx*next,y:e.y+dy*next};
+      for(const en of v19Living()){
+        if(e.hits.has(en.id)||enemyGap(en,from,to)>C.width/2)continue;
+        e.hits.add(en.id);damageEnemy(en,e.damage,true,{owner:e.owner,charge:.4,hit:{from,to,radius:C.width/2}});
+        e.cuts.push({x:en.x,y:en.y,r:en.r||30,t:0});burst(en.x,en.y,'#ffffff',10,320);burst(en.x,en.y,e.color,8,260);
+      }
+      e.head=next;
+      if(e.head>=e.total){e.phase='slash';e.t=0;}
+      return true;
+    }
+    // 一線が閃く：線上の敵へもう一度（各敵1回）
+    for(const c of e.cuts)c.t+=dt;
+    if(!e.slashed&&e.t>=C.hold){
+      e.slashed=true;const hit=new Set();
+      for(const en of v19Living()){
+        if(hit.has(en.id)||enemyGap(en,e,e.end)>C.width/2)continue;hit.add(en.id);
+        damageEnemy(en,e.damage*C.slashMult,true,{owner:e.owner,charge:.4,hit:{from:{x:e.x,y:e.y},to:e.end,radius:C.width/2}});
+        if(!e.cuts.some(c=>Math.hypot(c.x-en.x,c.y-en.y)<4))e.cuts.push({x:en.x,y:en.y,r:en.r||30,t:0});
+      }
+      state.shake=Math.max(state.shake||0,5);tone(1800,.22,'sawtooth',.03,0,200);tone(90,.3,'square',.03,0,50);
+    }
+    return e.t<C.hold+C.flash+C.fade;
+  }
+  if(e.type==='scarletBlaze'){
+    const C=SCARLET_BLAZE;
+    if(e.phase==='charge'){if(e.t<C.charge)return true;e.phase='fire';e.t=0;e.wait=0;state.shake=Math.max(state.shake||0,7);tone(70,.6,'sawtooth',.06,0,40);}
+    if(e.phase==='fire'){
+      e.wait-=dt;
+      while(e.wait<=0&&e.ticks<C.hits){
+        e.ticks++;e.wait+=C.gap;
+        for(const en of v19Living())if(enemyGap(en,e,e.end)<=C.width/2)damageEnemy(en,e.damage,true,{owner:e.owner,charge:.2,hit:{from:{x:e.x,y:e.y},to:e.end,radius:C.width/2}});
+        tone(120+e.ticks*20,.06,'sawtooth',.02,0,80);
+      }
+      if(e.ticks>=C.hits&&e.wait<=0){e.phase='fade';e.t=0;}
+      return true;
+    }
+    return e.t<C.fade;
+  }
+  return false;
+};
+// 刀（先端が +x 方向）。刃は白銀、峰と縁は発動キャラの色、鍔は金、柄は黒地に色の菱形
+function v37Katana(x,y,ang,L,color,alpha,scale=1){
+  ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.scale(scale,scale);ctx.globalAlpha=Math.max(0,alpha);
+  const g=ctx.createLinearGradient(0,-4,0,4);g.addColorStop(0,'#ffffff');g.addColorStop(.5,'#dfe7ef');g.addColorStop(1,'#9aa8b8');
+  ctx.beginPath();ctx.moveTo(0,-3.2);ctx.quadraticCurveTo(L*.55,-6.5,L,-1.5);ctx.lineTo(L-16,3.6);ctx.quadraticCurveTo(L*.5,2.2,0,3.2);ctx.closePath();
+  ctx.fillStyle=g;ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=1.4;ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(6,-1.6);ctx.quadraticCurveTo(L*.55,-4.6,L-4,-1.4);ctx.stroke(); // 刃文の光
+  ctx.fillStyle='#c9a13a';ctx.strokeStyle='#6d5418';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(-1,0,3.2,9.5,0,0,TAU);ctx.fill();ctx.stroke(); // 鍔
+  ctx.fillStyle='#231a20';ctx.fillRect(-34,-3.4,32,6.8);
+  ctx.strokeStyle=color;ctx.lineWidth=1.2;ctx.beginPath();for(let i=0;i<4;i++){const hx=-31+i*7.5;ctx.moveTo(hx,-3.4);ctx.lineTo(hx+3.75,0);ctx.lineTo(hx,3.4);ctx.moveTo(hx+3.75,0);ctx.lineTo(hx+7.5,-3.4);}ctx.stroke(); // 柄巻き
+  ctx.fillStyle='#c9a13a';ctx.fillRect(-37,-3.8,3.4,7.6);
+  ctx.restore();
+}
+// 一閃の線：両端が細く中央が太い鋭い線（外側に発動キャラの色の淡い光、中は白）
+function v37Line(x1,y1,x2,y2,width,color,alpha){
+  if(alpha<=0||width<=0)return;
+  const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,mx=x1+dx*.55,my=y1+dy*.55;
+  const blade=(hw)=>{ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(mx+nx*hw,my+ny*hw);ctx.lineTo(x2,y2);ctx.lineTo(mx-nx*hw,my-ny*hw);ctx.closePath();ctx.fill();};
+  ctx.fillStyle=color;ctx.globalAlpha=alpha*.22;blade(width*2.6+3);ctx.globalAlpha=alpha*.55;blade(width*1.3+1);
+  ctx.fillStyle='#ffffff';ctx.globalAlpha=alpha;blade(width*.55+.6);
+}
+const v37DrawPrevious=drawNewFriendship;
+drawNewFriendship=function(e){
+  if(!V37_KINDS.includes(e.type))return v37DrawPrevious(e);
+  ctx.save();ctx.lineCap='round';
+  try{
+    if(e.type==='highAttachRay'){
+      const k=e.phase==='mark'?1:clamp(1-e.t/.25,0,1);
+      for(const m of e.marks){
+        const a=Math.min(1,m.t/.12)*k,R=13+Math.max(0,1-m.t/.18)*14,sp=m.spin+m.t*3;
+        ctx.globalAlpha=.35*a;ctx.fillStyle=e.color;ctx.beginPath();ctx.arc(m.x,m.y,R+4,0,TAU);ctx.fill();
+        ctx.globalAlpha=a;ctx.strokeStyle=e.color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(m.x,m.y,R,0,TAU);ctx.stroke();
+        ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.beginPath();
+        for(let i=0;i<4;i++){const q=sp+i*Math.PI/2;ctx.moveTo(m.x+Math.cos(q)*(R-6),m.y+Math.sin(q)*(R-6));ctx.lineTo(m.x+Math.cos(q)*(R+7),m.y+Math.sin(q)*(R+7));}
+        ctx.stroke();ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(m.x,m.y,3,0,TAU);ctx.fill();
+      }
+      if(e.phase==='mark'){const o=e.owner;ctx.globalAlpha=.9;ctx.fillStyle=e.color;ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillText('MARK '+e.marks.length+'/'+e.max,o.x,o.y-50);}
+      return;
+    }
+    if(e.type==='issen'){
+      const C=ISSEN,dx=Math.cos(e.ang),dy=Math.sin(e.ang);
+      if(e.phase==='appear'){
+        const k=clamp(e.t/C.appear,0,1);
+        ctx.globalAlpha=.5*(1-k);ctx.strokeStyle=e.color;ctx.lineWidth=2;ctx.beginPath();ctx.arc(e.x,e.y,20+k*34,0,TAU);ctx.stroke();
+        v37Katana(e.x,e.y,e.ang,C.len,e.color,k,.6+.4*k);
+        ctx.globalAlpha=k*.8;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(e.x+dx*C.len*k,e.y+dy*C.len*k,2+3*k,0,TAU);ctx.fill(); // 刃先のきらめき
+        return;
+      }
+      if(e.phase==='dash'){
+        const hx=e.x+dx*(e.head-C.len),hy=e.y+dy*(e.head-C.len); // 刀の根元（先端が e.head）
+        v37Line(e.x,e.y,hx,hy,2.4,e.color,.95);
+        for(let i=3;i>=1;i--)v37Katana(hx-dx*i*26,hy-dy*i*26,e.ang,C.len,e.color,.18*(4-i)/3); // 残像
+        v37Katana(hx,hy,e.ang,C.len,e.color,1);
+      }else{
+        const t=e.t,flash=t<C.hold?0:Math.min(1,(t-C.hold)/C.flash),fade=t<C.hold+C.flash?1:clamp(1-(t-C.hold-C.flash)/C.fade,0,1);
+        const w=t<C.hold?2.6:2.6+Math.sin(flash*Math.PI/2)*4.5*fade;
+        v37Line(e.x,e.y,e.end.x,e.end.y,w,e.color,fade);
+        // 閃いた瞬間の白い光（すぐ消える）
+        if(flash>0&&flash<1){ctx.globalAlpha=(1-flash)*.5;ctx.strokeStyle='#ffffff';ctx.lineWidth=18*(1-flash)+2;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(e.end.x,e.end.y);ctx.stroke();}
+        // 斬られた敵に十字の斬り跡
+        for(const c of e.cuts){if(flash<=0)continue;const L=c.r*1.25*(.6+.4*flash);ctx.globalAlpha=fade;ctx.strokeStyle=e.color;ctx.lineWidth=5*fade;for(const q of [e.ang+.55,e.ang-.55]){ctx.beginPath();ctx.moveTo(c.x-Math.cos(q)*L,c.y-Math.sin(q)*L);ctx.lineTo(c.x+Math.cos(q)*L,c.y+Math.sin(q)*L);ctx.stroke();}
+          ctx.strokeStyle='#ffffff';ctx.lineWidth=2.4*fade;for(const q of [e.ang+.55,e.ang-.55]){ctx.beginPath();ctx.moveTo(c.x-Math.cos(q)*L,c.y-Math.sin(q)*L);ctx.lineTo(c.x+Math.cos(q)*L,c.y+Math.sin(q)*L);ctx.stroke();}}
+      }
+      return;
+    }
+    if(e.type==='scarletBlaze'){
+      const C=SCARLET_BLAZE,dx=Math.cos(e.ang),dy=Math.sin(e.ang),nx=-dy,ny=dx;
+      if(e.phase==='charge'){
+        // 発射前：キャラの色の光の粒が発動位置へ集まる
+        const k=clamp(e.t/C.charge,0,1);
+        ctx.globalAlpha=.25+.35*k;ctx.fillStyle=e.color;ctx.beginPath();ctx.arc(e.x,e.y,14+26*k,0,TAU);ctx.fill();
+        ctx.globalAlpha=.9;ctx.strokeStyle=e.color;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(e.x,e.y,74-50*k,0,TAU);ctx.stroke();
+        ctx.fillStyle='#ffffff';
+        for(let i=0;i<10;i++){const a=i*TAU/10+e.t*5,r=80*(1-k)+16;ctx.globalAlpha=.5+.5*k;ctx.beginPath();ctx.arc(e.x+Math.cos(a)*r,e.y+Math.sin(a)*r,2.4+1.6*k,0,TAU);ctx.fill();}
+        ctx.globalAlpha=k;ctx.beginPath();ctx.arc(e.x,e.y,6+8*k,0,TAU);ctx.fill();
+        return;
+      }
+      const k=e.phase==='fire'?Math.min(1,e.t/.06):clamp(1-e.t/C.fade,0,1),W=C.width*(e.phase==='fire'?1:.4+.6*k),pulse=Math.sin(state.clock*38)*.06+1;
+      const line=(w,color,a)=>{ctx.globalAlpha=a;ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(e.end.x,e.end.y);ctx.stroke();};
+      ctx.lineCap='butt';
+      line(W*1.45*pulse,e.color,.22*k);
+      line(W*pulse,e.color,.75*k);
+      line(W*.6,'rgba(255,255,255,.55)',k);
+      line(W*.3,'#ffffff',k);
+      // ビームの縁を流れる光の筋（キャラの色と白）
+      const step=46,n=Math.max(2,Math.floor(e.len/step));
+      for(let i=0;i<n;i++){
+        const d=i*step+((state.clock*900)%step),px=e.x+dx*d,py=e.y+dy*d;
+        for(const sd of [-1,1]){const r=flareRand(e.seed,i*2+(sd>0?1:0)),off=W*(.36+r*.22)*sd,L=14+r*22;
+          ctx.globalAlpha=.85*k;ctx.strokeStyle=r>.5?'#ffffff':e.color;ctx.lineWidth=2+r*2;ctx.beginPath();ctx.moveTo(px+nx*off,py+ny*off);ctx.lineTo(px+nx*off+dx*L,py+ny*off+dy*L);ctx.stroke();}
+      }
+      // 発射口と着弾点の光
+      ctx.globalAlpha=.4*k;ctx.fillStyle=e.color;ctx.beginPath();ctx.arc(e.x,e.y,W*.85,0,TAU);ctx.fill();
+      ctx.globalAlpha=k;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(e.x,e.y,W*.42,0,TAU);ctx.fill();
+      ctx.globalAlpha=.35*k;ctx.fillStyle=e.color;ctx.beginPath();ctx.arc(e.end.x,e.end.y,W*.7,0,TAU);ctx.fill();
+      return;
+    }
+  }finally{ctx.restore();}
 };

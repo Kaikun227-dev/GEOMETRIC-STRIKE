@@ -381,7 +381,7 @@ NEW_COMBOS.push(...EX2_FRIENDSHIP_KINDS);
 // 命中すると半径 MLM_BLAST_R の小爆発を起こし、直撃とは別に威力の MLM_BLAST_MULT 倍を範囲内の全ての敵（直撃した敵も含む）へ与える。
 const MLM_MAX_LOCKS=8,MLM_PER_ENEMY=4,MLM_PER_LOCK=4,MLM_INTERVAL=.05,MLM_FULL_MULT=1.2,MLM_HIT_R=6,MLM_BLAST_R=42,MLM_BLAST_MULT=.5,MLM_BLAST_LIFE=.4,MLM_LIFE=2.6;
 // レールガン：友情発動から手番キャラが止まるまでチャージ（最大 RAIL_MAX_CHARGE 秒）。威力は1倍→RAIL_MAX_MULT倍。停止後 RAIL_AIM 秒の予告のあと、HPが最も高い敵へ貫通弾。
-// 通過後の電磁残光 RAIL_RESIDUE 秒は RAIL_TICK 秒ごとに威力の RAIL_TICK_MULT 倍。ダメージを与えた敵には50%の確率で感電（RAIL_SHOCK_TURNS ターン）を付与する（v25：100%から変更。抽選は1回の発動につき敵1体ごとに1回）。
+// 通過後の電磁残光 RAIL_RESIDUE 秒は RAIL_TICK 秒ごとに威力の RAIL_TICK_MULT 倍。ダメージを与えた敵には感電（RAIL_SHOCK_TURNS ターン）を付与する（v39：50%の抽選を撤廃し100%に。v25：100%から変更。抽選は1回の発動につき敵1体ごとに1回）。
 const RAIL_MAX_CHARGE=3,RAIL_MAX_MULT=3,RAIL_AIM=.5,RAIL_RESIDUE=1,RAIL_TICK=.2,RAIL_TICK_MULT=.25,RAIL_SHOCK_TURNS=3;
 // ビームサーベル：専用の戦闘ボットが敵の間を飛び移り、突き抜けながら斬る。斬るたびに貫通する衝撃波（斬撃と同じ威力＝SABER_WAVE_MULT 倍）が飛ぶ。
 // 通常の斬り（回数-1回）のあと、最もHPの高い敵（弱点があれば弱点）を中心に×字の大斬り（SABER_FINAL_MULT倍×2本）。
@@ -513,7 +513,7 @@ function updateMultiLock(e,dt){
 // ---------------------------------------------------------------------------
 // レールガンに当たった（ダメージを受けた）敵へ感電を付与する。感電中の敵は既存の感電（感電キラー・直殴りの感電共有）の対象になる。
 function railShock(en){
-  if(!en.alive||!friendshipStatusRoll(en,'shock'))return; // 50%（battle.js の friendshipStatusRoll。同じ発動では同じ結果）
+  if(!en.alive||!friendshipStatusRoll(en,'shock'))return; // v39：確率1（battle.js の friendshipStatusRoll）
   const fresh=!(en.shockTurns>0);
   en.shockTurns=Math.max(en.shockTurns||0,RAIL_SHOCK_TURNS);en.shockTurn=state.turn;
   if(fresh){ring(en.x,en.y,'#75cfff',en.r+26,.4);burst(en.x,en.y,'#7fdcff',8,210);tone(880,.1,'square',.02,0,300);}
@@ -1829,7 +1829,7 @@ drawNewFriendship=function(e){
 // (5) v25：火炎の友情コンボ（12/08）
 // ===========================================================================
 // ランページ反射ウォールミサイル／火炎放射／バーニングメテオ／火炎瓶／ファイヤーブレイド。定義（名前・説明）は data.js の FRIENDSHIP_KINDS。
-// 火炎放射・バーニングメテオ・火炎瓶・ファイヤーブレイドは火炎友情：当たった敵へヒットするたび50%の確率で火炎状態（battle.js の friendshipHitStatusRoll）。
+// 火炎放射・バーニングメテオ・火炎瓶・ファイヤーブレイドは火炎友情：当たった敵は必ず火炎状態（v39で50%の抽選を撤廃。battle.js の friendshipHitStatusRoll）。
 // 炎の見た目はフレアピラー／ブレイズピラー（rendering.js の drawFlareBursts）と同じ作り：雫形の「炎の舌」と放射状の光を画像にして重ね、火の粉は細い短冊。
 // 色は全て発動キャラの色（v25Tint。ブレイズピラーと同じ染め方）。
 const V25_FRIENDSHIP_KINDS=['rampageMissile','flameThrower','burningMeteor','molotov','fireBlade'];
@@ -2492,7 +2492,7 @@ drawNewFriendship=function(e){
 // ===========================================================================
 // 雷神の太鼓（感電友情・誘発可能）：発動キャラのまわりに三つ巴の鼓を4つ出す。そのショットの間、手番キャラが壁に触れる度に鼓が共鳴し、
 // 「壁に触れた位置」と「発動キャラの位置」にスパーク型の爆発を起こす。発動キャラの位置の爆発は、爆発が起こる度に範囲が大きくなる。
-// 爆発は味方の友情を誘発する（発動キャラ自身は除く）。感電の抽選は他の感電友情と同じ（1回の発動につき敵1体ごとに1回・50%）。
+// 爆発は味方の友情を誘発する（発動キャラ自身は除く）。感電は他の感電友情と同じ（v39：当たったら必ず感電）。
 // wallRadius：壁に触れた位置の爆発（大きさは固定）。発動キャラの位置の爆発は baseRadius から爆発ごとに grow ずつ大きくなる。
 // powerStep：手番キャラが壁に触れる度に、爆発の威力が+2%（加算。12/09 ユーザー指定）
 const RAIJIN_DRUM={powerStep:.02,wallRadius:150,baseRadius:140,grow:50,maxRadius:440,maxHits:2,blastLife:.55,orbit:30,drum:15};

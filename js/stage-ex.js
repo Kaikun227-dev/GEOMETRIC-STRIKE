@@ -572,7 +572,7 @@ pushDeep({id:'17',category:'deep',floor:17,name:'第17層',directMultiplier:10,w
   const internal={weakEnabled:true,internalWeak:true,weakPoint:null,weakRadius:12};
   const enemies=a.red.map(([x,y],j)=>c8Mob(redKeys[j],i+j,x,y,2000000,{shape:'circle',r:42,tint:'#ff7c80',...internal,attacks:[deep17MobAttack(i+j)]}));
   enemies.push(...a.purple.map(([x,y],j)=>c8Mob(purpleKeys[j],j,x,y,5000000,{shape:'circle',r:42,tint:'#cc99ff',...internal,
-   attacks:[{kind:'revive',targets:'others',limit:1,skipRestricted:true,countdown:2,interval:2},deep17Mines(4,1),deep17MobAttack(i+j+3)]})));
+   attacks:[{kind:'revive',targets:'others',limit:1,skipRestricted:true,countdown:2,interval:2},deep17Mines(6,1),deep17MobAttack(i+j+3)]})));
   enemies.push(...a.cyan.map(([x,y],j)=>c7Restrict(cyanKeys[j],'reflect',i+j,x,y,cyanKeys.filter(k=>k!==cyanKeys[j]),100000)));
   const big={weakEnabled:false,weakPoint:null};
   if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,24000000,[],deep17Attacks.mid(),{r:76,tint:'#4472c4',...big}));
@@ -678,7 +678,7 @@ pushDeep({id:'19',category:'deep',floor:19,name:'第19層',weakMultiplier:20,las
    attacks:[{kind:'flarePillar',minCount:2,maxCount:4,aimed:1,radius:125,pillarCount:1,flareDamage:1500,countdown:1,interval:1}]}));
   const big={weakEnabled:false,weakPoint:null};
   if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,30000000,[],deep19Attacks.mid(),{r:80,tint:'#4472c4',...big}));
-  if(a.boss)enemies.push(c7Boss('第19層の守護者',...a.boss.at,i===3?54000000:72000000,'#ab913e',deep19Attacks.boss[i-3](a.boss.move),{r:88,...big}));
+  if(a.boss)enemies.push(c7Boss('第19層の守護者',...a.boss.at,i===3?42000000:58000000,'#ab913e',deep19Attacks.boss[i-3](a.boss.move),{r:88,...big}));
   return deepArea(i,19,{enemies,...(grant?{crossSkulls:[{id:'deep19Weak',members:purpleKeys,effects:[grant]}]}:{}),
    gimmicks:{barriers:a.bar.map(([x,y,w,h])=>({x,y,w,h,n:1}))}});
  })});

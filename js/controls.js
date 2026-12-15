@@ -103,7 +103,7 @@
     ultimateOnLaunch(unit);
     unit.lineContacts=new Set();
     unit.superUsed=new Set();unit.lineStacks=0;unit.superWallAttack=0;
-    const speed = (390 + clamp(power, 0, 1) * 710) * (state.skillShot ? 2 : 1) * (unit.speed * dashMultiplier(unit) * (unit.superWind?1.5:1) / 100) * ultimateLaunchSpeed(unit);
+    const speed = (390 + clamp(power, 0, 1) * 710) * (state.skillShot ? STRIKE_BURST.speed : 1) * (unit.speed * dashMultiplier(unit) * (unit.superWind?1.5:1) / 100) * ultimateLaunchSpeed(unit);
     state.waterWallUsed=false;state.waterPower=false;
     unit.vx = dx / magnitude * speed * waterSpeedMultiplier();
     unit.vy = dy / magnitude * speed * waterSpeedMultiplier();
@@ -121,6 +121,7 @@
     state.speedBoostUsed = false;
     state.powerHitUsed = false;
     state.combo = 0;
+    state.absorbTouched=new Map(); // アブソーブスパーク：このショットで手番キャラが触れた敵（friendship3.js の (11)）
     state.friendship.clear();state.friendshipCounts=new Map();state.friendshipContacts=new Set();state.healedAllies=new Set();
     state.trail = [];
     state.effects = [];

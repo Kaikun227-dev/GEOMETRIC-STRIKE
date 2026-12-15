@@ -1,7 +1,7 @@
 'use strict';
 // Clear flags and first-clear rewards share one save with the inventory so they
 // cannot be persisted separately (and grant a reward twice after a reload).
-const CHARACTER_UNLOCKS = {eclipse:'5-EX', blossom:'6-EX', sonata:'7-EX', aegisblade:'8-EX', omega:'9-EX', neo:'10-EX', maestro:'S-1', philosophia:'S-2', arcana:'S-3', plumeria:'10', fujin:'S-4', anemone:'20'}; // plumeria：ディープ第10層（id '10'）の初クリア報酬。anemone：ディープ第20層（id '20'）の初クリア報酬（v35）
+const CHARACTER_UNLOCKS = {eclipse:'5-EX', blossom:'6-EX', sonata:'7-EX', aegisblade:'8-EX', omega:'9-EX', neo:'10-EX', maestro:'S-1', philosophia:'S-2', arcana:'S-3', plumeria:'10', fujin:'S-4', anemone:'20', alpha:'S-5'}; // plumeria：ディープ第10層（id '10'）の初クリア報酬。anemone：ディープ第20層（id '20'）の初クリア報酬（v35）
 MY_CHARACTER_IDS.forEach((id,i)=>CHARACTER_UNLOCKS[id]=(i+1)+'-EX');
 const savedClears = chipSave.progress?.cleared;
 const savedPhiloBonus = chipSave.progress?.specialWeakL === true;
@@ -32,6 +32,7 @@ function isCharacterUnlocked(id) { return !!CHAR_BY_ID[id] && (isMedalExchangeCh
 function characterUnlockText(id) { return isMedalExchangeCharacter(id) ? 'メダル'+MEDAL_EXCHANGE_COSTS[id]+'枚で交換' : isChipExchangeCharacter(id) ? 'チップの欠片'+CHIP_EXCHANGE_COSTS[id]+'で交換' : isGachaCharacter(id) ? 'ガチャで入手' : STAGE_BY_ID[CHARACTER_UNLOCKS[id]]?.category==='deep' ? 'ディープ'+STAGE_BY_ID[CHARACTER_UNLOCKS[id]].name+'クリアで解放' : CHARACTER_UNLOCKS[id] + 'クリアで解放'; }
 function stageReward(id) {
   // スペシャル（×10）・第10層（×50）の初クリアストーンはこの報酬欄とは別の共通枠（gacha.js の firstClearStones）
+  if(id==='S-5'&&STAGE_BY_ID[id])return {expansions:0,character:'alpha',medals:10}; // v39（12/15 ユーザー指定）：アルファ＋メダル10枚
   if(id==='S-4'&&STAGE_BY_ID[id])return {expansions:0,character:'fujin',stones:50}; // v23：ストーン×30 → 12/09 ユーザー指定で×50。v26e：風神＆雷神も
   if(id==='S-3'&&STAGE_BY_ID[id])return {expansions:0,character:'arcana',shards:300}; // 12/09 ユーザー指定：魂吸収L×3 → チップの欠片×300
   if(id==='S-2'&&STAGE_BY_ID[id])return {expansions:0,character:'philosophia',chips:{'weak:2':3}};

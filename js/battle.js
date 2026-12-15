@@ -332,6 +332,8 @@
 
   // ストライクバーストの溜まる速度（1.0 = 従来）。現在は従来の半分。
   const STRIKE_BURST_CHARGE_RATE = 0.5;
+  // ストライクバーストの性能（v36・12/15 ユーザー指定）：直殴り×2（旧2.4）、友情は等倍（旧1.7）、初速×2.5（旧2）、減速率0.45（旧0.54・通常0.73）、爆発範囲は等倍（旧1.2）
+  const STRIKE_BURST = { direct: 2, speed: 2.5, friction: 0.45 };
   function chargeSkill(amount) {
     state.skillCharge = clamp(state.skillCharge + amount * STRIKE_BURST_CHARGE_RATE, 0, 100);
   }
@@ -413,20 +415,23 @@
       else if(t.kind==='fatal'&&enemy.maxHp>0&&enemy.hp<enemy.maxHp*FATAL_KILLER_HP_RATIO){mult*=t.mult;if(kind!=='all')kind='fatal';}
       // 火炎キラー（v26b）：火炎状態の敵なら t.mult 倍
       else if(t.kind==='burn'&&enemy.burnTurns>0){mult*=t.mult;if(kind!=='all')kind='burn';}
+      // ボスキラー（v39）：ボス（enemy.boss）なら t.mult 倍。中ボスは対象外
+      else if(t.kind==='boss'&&enemy.boss){mult*=t.mult;if(kind!=='all')kind='boss';}
     }
     return {mult,kind};
   }
   function killerDamageColor(killer,shockKiller,friendship){
     if(killer.mult>1&&killer.kind==='all')return ['#348fe5','#9554dd','#ed63b5'];
+    if(killer.mult>1&&killer.kind==='boss')return [KILLER_FX_COLORS.boss,KILLER_FX_COLORS.bossNavy]; // ボスキラー（v39）：黄色→紺
     if(shockKiller)return '#30bce6';
     if(killer.mult>1)return {gravity:'#348fe5',poison:'#a65bd3',first:'#e8553a',vital:KILLER_FX_COLORS.vital,fatal:KILLER_FX_COLORS.fatal,burn:KILLER_FX_COLORS.burn}[killer.kind]||'#dc776c';
     return '#dc776c'; // 友情のダメージ表記も直殴りと同じ色（v19 調整）
   }
   function killerEffect(enemy,k,friendship){
     const color=k.kind==='poison'?'#a65bd3':k.kind==='gravity'?'#6a5fd6':k.kind==='all'?ALL_KILLER_COLORS[1]:KILLER_FX_COLORS[k.kind]||'#e8553a';
-    if(friendship){if((enemy.killerFxAt||-9)>state.clock-.25)return;enemy.killerFxAt=state.clock;if(k.kind==='all')for(const c of ALL_KILLER_COLORS)burst(enemy.x,enemy.y,c,3,150);else burst(enemy.x,enemy.y,color,8,150);return;}
+    if(friendship){if((enemy.killerFxAt||-9)>state.clock-.25)return;enemy.killerFxAt=state.clock;if(k.kind==='all')for(const c of ALL_KILLER_COLORS)burst(enemy.x,enemy.y,c,3,150);else if(k.kind==='boss'){burst(enemy.x,enemy.y,color,5,150);burst(enemy.x,enemy.y,KILLER_FX_COLORS.bossNavy,4,130);}else burst(enemy.x,enemy.y,color,8,150);return;}
     floatingText(enemy.x,enemy.y-enemy.r-58,'KILLER','#348fe5',15);
-    ring(enemy.x,enemy.y,color,enemy.r+46,.4);if(k.kind==='all'){ALL_KILLER_COLORS.forEach((c,i)=>{ring(enemy.x,enemy.y,c,enemy.r+30+i*14,.35+i*.06);burst(enemy.x,enemy.y,c,6,230);});}else burst(enemy.x,enemy.y,color,16,230);state.shake=Math.max(state.shake,5);
+    ring(enemy.x,enemy.y,color,enemy.r+46,.4);if(k.kind==='all'){ALL_KILLER_COLORS.forEach((c,i)=>{ring(enemy.x,enemy.y,c,enemy.r+30+i*14,.35+i*.06);burst(enemy.x,enemy.y,c,6,230);});}else if(k.kind==='boss'){ring(enemy.x,enemy.y,KILLER_FX_COLORS.bossNavy,enemy.r+30,.42);burst(enemy.x,enemy.y,color,10,240);burst(enemy.x,enemy.y,KILLER_FX_COLORS.bossNavy,8,200);}else burst(enemy.x,enemy.y,color,16,230);state.shake=Math.max(state.shake,5);
     queueEffect({type:'killerFx',side:'ally',x:enemy.x,y:enemy.y,r:enemy.r,kind:k.kind,color,age:0,life:.5});
   }
   function enemyTouchMultiplier(owner){
@@ -556,12 +561,13 @@
 // 感電・感電キラー・友情ブースト
 const tierBoost=(u,prefix)=>{for(const [suffix,m] of [['EL',3],['L',2.5],['M',2],['',1.5]])if(u?.abilities?.includes(prefix+suffix))return m;return 1;};
 const friendBoost=u=>tierBoost(u,'fb');
-const ELECTRIC_KINDS=new Set(['plasma','thunder','discharge','interference','oathSwords','plasmaBall','highPlasma']); // highPlasma：v19
-// 状態異常の付与確率（v25）：感電は「1回の発動につき、敵1体ごとに1回だけ」抽選する。
-// 火炎は他の仕様で、火炎を付与する友情が敵にヒットするたびに50%を抽選する。
-// 毒の友情は従来どおり100%。レールガンも感電の通常確率を使う。
+// v39（12/15 ユーザー指定）：スパーク系の友情（エナジースパーク・スケーリングスパーク・アブソーブスパーク）も感電属性に。
+// ギミックのスパークウォール／スパークコンテナ（sparkBlast）は含めない。
+const ELECTRIC_KINDS=new Set(['plasma','thunder','discharge','interference','oathSwords','plasmaBall','highPlasma','energySpark','scalingSpark','absorbSpark']); // highPlasma：v19
+// 状態異常の付与確率：v39（12/15 ユーザー指定）で50%の抽選を撤廃し、毒と同じく当たったら必ず付与（感電・火炎とも100%）。
+// 抽選の仕組み（v25：感電は1回の発動につき敵1体ごと、火炎はヒットごと）は残してあり、確率だけを1にしている。
 // 発動の単位は attacks.js の fireFriendship が振る state.friendshipActivation（その発動から生まれたエフェクトにも引き継ぐ）。
-const FRIENDSHIP_STATUS_CHANCE=.5;
+const FRIENDSHIP_STATUS_CHANCE=1;
 function friendshipStatusRoll(enemy,status){
  const id=state.friendshipActivation;
  if(id==null)return Math.random()<FRIENDSHIP_STATUS_CHANCE;
@@ -573,7 +579,7 @@ const friendshipHitStatusRoll=()=>Math.random()<FRIENDSHIP_STATUS_CHANCE;
 // 火炎（v25）：毎ターン（味方のショット終了時）最大HPの BURN.hpRatio のダメージ。火炎中の敵の攻撃は与えるダメージ×BURN.enemyDamage。BURN.turns ターン継続（重ねがけせず、かかり直すとターン数を戻す）。
 // ターン数は敵の攻撃が終わった後（readyNextTurn）に減るので、付与したターンを含めて2回の継続ダメージと2回の攻撃に効く。
 const BURN={turns:2,hpRatio:.005,enemyDamage:.8};
-// 火炎を付与する友情（ヒットごとに50%を抽選）
+// 火炎を付与する友情（v39：当たったら必ず火炎）
 const BURN_KINDS=new Set(['eruption','blazePillar','multiLock','spinningBlade','flameThrower','burningMeteor','molotov','fireBlade']);
 function applyBurn(enemy){
  if(!enemy?.alive||enemy.sword||enemy.transparent)return;

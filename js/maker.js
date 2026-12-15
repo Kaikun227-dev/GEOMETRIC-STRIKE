@@ -822,7 +822,8 @@
     for (let i = 0; i < MAX_TEAM; i++) {
       const select = document.createElement('select');
       select.dataset.slot = i;
-      select.append(option('', '（なし）'), ...CHARACTERS.map(c => option(c.id, teamLabel(c))));
+      const charactersInKanaOrder=[...CHARACTERS].sort((a,b)=>a.kana.localeCompare(b.kana,'ja'));
+      select.append(option('', '（なし）'), ...charactersInKanaOrder.map(c => option(c.id, teamLabel(c))));
       select.value = makerTeam[i] ?? '';
       field(root, (i + 1) + '体目', select);
     }
