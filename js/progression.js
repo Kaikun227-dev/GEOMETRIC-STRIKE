@@ -1,7 +1,7 @@
 'use strict';
 // Clear flags and first-clear rewards share one save with the inventory so they
 // cannot be persisted separately (and grant a reward twice after a reload).
-const CHARACTER_UNLOCKS = {eclipse:'5-EX', blossom:'6-EX', sonata:'7-EX', aegisblade:'8-EX', omega:'9-EX', neo:'10-EX', maestro:'S-1', philosophia:'S-2', arcana:'S-3', plumeria:'10', fujin:'S-4', anemone:'20', alpha:'S-5'}; // plumeria：ディープ第10層（id '10'）の初クリア報酬。anemone：ディープ第20層（id '20'）の初クリア報酬（v35）
+const CHARACTER_UNLOCKS = {eclipse:'5-EX', blossom:'6-EX', sonata:'7-EX', aegisblade:'8-EX', omega:'9-EX', neo:'10-EX', maestro:'S-1', philosophia:'S-2', arcana:'S-3', plumeria:'10', fujin:'S-4', anemone:'20', alpha:'S-5', bigcrunch:'30'}; // plumeria：ディープ第10層（id '10'）の初クリア報酬。anemone：ディープ第20層（id '20'）の初クリア報酬（v35）。bigcrunch：ディープ第30層（id '30'）の初クリア報酬（v45）
 MY_CHARACTER_IDS.forEach((id,i)=>CHARACTER_UNLOCKS[id]=(i+1)+'-EX');
 const savedClears = chipSave.progress?.cleared;
 const savedPhiloBonus = chipSave.progress?.specialWeakL === true;
@@ -15,8 +15,8 @@ function totalClearCount() { return chipSave.progress.cleared.filter(id=>!STAGE_
 function isChapterUnlocked(chapter) {
   if(chapter==='S')return isChapterUnlocked(9);
   if(chapter==='D')return isChapterUnlocked(6);
-  // ディープの10層ごとのタブ（D1, D2…）：D2 以降は直前のタブの最後の層（第10層・第20層…）クリアで開く
-  if(/^D\d+$/.test(chapter)){const g=Number(chapter.slice(1));return isChapterUnlocked(6)&&(g===1||isStageCleared(String((g-1)*10)));}
+  // ディープの10層ごとのタブ（D1, D2…）：ディープが開いていれば全てのタブを選べる（12/16 ユーザー指定。各層は従来どおり前の層クリアで解放）
+  if(/^D\d+$/.test(chapter))return isChapterUnlocked(6);
   const n = Number(chapter);
   return Number.isInteger(n) && n >= 1 && n <= 10 && totalClearCount() >= (n - 1) * 4;
 }
@@ -38,6 +38,8 @@ function stageReward(id) {
   if(id==='S-2'&&STAGE_BY_ID[id])return {expansions:0,character:'philosophia',chips:{'weak:2':3}};
   if(id==='S-1'&&STAGE_BY_ID[id])return {expansions:0,character:'maestro',chips:{'friend:2':3}};
   // v34：報酬欄に medals:n を書くと初クリアでメダルn枚（クリア済みでもガチャ画面の「ストーンを一括習得」で受け取れる）
+  if(['5','15','25'].includes(id)&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,medals:3}; // v42（12/16 ユーザー指定）：ディープ第5・15・25層の初クリアでメダル×3（クリア済みは一括習得で受け取り）
+  if(id==='30'&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,character:'bigcrunch'}; // v45：ビッグクランチ
   if(id==='20'&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,character:'anemone'}; // v35：アネモネ
   if(id==='10'&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,character:'plumeria'}; // ストーン×50は12/10に共通の初クリアストーン枠へ移動（STONE_FIRST_CLEAR_DEEP10）
   if (!STAGE_BY_ID[id] || !id.endsWith('-EX')) return null;

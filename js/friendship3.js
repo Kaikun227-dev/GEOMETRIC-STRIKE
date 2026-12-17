@@ -31,7 +31,7 @@ const AUTO_JAVELIN={orbit:40,spin:4.2,seek:300,interval:.28,stopInterval:.18,spe
 //   範囲＝base＋手番キャラとの距離×perDist（min〜max）。
 //   v36（12/15 ユーザー指定）：アブソーブスパーク（absorbSpark）から名前と ID を変更（scalingSpark）。hits 回ヒット（gap 秒間隔で放電）。回復はなし。
 //   新しいアブソーブスパークは (11)。
-const SCALING_SPARK={base:120,perDist:.5,min:150,max:600,blast:.7,hits:3,gap:.22};
+const SCALING_SPARK={base:120,perDist:.5,min:150,max:600,blast:.7,hits:3,gap:.05};
 // バウンドヒールボム：ランダムな方向へ跳ねながら2回動くヒールボムを count 個投げる。味方に当たるとHP heal 回復（ダメージ・誘発なし）。
 //   12/14 ユーザー指定：ドロップボム／クロスバウンドボムを参考に作り直し。見た目は同じ六角形のボム（導火線つき・着地点に点線の円・影）で、
 //   1回目は発動キャラからドロップボムのように放物線で投げ（throwTime 秒・高さ throwHeight）、着地するとクロスバウンドボムのように
@@ -300,7 +300,7 @@ drawNewFriendship=function(e){
 // 発動キャラの位置で溜め、手番キャラの停止後に発動キャラを中心に放電。範囲（半径）＝このショットで手番キャラが触れた敵のうち、
 // 発動キャラから最も遠い敵の中心までの距離（触れた敵がいない時は min）。範囲内の敵へ1回ずつダメージ。当たった敵の数×heal のHPを回復する。
 // 手番キャラが触れた敵は simulation.js の onEnemyTouch → absorbSparkTouch で state.absorbTouched に記録（ショット開始時に controls.js の launch でリセット）。
-const ABSORB_SPARK={min:60,blast:.7,heal:250,orb:.5};
+const ABSORB_SPARK={min:60,blast:.7,heal:250,orb:.5,hits:3,gap:.05};
 function absorbSparkTouch(unit,enemy){
   if(unit!==state.units[state.activeUnit])return;
   (state.absorbTouched??=new Map()).set(enemy.id,enemy);
@@ -314,7 +314,7 @@ const absorbSpawnPrevious=spawnNewFriendship;
 spawnNewFriendship=function(owner,f,carrier,damage){
   if(f.kind!=='absorbSpark')return absorbSpawnPrevious(owner,f,carrier,damage);
   const mover=state.units[state.activeUnit]||carrier||owner;
-  queueEffect({type:'absorbSpark',side:'ally',owner,ownerId:owner.id,mover,color:owner.color,damage,age:0,seed:Math.random()*TAU,x:owner.x,y:owner.y,phase:'charge',t:0,radius:absorbSparkRadius(owner.x,owner.y),orbs:[]});
+  queueEffect({type:'absorbSpark',side:'ally',owner,ownerId:owner.id,mover,color:owner.color,damage,age:0,seed:Math.random()*TAU,x:owner.x,y:owner.y,phase:'charge',t:0,radius:absorbSparkRadius(owner.x,owner.y),orbs:[],pulses:0});
   tone(300,.6,'sine',.025,0,900);return true;
 };
 NEW_COMBOS.push('absorbSpark');
@@ -327,15 +327,21 @@ updateNewFriendship=function(e,dt){
   if(e.phase==='charge'){
     e.radius=absorbSparkRadius(e.x,e.y);
     if(state.phase==='moving'&&!state.unitStopped&&m)return true;
+    e.phase='blast';e.t=C.gap;
+  }
+  if(e.pulses<C.hits&&e.t>=C.gap){
+    e.pulses++;e.t=0;
     let hits=0;
-    for(const en of v19Living())if(enemyGap(en,e,e)<=e.radius){hits++;damageEnemy(en,e.damage,true,{owner:e.owner,charge:.6,hit:{x:e.x,y:e.y,radius:e.radius}});e.orbs.push({x:en.x,y:en.y,t:0});}
+    for(const en of v19Living())if(enemyGap(en,e,e)<=e.radius){
+      hits++;damageEnemy(en,e.damage,true,{owner:e.owner,charge:.6,hit:{x:e.x,y:e.y,radius:e.radius}});
+      if(e.pulses===1)e.orbs.push({x:en.x,y:en.y,t:0});
+    }
     ring(e.x,e.y,e.color,e.radius,.5);burst(e.x,e.y,'#ffffff',22,420);burst(e.x,e.y,e.color,22,360);
-    state.shake=Math.max(state.shake||0,9);tone(90,.5,'sawtooth',.06,0,40);tone(1400,.25,'square',.02,0,300);
-    if(hits)v33Heal(e.x,e.y,hits*C.heal,'ABSORB');
-    e.phase='blast';e.t=0;return true;
+    state.shake=Math.max(state.shake||0,e.pulses===1?9:6);tone(90,.5,'sawtooth',.06,0,40);tone(1400,.25,'square',.02,0,300);
+    if(e.pulses===1&&hits)v33Heal(e.x,e.y,hits*C.heal,'ABSORB');
   }
   for(const o of e.orbs)o.t+=dt;
-  return e.t<Math.max(C.blast,C.orb+.1);
+  return e.pulses<C.hits||e.t<Math.max(C.blast,C.orb+.1);
 };
 const absorbDrawPrevious=drawNewFriendship;
 drawNewFriendship=function(e){
@@ -580,3 +586,172 @@ drawNewFriendship=function(e){
     }
   }finally{ctx.restore();}
 };
+// ===========================================================================
+// (13) v45：ハイリレーションカッター（12/17）・リレーションカッターの見た目（本家寄せ）
+// ===========================================================================
+// 定義（名前・説明）は data.js の FRIENDSHIP_KINDS。色は発動キャラの色（属性カッター）。
+// ハイリレーションカッター（モンストのハイリレーションカッターが元ネタ）：発動キャラの位置から、手番キャラ以外の味方の位置へ編成順（発動キャラの次から。発動キャラ自身は最後）に向かって飛ぶ。
+//   味方の位置で止まらずにその向きのまま壁まで直進し、壁で向きを変えて次の味方の位置へ（壁を経由して反射しながら巡る）。
+//   v45b（12/17 ユーザー指定）：全ての味方を巡り終えたら最初の味方へ戻り、手番キャラが停止するまで巡回し続ける（停止したら消える）。
+//   通り道の敵へ、各区間（壁から壁まで）につき1回ずつダメージ。向かえる味方がいない時は一番近い敵の方向へ飛ぶ。
+//   通常のリレーションカッター（attacks.js。味方の位置で折り返して巡回）とは別の友情。
+const HIGH_RELATION={speed:1500,radius:26,size:34,trail:16,fade:.3};
+// カッターの見た目（通常・ハイ共通）：属性色に光る歯車の縁の付いた球と、その後ろで回る黒い湾曲した刃3枚、周りに渦巻く光。
+const RELATION_CUTTER={size:28,spin:16,trail:15};
+NEW_COMBOS.push('highRelation');
+const relMix=(hex,t,to=255)=>{const c=satRgb(hex).split(',').map(Number);return 'rgb('+c.map(v=>Math.round(v+(to-v)*t)).join(',')+')';};
+function drawRelationCutter(x,y,R,spin,color,alpha=1,high=false){
+  if(alpha<=0)return;
+  ctx.save();ctx.translate(x,y);ctx.globalAlpha=alpha;ctx.lineCap='round';ctx.lineJoin='round';
+  // 周りの渦巻く光
+  const g=ctx.createRadialGradient(0,0,R*.3,0,0,R*2);g.addColorStop(0,pfRgba(color,.6));g.addColorStop(.45,pfRgba(color,.25));g.addColorStop(1,pfRgba(color,0));
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,R*2,0,TAU);ctx.fill();
+  for(let i=0;i<3;i++){
+    const a=-spin*.55+i*TAU/3,rr=R*(high?1.62:1.5);
+    ctx.strokeStyle=pfRgba(color,.75);ctx.lineWidth=R*.16;ctx.beginPath();ctx.arc(0,0,rr,a,a+1.25);ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=R*.05;ctx.beginPath();ctx.arc(0,0,rr,a+.25,a+.95);ctx.stroke();
+    ctx.strokeStyle=pfRgba(color,.45);ctx.lineWidth=R*.08;ctx.beginPath();ctx.arc(0,0,rr*1.16,a+.6,a+1.6);ctx.stroke();
+  }
+  // 黒い湾曲した刃（3枚。ハイは縁が金）
+  ctx.save();ctx.rotate(spin);
+  for(let i=0;i<3;i++){
+    ctx.save();ctx.rotate(i*TAU/3);
+    ctx.beginPath();ctx.moveTo(R*.2,-R*.42);ctx.quadraticCurveTo(R*1.02,-R*.82,R*1.42,-R*.02);ctx.quadraticCurveTo(R*1.0,-R*.2,R*.5,R*.3);ctx.closePath();
+    const bg=ctx.createLinearGradient(R*.2,-R*.5,R*1.3,0);bg.addColorStop(0,'#2c2440');bg.addColorStop(.6,'#15111f');bg.addColorStop(1,'#060509');
+    ctx.fillStyle=bg;ctx.fill();ctx.strokeStyle=high?'#f3cf4f':relMix(color,.35);ctx.lineWidth=R*.07;ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=R*.04;ctx.beginPath();ctx.moveTo(R*.45,-R*.52);ctx.quadraticCurveTo(R*1.0,-R*.72,R*1.3,-R*.12);ctx.stroke(); // 刃先の光
+    ctx.restore();
+  }
+  ctx.restore();
+  // 歯車の縁（球の外周のギザギザ）
+  ctx.save();ctx.rotate(-spin*.4);
+  const teeth=12,ro=R*.76,ri=R*.62;ctx.beginPath();
+  for(let i=0;i<teeth*2;i++){const a0=i*Math.PI/teeth,r=i%2?ri:ro;ctx.lineTo(Math.cos(a0-.1)*r,Math.sin(a0-.1)*r);ctx.lineTo(Math.cos(a0+.1)*r,Math.sin(a0+.1)*r);}
+  ctx.closePath();ctx.fillStyle=relMix(color,.45,0);ctx.fill();ctx.strokeStyle=relMix(color,.5);ctx.lineWidth=R*.05;ctx.stroke();
+  ctx.restore();
+  // 属性色に光る球
+  const og=ctx.createRadialGradient(-R*.18,-R*.2,R*.04,0,0,R*.6);og.addColorStop(0,'#ffffff');og.addColorStop(.3,relMix(color,.55));og.addColorStop(.75,color);og.addColorStop(1,relMix(color,.35,0));
+  ctx.fillStyle=og;ctx.beginPath();ctx.arc(0,0,R*.58,0,TAU);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=R*.05;ctx.beginPath();ctx.arc(0,0,R*.42,spin*.8,spin*.8+4.2);ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.ellipse(-R*.2,-R*.24,R*.14,R*.08,-.6,0,TAU);ctx.fill();
+  ctx.restore();
+}
+// 軌跡：属性色の光の帯（先端ほど太く明るい）
+function drawRelationTrail(trail,color,width,alpha=1){
+  if(trail.length<2||alpha<=0)return;
+  ctx.save();ctx.lineCap='butt';ctx.lineJoin='round';
+  for(let i=1;i<trail.length;i++){
+    const k=i/trail.length,a=trail[i-1],b=trail[i];if(a.cut)continue;
+    ctx.globalAlpha=alpha*k*.45;ctx.strokeStyle=color;ctx.lineWidth=width*k;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    ctx.globalAlpha=alpha*k*.7;ctx.strokeStyle='#ffffff';ctx.lineWidth=width*k*.25;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  }
+  ctx.restore();
+}
+const highRelationMoving=()=>state.phase==='moving'&&!state.unitStopped;
+// 次の区間：今の位置から次の味方の位置へ向かい、その先の壁まで（最後の味方の次は最初の味方へ戻る）
+function highRelationLeg(e){
+  for(let n=0;n<=e.route.length;n++){
+    if(e.index>=e.route.length){if(!e.route.length)break;e.index=0;e.cycles++;}
+    const a=e.route[e.index++];if(!state.units.includes(a))continue;
+    const dx=a.x-e.x,dy=a.y-e.y,d=Math.hypot(dx,dy);if(d<4)continue;
+    e.end=rayEnd(e.x,e.y,dx/d,dy/d);e.target=a;e.hitIds=new Set();return true;
+  }
+  const t=v37Nearest(e);if(!t)return false; // 向かえる味方がいない時は一番近い敵の方向へ
+  const dx=t.x-e.x,dy=t.y-e.y,d=Math.hypot(dx,dy)||1;e.end=rayEnd(e.x,e.y,dx/d,dy/d);e.target=null;e.hitIds=new Set();
+  return Math.hypot(e.end.x-e.x,e.end.y-e.y)>1;
+}
+const v45SpawnPrevious=spawnNewFriendship;
+spawnNewFriendship=function(owner,f,carrier,damage){
+  if(f.kind!=='highRelation')return v45SpawnPrevious(owner,f,carrier,damage);
+  const mover=state.units[state.activeUnit],start=Math.max(0,state.units.indexOf(owner)),n=state.units.length,route=[];
+  for(let i=1;i<=n;i++){const u=state.units[(start+i)%n];if(u!==mover)route.push(u);} // 編成順で発動キャラの次から（発動キャラ自身は最後）
+  const e={type:'highRelation',side:'ally',owner,ownerId:owner.id,color:owner.color,damage,age:0,x:owner.x,y:owner.y,route,index:0,cycles:0,hitIds:new Set(),trail:[],walls:[],end:null,phase:'fly',fade:0,spin:Math.random()*TAU};
+  if(!highRelationLeg(e))return true;
+  queueEffect(e);ring(owner.x,owner.y,owner.color,60,.35);tone(1350,.1,'triangle',.02,0,2200);
+  return true;
+};
+const v45UpdatePrevious=updateNewFriendship;
+updateNewFriendship=function(e,dt){
+  if(e.type!=='highRelation')return v45UpdatePrevious(e,dt);
+  const C=HIGH_RELATION;e.spin+=dt*RELATION_CUTTER.spin;
+  for(const w of e.walls)w.t+=dt;
+  e.walls=e.walls.filter(w=>w.t<.4);
+  if(e.phase!=='fade'&&!highRelationMoving())e.phase='fade'; // 手番キャラが停止したら消える
+  if(e.phase==='fade'){e.fade+=dt;if(e.trail.length)e.trail.shift();return e.fade<C.fade;}
+  let remaining=C.speed*dt;
+  while(remaining>0&&e.end){
+    const d=Math.hypot(e.end.x-e.x,e.end.y-e.y),travel=Math.min(d,remaining),from={x:e.x,y:e.y};
+    if(d>1e-6){e.x+=(e.end.x-e.x)/d*travel;e.y+=(e.end.y-e.y)/d*travel;}
+    remaining-=travel;
+    for(const en of v19Living()){
+      if(enemyGap(en,from,e)>C.radius)continue;
+      const hit={from,to:{x:e.x,y:e.y},radius:C.radius};
+      if(e.hitIds.has(en.id)){weakFollowUp(e.hitIds,en,e.damage,hit,{owner:e.owner});continue;}
+      e.hitIds.add(en.id);damageEnemy(en,e.damage,true,{owner:e.owner,charge:.7,hit});weakFollowMark(e.hitIds,en,hit);
+    }
+    e.trail.push({x:e.x,y:e.y});if(e.trail.length>C.trail)e.trail.shift();
+    if(travel>=d){ // 壁に着いた：次の味方へ向きを変える
+      e.walls.push({x:e.x,y:e.y,t:0});e.turns=(e.turns||0)+1;burst(e.x,e.y,e.color,8,240);tone(1700,.05,'triangle',.015,0,2400);
+      if(!highRelationLeg(e)){e.end=null;e.phase='fade';}
+    }
+  }
+  return true;
+};
+const v45DrawPrevious=drawNewFriendship;
+drawNewFriendship=function(e){
+  if(e.type!=='highRelation')return v45DrawPrevious(e);
+  const C=HIGH_RELATION,k=e.phase==='fade'?clamp(1-e.fade/C.fade,0,1):1;
+  // 壁で向きを変えた所の光
+  ctx.save();
+  for(const w of e.walls){const q=clamp(w.t/.35,0,1);if(q>=1)continue;ctx.globalAlpha=(1-q)*.8;ctx.strokeStyle=e.color;ctx.lineWidth=4;ctx.beginPath();ctx.arc(w.x,w.y,14+q*30,0,TAU);ctx.stroke();ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(w.x,w.y,8+q*20,0,TAU);ctx.stroke();}
+  ctx.restore();
+  drawRelationTrail(e.trail,e.color,C.size*1.1,k);
+  drawRelationCutter(e.x,e.y,C.size,e.spin,e.color,k,true);
+};
+// ===========================================================================
+// (14) v45：ツクモのショットスキル「分身」（12/17）
+// ===========================================================================
+// ultimate.js の ultimateEnemyTouch から setTsukumoClone（ツクモのショットで最初に敵に触れた時、その位置に分身をセット）。
+// 分身は1ターン継続（セットしたターンと次のターン。ultimateNextTurn で untilTurn を過ぎたら消える。エリアが変わると消える）。
+// 手番キャラが分身に触れると、ツクモの友情コンボ（主・副）が分身の位置から発動する（各分身1ショット1回。触れた時に重なっていたキャラは一度離れてから）。
+// コピーは通常どおり「触れた手番キャラの主友情」を分身の位置から撃つ。
+const TSUKUMO_CLONE={r:27,turns:1};
+function setTsukumoClone(unit){
+  state.tsukumoClones??=[];
+  state.tsukumoClones.push({owner:unit,x:unit.x,y:unit.y,r:TSUKUMO_CLONE.r,untilTurn:state.turn+TSUKUMO_CLONE.turns,usedTurn:null,inside:new Set([unit.id]),born:state.clock,flash:-9});
+  ring(unit.x,unit.y,unit.color,64,.45);floatingText(unit.x,unit.y-70,'分身セット',unit.color,15);tone(980,.12,'triangle',.02,0,1500);
+}
+function touchTsukumoClones(unit){
+  for(const c of state.tsukumoClones||[]){
+    if(c.untilTurn<state.turn)continue;
+    if(Math.hypot(unit.x-c.x,unit.y-c.y)>=unit.r+c.r){c.inside.delete(unit.id);continue;}
+    if(c.inside.has(unit.id))continue;
+    c.inside.add(unit.id);
+    if(c.usedTurn===state.turn)continue;
+    c.usedTurn=state.turn;c.flash=state.clock;
+    const o=c.owner,proxy=Object.assign(Object.create(o),{x:c.x,y:c.y}); // 位置だけ分身に置き換えたツクモ
+    chargeSkill(5);
+    for(const f of [o.friendship,o.secondary].filter(Boolean))fireFriendship(proxy,f,unit);
+  }
+}
+// 分身の描画：ツクモの半透明の写し＋足元の緑の紋（残りターンが少ないほど薄い）。使用済みのターンは輪が灰色
+function drawTsukumoClones(){
+  for(const c of state.tsukumoClones||[]){
+    const o=c.owner,used=c.usedTurn===state.turn,born=clamp((state.clock-c.born)/.25,0,1),fl=Math.max(0,1-(state.clock-c.flash)/.4),t=state.clock;
+    ctx.save();ctx.translate(c.x,c.y);
+    ctx.globalAlpha=.55*born;ctx.strokeStyle=used?'#9aa0a8':o.color;ctx.lineWidth=2.4;ctx.setLineDash([7,5]);ctx.lineDashOffset=-t*20;ctx.beginPath();ctx.arc(0,0,c.r+9,0,TAU);ctx.stroke();ctx.setLineDash([]);
+    ctx.save();ctx.rotate(t*.8);ctx.globalAlpha=.4*born;ctx.fillStyle=used?'#9aa0a8':o.color;
+    for(let i=0;i<6;i++){const a=i*TAU/6;ctx.beginPath();ctx.ellipse(Math.cos(a)*(c.r+9),Math.sin(a)*(c.r+9),5,2.6,a,0,TAU);ctx.fill();}
+    ctx.restore();
+    const halo=ctx.createRadialGradient(0,0,c.r*.5,0,0,c.r+14);halo.addColorStop(0,'rgba(255,255,255,0)');halo.addColorStop(.6,pfRgba(o.color,.35));halo.addColorStop(1,pfRgba(o.color,0));
+    ctx.globalAlpha=born;ctx.fillStyle=halo;ctx.beginPath();ctx.arc(0,0,c.r+14,0,TAU);ctx.fill();
+    ctx.globalAlpha=(used?.32:.55)*born;
+    if(!drawReplacementImage(o,54)){
+      ctx.beginPath();ctx.arc(0,0,27,0,TAU);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle=o.color;ctx.lineWidth=2;ctx.stroke();
+      ctx.fillStyle=o.color;if(CHARACTER_OUTLINES[o.shape]){characterOutline(o.shape,18);ctx.fill();}
+    }
+    ctx.globalAlpha=born*.9;ctx.fillStyle=used?'#7d838c':o.color;ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.fillText('分身',0,c.r+22);
+    if(fl>0){ctx.globalAlpha=fl;ctx.strokeStyle='#ffffff';ctx.lineWidth=4*fl;ctx.beginPath();ctx.arc(0,0,c.r+4+(1-fl)*24,0,TAU);ctx.stroke();}
+    ctx.restore();
+  }
+}

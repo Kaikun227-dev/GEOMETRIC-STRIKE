@@ -104,6 +104,14 @@ const ULTIMATE_CHARACTERS={
   alpha:{
     shot:{name:'アルファフィールド',text:'停止後、停止位置に友情フィールドを展開する（3ターン継続）'},
     support:{name:'始まりの疾風',text:'敵を倒すと1度だけ加速する'}},
+  // v45：ビッグクランチ（ディープ第30層の初クリア報酬）。スキル内容はユーザー指定、スキル名は Claude の仮決め
+  bigcrunch:{
+    shot:{name:'収縮する重力',text:'敵に触れる度に、攻撃力（直殴り）が50アップする（最大5回・＋250）'},
+    support:{name:'終焉の還元',text:'弱点に触れる度にHPを200回復する'}},
+  // v45：ツクモ（ガチャ）。スキル内容はユーザー指定、スキル名は Claude の仮決め
+  tsukumo:{
+    shot:{name:'百鬼の写し身',text:'最初に敵に触れた時、その位置に分身をセットする。分身に触れると、ツクモの友情コンボが分身の位置から発動する（1ターン継続）'},
+    support:{name:'九十九の加護',text:'撃種が反射のキャラの与えるダメージが20%アップする'}},
 };
 const ULTIMATE_MEBIUS={atk:1.2}; // ショットスキルの剣は simulation.js のステージアイテム「剣」と同じ効果（そのキャラの次の手番が終わるまで）
 const ULTIMATE_BOMB={power:320,radius:140,maxHits:3};
@@ -135,6 +143,10 @@ const ULTIMATE_GILTY={hpRatio:.5,atk:1.25};
 const ULTIMATE_CARMILLA={power:500,radius:150,maxHits:1,friend:1.15};
 // v39：アルファ（ショット：停止位置に友情フィールド（FRIEND_FIELD と同じ範囲・倍率）を fieldTurns ターン／サポート：アルティメット以外の手番キャラが敵を倒すと1ショットに1度だけ加速）
 const ULTIMATE_ALPHA={fieldTurns:3};
+// v45：ビッグクランチ（ショット：敵に触れる度に攻撃力+atk、最大 max 回／サポート：アルティメット以外の手番キャラが弱点に触れる度にHP heal 回復）
+const ULTIMATE_BIGCRUNCH={atk:50,max:5,heal:200};
+// v45：ツクモ（ショット：最初に敵に触れた位置に分身（処理・描画は friendship3.js の (14) TSUKUMO_CLONE）／サポート：アルティメット以外の反射キャラの与えるダメージ×support）
+const ULTIMATE_TSUKUMO={support:1.2};
 // 風神＆雷神（v26e）：ショットスキルの電撃は friendship2.js の FUJIN_STORM / spawnFujinStorm
 const POWER_FIELD={radius:210,mult:1.5};
 // 友情フィールド（v26r・友情コンボ）：パワーフィールドと同じ仕組みで、範囲内のキャラ（発動キャラ自身も含む）の友情の威力×1.5
@@ -218,11 +230,17 @@ function ultimateEnemyTouch(unit,enemy){
   // アネモネ（v35）：ショットスキル＝中ボス・ボスに触れる度に加速（1ショットに最大2回）。サポート＝アルティメット以外の手番キャラが状態異常の敵に触れると1度だけHP1000回復
   if(ultimateSkillOn(unit,'anemone')&&!unit.launching&&unit===activeMover()&&(enemy.boss||enemy.midBoss)&&(s.anemoneAccel||0)<ULTIMATE_ANEMONE.accel){s.anemoneAccel=(s.anemoneAccel||0)+1;superAccelerate(unit);}
   if(supportActive('anemone')&&supportTarget(unit)&&!unit.launching&&unit===activeMover()&&!s.anemoneHealed&&(enemy.poisonTurns>0||enemy.shockTurns>0||enemy.burnTurns>0)){s.anemoneHealed=true;ultimateHeal(unit,ULTIMATE_ANEMONE.heal,'ANEMONE HEAL','#3f74b8');}
+  // ツクモのショットスキル（v45）：最初に敵に触れた時、その位置に分身をセット
+  if(ultimateSkillOn(unit,'tsukumo')&&!unit.launching&&unit===activeMover()&&!s.tsukumoClone){s.tsukumoClone=true;if(typeof setTsukumoClone==='function')setTsukumoClone(unit);}
+  // ビッグクランチのショットスキル（v45）：敵に触れる度に攻撃力+50（そのショット中、最大5回）
+  if(ultimateSkillOn(unit,'bigcrunch')&&!unit.launching&&unit===activeMover()&&(s.crunchTouches||0)<ULTIMATE_BIGCRUNCH.max){s.crunchTouches=(s.crunchTouches||0)+1;floatingText(unit.x,unit.y-70,'ATK +'+ULTIMATE_BIGCRUNCH.atk*s.crunchTouches,unit.color,15);ring(unit.x,unit.y,unit.color,60,.35);}
   if(supportActive('eclipse')&&supportTarget(unit)&&!s.supportHealed){s.supportHealed=true;ultimateHeal(unit,ULTIMATE_SUPPORT_HEAL,'SUPPORT HEAL','#7a5cc0');}
 }
 // 弱点に触れた時（直殴りで弱点ダメージが入った瞬間。battle.js の damageEnemy から呼ばれる）
 // アルカナのショットスキル：触れる度にHP200回復＋攻撃力5%アップ（そのショット中、加算で重ねがけ）
+// ビッグクランチのサポート（v45）：アルティメット以外の手番キャラが弱点に触れる度にHP200回復
 function ultimateWeakTouch(unit,enemy){
+  if(supportActive('bigcrunch')&&supportTarget(unit)&&!unit.launching&&unit===activeMover())ultimateHeal(unit,ULTIMATE_BIGCRUNCH.heal,'CRUNCH HEAL','#7d3fc8');
   if(!ultimateSkillOn(unit,'arcana')||unit.launching||unit!==activeMover())return;
   ultimateHeal(unit,ULTIMATE_ARCANA.heal,'SWAN HEAL','#5b4fd6');
   unit.ultAtkUp=(unit.ultAtkUp||1)+ULTIMATE_ARCANA.atkStep;
@@ -331,6 +349,7 @@ function ultimateNextTurn(){
   if(supportActive('maxwell'))for(const u of state.units)if(supportTarget(u)&&isPiercing(u))ultimateHeal(u,ULTIMATE_MAXWELL.heal,'MAXWELL HEAL','#2f8f7a');
   for(const u of state.units){u.ultDamaged=false;u.ultKillAtk=0;} // ultKillAtk：プルメリアのサポートはそのターンのみ
   state.powerFields=(state.powerFields||[]).filter(f=>f.untilTurn>=state.turn);
+  state.tsukumoClones=(state.tsukumoClones||[]).filter(c=>c.untilTurn>=state.turn); // ツクモの分身（v45）
 }
 // ルシファーのショットスキル（v33）：自身のショット中はギミックによる減速を受けない（simulation.js の重力バリア・減速壁・減速床・撃種加速パネル）
 function ultimateIgnoreSlow(unit,label=true){
@@ -381,14 +400,17 @@ function ultimateDirectMultiplier(unit){
   if(ultimateSkillOn(unit,'nostradamus')&&state.ult?.nosAtk&&unit===activeMover()){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_NOSTRA.atk)/a;} // ノストラダムス（v33）：最初の壁で攻撃力+200（そのショット） // エルのサポート（v26b）：攻撃力＋250（直殴りのみ）
   if(supportActive('kamui')&&supportTarget(unit))m*=ULTIMATE_KAMUI.support; // カムイのサポート（v37）：攻撃力+10%
   if(ultimateSkillOn(unit,'kamui')&&state.ult?.kamuiWalls&&unit===activeMover()){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_KAMUI.atk*state.ult.kamuiWalls)/a;} // カムイ（v37）：壁に触れる度に攻撃力+50
+  if(ultimateSkillOn(unit,'bigcrunch')&&state.ult?.crunchTouches&&unit===activeMover()){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_BIGCRUNCH.atk*state.ult.crunchTouches)/a;} // ビッグクランチ（v45）：敵に触れる度に攻撃力+50
   if(supportActive('gilty')&&supportTarget(unit)&&state.maxHp>0&&state.hp<=state.maxHp*ULTIMATE_GILTY.hpRatio)m*=ULTIMATE_GILTY.atk; // ギルティのサポート（v38）：HP50%以下で攻撃力+25%
   if(inPowerField(unit))m*=POWER_FIELD.mult;
   return m;
 }
 // 直殴り・友情の両方に乗る倍率（与えるダメージ）。友情で持ち主が不明な場合は、アルティメット以外の味方として扱う。
 function ultimateDamageMultiplier(owner,enemy,friendship){
-  return plumeriaFirstMultiplier(owner,enemy)*philosophiaSupportMultiplier(owner,enemy,friendship)*eboivorySupportMultiplier(owner,friendship)*carmillaSupportMultiplier(owner,friendship);
+  return plumeriaFirstMultiplier(owner,enemy)*philosophiaSupportMultiplier(owner,enemy,friendship)*eboivorySupportMultiplier(owner,friendship)*carmillaSupportMultiplier(owner,friendship)*tsukumoSupportMultiplier(owner);
 }
+// ツクモのサポート（v45）：アルティメット以外の反射キャラの与えるダメージ（直殴り・友情）×1.2。持ち主が不明な友情には乗らない
+const tsukumoSupportMultiplier=owner=>owner&&supportActive('tsukumo')&&supportTarget(owner)&&!isPiercing(owner)?ULTIMATE_TSUKUMO.support:1;
 // カーミラのサポート（v38）：アルティメット以外の味方の友情×1.15（持ち主が不明な友情もアルティメット以外として扱う）
 const carmillaSupportMultiplier=(owner,friendship)=>friendship&&supportActive('carmilla')&&(owner?supportTarget(owner):true)?ULTIMATE_CARMILLA.friend:1;
 // エボニー＆アイボリーのサポート（v26d）：バリアを持つ味方（アルティメット以外）の友情のダメージ×1.5

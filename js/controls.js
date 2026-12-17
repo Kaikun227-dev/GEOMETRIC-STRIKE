@@ -116,7 +116,7 @@
     state.swordPanelsUsed=new Set();state.swordBonus=0;state.typePanelsUsed=new Set();state.touchedAllies=new Set();state.slowWallContacts=new Map();state.swordBoost=1;state.swordToucher=null;state.transPanelsUsed=new Set();
     state.boostPanelsUsed=new Set();resetTypeBoostShot();state.warpCooldown=0;state.hazardContacts={};
     for(const u of state.units){u.boostTime=0;u.inGravity=false;u.enemyContacts=new Map();u.barrierMode=null;}
-    state.laserGens=[];resetSparkShot();resetVisionShot();resetPowerChangeShot(); // スパークウォール／ビジョンベース／パワーチェンジウォール：区間・コンテナの使用済みとレベル（PCW は触れた面）をショットごとにリセット
+    state.laserGens=[];resetSparkShot();resetVisionShot();resetPowerChangeShot();resetCountBoostTurn();resetVectorWallShot(); // スパークウォール／ビジョンベース／パワーチェンジウォール／カウントブーストウォール：区間・コンテナの使用済みとレベル（PCW は触れた面、CBW は触れた回数）をショットごとにリセット
     state.lastHitEnemyId = null;
     state.speedBoostUsed = false;
     state.powerHitUsed = false;
@@ -206,7 +206,7 @@
     state.statusRolls=new Map(); // 感電の発動ごとの抽選結果（battle.js）
       for(const u of state.units){u.weakAttack=0;u.lineStacks=0;u.superWallAttack=0;}
     for(const e of state.enemies)if(e.transparent&&!e.stealthManaged){e.transparent=false;allowSpawnExit(e);}
-    resetBarriers();state.laserGens=[];resetSparkShot();resetVisionShot();resetPowerChangeShot();
+    resetBarriers();state.laserGens=[];resetSparkShot();resetVisionShot();resetPowerChangeShot();resetCountBoostTurn();resetVectorWallShot();
     for(const unit of state.units){unit.powerUpWalls=new Set();unit.usedPowerUpWalls=new Set();unit.enemyPowerContacts=new Set();}
     state.atkUp=1;state.firstTouchId=null;state.wallSides=new Set();for(const u of state.units)u.bubblyGift=false;
     state.swordBoost=1;state.swordToucher=null;state.transPanelsUsed=new Set();state.containerLeft=(state.waves[state.wave].gimmicks?.containers||[]).map(c=>c.n);
@@ -215,6 +215,9 @@
     resetConvergenceWeakPoints();
     state.turn++;
     state.waveTurn++;
+    for(const e of state.enemies)if(e.transparentExpiresAt!==undefined&&e.transparentExpiresAt<=state.turn){
+      e.transparent=false;e.stealthManaged=false;delete e.transparentExpiresAt;allowSpawnExit(e);
+    }
     ultimateNextTurn();flipTypeBoosts();
     for(const e of state.enemies)if(e.counterExpiresAt!==undefined&&e.counterExpiresAt<=state.turn){e.counterEffects=[];delete e.counterExpiresAt;}
     for(const e of state.enemies)if(e.defenseExpiresAt!==undefined&&e.defenseExpiresAt<=state.turn){e.defDown=1;e.defenseMultiplier=1/(e.defUp||1);delete e.defenseExpiresAt;}

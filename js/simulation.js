@@ -29,7 +29,7 @@ function touchPowerUpWalls(unit,sides){
   });
 }
   function setupArea(){
-    state.damageLinks=new Set();state.flarePillars=[];state.flareBursts=[];state.powerFields=[];
+    state.damageLinks=new Set();state.flarePillars=[];state.flareBursts=[];state.powerFields=[];state.tsukumoClones=[];
     for(const u of state.units){u.barrierHp=hasAbility(u,'barrierM')?5000:hasAbility(u,'barrier')?2000:(u.chipBarrier||0);u.weakAttack=0;u.lineStacks=0;u.superWallAttack=0;u.superUsed=new Set();}
     const g=state.waves[state.wave].gimmicks||{};
     state.heartPanels=(g.hearts||[]).map((p,i)=>({...p,id:p.id||'heart-'+i}));
@@ -44,7 +44,7 @@ function touchPowerUpWalls(unit,sides){
     state.winds=(g.winds||[]).map(w=>({...w,remaining:w.countdown??1,active:false}));
     state.pickups=[...(g.mines||[]).map(p=>({...p,kind:'mine'})),...(g.photons||[]).map(p=>({...p,kind:'photon'}))];
     state.areaContainers=[...(g.containers||[]),...(g.cannonContainers||[]).map(c=>({...c,cannon:true})),...(g.sparkContainers||[]).map(c=>({...c,spark:true}))];
-    resetSparkShot();resetVisionShot();resetPowerChangeShot();
+    resetSparkShot();resetVisionShot();resetPowerChangeShot();resetCountBoostTurn();resetVectorWallShot();
     for(const u of state.units){u.photons=hasAbility(u,'pm')?4:0;u.boostTime=0;u.inGravity=false;u.blockGrace=new Set((g.blocks||[]).map((b,i)=>overlapsBlock(u,b)?i:-1).filter(i=>i>=0));u.containerGrace=new Set(state.areaContainers.map((c,i)=>overlapsBlock(u,containerRect(c))?i:-1).filter(i=>i>=0));}
   }
   // Wind devices pulse during the enemy turn, one device at a time.
@@ -125,7 +125,7 @@ function touchPowerUpWalls(unit,sides){
     for(let i=0;i<blocks.length;i++){
       const b=blocks[i];if(unit.blockGrace?.has(i)){if(!overlapsBlock(unit,b))unit.blockGrace.delete(i);else continue;}
       const hit=boxNormal(unit,b);if(!hit)continue;const {nx,ny,push}=hit;
-      unit.x+=nx*push;unit.y+=ny*push;const dot=unit.vx*nx+unit.vy*ny;if(dot<0){unit.vx-=2*dot*nx;unit.vy-=2*dot*ny;burst(unit.x,unit.y,'#8c9dab',3,45);}
+      unit.x+=nx*push;unit.y+=ny*push;const dot=unit.vx*nx+unit.vy*ny;if(dot<0){unit.vx-=2*dot*nx;unit.vy-=2*dot*ny;burst(unit.x,unit.y,'#8c9dab',3,45);unit.enemyContacts?.clear();} // ループヒット：ブロックで跳ね返ったら、重なっている敵にもう一度当たる
     }
   }
   function rayBlock(x,y,vx,vy,b,r){
@@ -686,6 +686,7 @@ function touchPowerUpWalls(unit,sides){
     const allyBoost=state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier;
     if(allyBoost&&state.touchedAllies.size===1){floatingText(unit.x,unit.y-55,'ATK ×'+allyBoost,'#368fc6',18);ring(unit.x,unit.y,'#6edbea',70,.5);}
     if(touchPowerActive()){const m=touchPowerMultiplier();floatingText(unit.x,unit.y-52,'TOUCH ×'+m,'#2f6fd1',16);ring(unit.x,unit.y,'#5b8fe0',62,.45);}
+    allyTypeChangeTouch(unit,ally); // 味方に触れると撃種が変化（このファイル末尾）
   }
   // 反対側へ同じ座標・速度で抜ける。進入方向を検査し、出口での即時再転送を防ぐ。
   function applyThroughWalls(unit){
@@ -726,6 +727,9 @@ function touchPowerUpWalls(unit,sides){
       if (unit.x > FIELD.right - unit.r) { unit.x = FIELD.right - unit.r; unit.vx = -Math.abs(unit.vx); wallHit = true; hitSides.push('right'); }
       if (unit.y < FIELD.top + unit.r) { unit.y = FIELD.top + unit.r; unit.vy = Math.abs(unit.vy); wallHit = true; hitSides.push('top'); }
       if (unit.y > FIELD.bottom - unit.r) { unit.y = FIELD.bottom - unit.r; unit.vy = -Math.abs(unit.vy); wallHit = true; hitSides.push('bottom'); }
+      // ループヒット（v44b・ユーザー指定 12/17）：貫通で敵の中にいるまま壁で跳ね返ったら、その敵にもう一度当たる（本家と同じ）。
+      //   貫通の接触は「敵から抜けるまで1回」なので、壁（とブロック）で跳ね返った時点で接触の記録を消して、次の判定で新しいヒットにする。
+      if (wallHit) unit.enemyContacts?.clear();
       if (wallHit && launched) {
         applyDamageWalls(unit);applyHeartPanels(unit);
         if(state.phase==='gameover')return;
@@ -743,6 +747,7 @@ function touchPowerUpWalls(unit,sides){
         sparkWallHit(unit,hitSides); // スパークウォール：爆発するか、壁タッチ回数（レベル）を進める（このファイル末尾）
         for(const side of hitSides)placeLaserGen(side,unit);
         touchPowerChangeWalls(unit,hitSides); // パワーチェンジウォール（このファイル末尾）
+        touchCountBoostWalls(unit,hitSides); // カウントブーストウォール（このファイル末尾）
         applyDamageWalls(unit);
     applyHeartPanels(unit);
     applyHeartFruits(unit);
@@ -754,6 +759,7 @@ function touchPowerUpWalls(unit,sides){
           unit.vx *= boosted / current; unit.vy *= boosted / current;
           floatingText(unit.x, unit.y - 38, 'SPEED UP', unit.color, 14); ring(unit.x,unit.y,unit.color,75,.45);
         }
+        touchVectorWalls(unit,hitSides); // ベクトルウォール（このファイル末尾）。速度は「基本スピードの3倍」に固定するので、スピード型の壁加速より後に処理する
         burst(unit.x, unit.y, unit.color, 4, 65);
         tone(450, 0.04, 'sine', 0.017);
       }
@@ -814,6 +820,7 @@ function touchPowerUpWalls(unit,sides){
         // キューブ状態：手番以外の味方は正方形の当たり判定を持ち、移動中の味方は反射する（友情は上で発動済み）
         if(hit)cubeBounce(unit,ally,hit);
       }
+      if(!launched&&typeof touchTsukumoClones==='function')touchTsukumoClones(unit); // ツクモの分身（v45・friendship3.js の (14)）
       unit.x = clamp(unit.x, FIELD.left + unit.r, FIELD.right - unit.r);
       unit.y = clamp(unit.y, FIELD.top + unit.r, FIELD.bottom - unit.r);
     }
@@ -1115,16 +1122,16 @@ function slowPowerMultiplier(unit){const level=slowPowerLevel(unit);return level
 // ===========================================================================
 // ビジョンベース（新ギミック・ディープ第17層、ギミック欄は青文字）
 // ・手番のキャラがベースを踏むと、踏んだベース以外の全てのベースから、半透明の分身が「踏んだ瞬間の進行方向」へ発射される。
-//   踏んだベースからは出ない。速さは踏んだ瞬間のキャラの速さと同じ。撃種（反射／貫通）も踏んだキャラと同じ。
+//   踏んだベースからは出ない。速さは踏んだキャラの基本速度（最大パワーの初速。ダッシュは含む）の1.2倍（ユーザー指定 12/15。VISION_BASE.speedScale）。撃種（反射／貫通）も踏んだキャラと同じ。
 //   踏めるのは1ターンにどれか1つだけ（ユーザー指定 12/12。入った瞬間だけ反応。発射時に乗っていたベースは、一度出てから入り直すと反応）。ランチャーで発射されたキャラは踏まない。
 //   踏んだベースはそのターンの間、使用済みとして暗く表示する（次のターンに戻る）。
 // ・分身はギミックの影響を受けない（ブロック・重力バリア・地雷・減速壁・ダメージウォール・スルーウォール・パネル・ワープなどを無視し、盤面の端でだけ反射）。
 //   味方には触れず友情は誘発しない。敵に触れた時の減速はとても小さい（VISION_BASE.retention。反射制限・貫通制限の減速も受けない）。
 // ・分身の攻撃は踏んだキャラの直殴りと同じ計算（ステージの直殴り倍率・弱点・キラーなどを含む）に、ステージの visionMultiplier（第17層は20倍）を掛けたもの。
-// ・分身は止まるか VISION_BASE.maxTime 秒で消える。ショットは分身が全て消えるまで終わらない。
+// ・分身は止まると消える（時間切れで消える機能はユーザー指定 12/15 で削除）。ショットは分身が全て消えるまで終わらない。
 // 描画は rendering.js 末尾の drawVisionBase／drawVisionClones。ステージ側は gimmicks.visionBases=[{x,y,r}] とステージ（またはエリア）の visionMultiplier。
 // ===========================================================================
-const VISION_BASE={r:30,retention:.97,minSpeed:64,maxTime:4.5,maxClones:24,fade:.35,color:'#3d8fe8',light:'#bfe4ff'};
+const VISION_BASE={speedScale:1.2,r:30,retention:.97,minSpeed:64,maxClones:24,fade:.35,color:'#3d8fe8',light:'#bfe4ff'};
 const currentVisionBases=()=>state.waves?.[state.wave]?.gimmicks?.visionBases||[];
 function visionMultiplier(){const w=state.waves?.[state.wave];return w?.visionMultiplier??state.stage?.visionMultiplier??1;}
 // ショット開始・ターン開始・エリア開始で呼ぶ。発射時に手番キャラが乗っているベースは「入った」扱いにしない（一度出てから入り直すと反応）。
@@ -1146,15 +1153,18 @@ function touchVisionBases(unit){
     fireVisionClones(unit,i);
   });
 }
+// 分身の速さ：踏んだキャラの基本速度（最大パワーで撃った時の初速。ダッシュの倍率は含む）× VISION_BASE.speedScale
+function visionCloneSpeed(unit){return (390+710)*((unit.speed||100)*dashMultiplier(unit)/100)*VISION_BASE.speedScale;}
 function fireVisionClones(unit,index){
   const speed=Math.hypot(unit.vx,unit.vy);if(speed<1)return;
+  const cloneSpeed=visionCloneSpeed(unit),cvx=unit.vx/speed*cloneSpeed,cvy=unit.vy/speed*cloneSpeed;
   const bases=currentVisionBases(),stepped=bases[index];
   state.visionClones??=[];
   ring(stepped.x,stepped.y,VISION_BASE.color,70,.45);burst(stepped.x,stepped.y,VISION_BASE.light,14,200);
   floatingText(stepped.x,stepped.y-40,'VISION ×'+visionMultiplier(),'#2f6fd1',15);tone(820,.08,'sine',.022,0,1240);
   bases.forEach((b,j)=>{
     if(j===index||state.visionClones.filter(c=>!c.done).length>=VISION_BASE.maxClones)return;
-    const clone={owner:unit,x:b.x,y:b.y,r:unit.r,vx:unit.vx,vy:unit.vy,shotType:unit.shotType,color:unit.color,age:0,done:false,fade:0,trail:[],contacts:new Map()};
+    const clone={owner:unit,x:b.x,y:b.y,r:unit.r,vx:cvx,vy:cvy,shotType:unit.shotType,color:unit.color,age:0,done:false,fade:0,trail:[],contacts:new Map()};
     clone.overlaps=new Set(state.enemies.filter(e=>e.alive&&!e.transparent&&contactEnemy(clone,e)).map(e=>e.id));
     state.visionClones.push(clone);
     ring(b.x,b.y,VISION_BASE.light,60,.4);
@@ -1205,7 +1215,7 @@ function stepVisionClone(c,dt){
   }
   const friction=Math.exp(-.73*dt);c.vx*=friction;c.vy*=friction;
   c.trail.push({x:c.x,y:c.y,life:.22});
-  if(Math.hypot(c.vx,c.vy)<VISION_BASE.minSpeed||c.age>VISION_BASE.maxTime||!state.enemies.some(e=>e.alive)){c.done=true;c.vx=0;c.vy=0;}
+  if(Math.hypot(c.vx,c.vy)<VISION_BASE.minSpeed||!state.enemies.some(e=>e.alive)){c.done=true;c.vx=0;c.vy=0;}
 }
 function updateVisionClones(dt){
   if(!state.visionClones?.length)return;
@@ -1250,3 +1260,93 @@ function touchPowerChangeWalls(unit,hitSides){
     tone(pc.level===1?360:420+pc.level*120,.08,'triangle',.022,0,pc.level===1?240:620+pc.level*140);
   }
 }
+
+// ===========================================================================
+// カウントブーストウォール（v41・第25層〜。モンスト本家のカウントブーストウォールが元ネタ。描画は rendering.js 末尾の drawCountBoostWalls）
+//   ・ステージ（またはエリア）の countBoost={count:各壁の上限回数, multipliers:[1触れ,2触れ,…の倍率]} があると、外周の4面すべてがカウントブーストウォールになる。
+//   ・手番キャラが壁に触れるたびに、そのターンの攻撃力（直殴りのみ）がアップする。倍率は触れた合計回数で決まる（第25層：1触れ2倍・2触れ3倍…8触れ9倍）。
+//   ・各壁は上限回数まで数える（同じ壁に何度触れてもよい）。残り回数で壁の色が変わり（青4→緑3→黄2→ピンク1）、上限に達した壁は暗いグレーになる（ユーザー指定 12/16）。
+//   ・攻撃力アップはそのターンのみ。壁の色と回数は次のターン（ショット開始・次の手番・エリア開始）に元に戻る。
+//   ・ランチャーで発射されたキャラは対象外（手番キャラのみ・Claude の判断）。同じ壁の連続判定を防ぐため、同じ面は0.12秒あけて数える。
+// ===========================================================================
+const COUNT_BOOST_WALL={cooldown:.12,
+ colors:['#4a4e57','#f0569a','#f2c21b','#38c25a','#2f7ee8'],   // 残り回数 0（暗いグレー＝上限到達。12/16 ユーザー指定で黒から変更）・1 ピンク・2 黄・3 緑・4 青
+ light:['#6d727c','#ffc2dc','#fff0a8','#bff0c8','#bcd8ff']};
+function countBoostSettings(){const w=state.waves?.[state.wave];return w?.countBoost??state.stage?.countBoost??null;}
+const countBoostStage=()=>!!countBoostSettings();
+const countBoostColor=left=>COUNT_BOOST_WALL.colors[Math.max(0,Math.min(left,COUNT_BOOST_WALL.colors.length-1))];
+const countBoostLight=left=>COUNT_BOOST_WALL.light[Math.max(0,Math.min(left,COUNT_BOOST_WALL.light.length-1))];
+// ショット開始・次の手番の準備・エリア開始で呼ぶ（触れた回数と各壁の残り回数を元に戻す）
+function resetCountBoostTurn(){
+  const cb=countBoostSettings(),n=cb?.count??2;
+  state.countBoost={touches:0,left:{top:n,bottom:n,left:n,right:n},at:{},flashAt:{}};
+}
+// 手番キャラの攻撃力（直殴り）の倍率。触れていなければ1。
+function countBoostMultiplier(owner=state.units?.[state.activeUnit]){
+  const cb=countBoostSettings();if(!cb||!state.countBoost?.touches)return 1;
+  if(owner&&owner!==state.units[state.activeUnit])return 1;
+  const m=cb.multipliers||[];return m[Math.min(state.countBoost.touches,m.length)-1]??1;
+}
+function touchCountBoostWalls(unit,hitSides){
+  if(!countBoostStage()||unit.launching||unit!==state.units[state.activeUnit])return;
+  if(!state.countBoost)resetCountBoostTurn();
+  const cb=state.countBoost,clock=state.clock||0;
+  for(const side of hitSides){
+    if(clock-(cb.at[side]??-99)<COUNT_BOOST_WALL.cooldown)continue;
+    cb.at[side]=clock;
+    if(!(cb.left[side]>0))continue; // 上限に達した（暗いグレーの）壁は数えない
+    cb.left[side]--;cb.touches++;cb.flashAt[side]=clock;
+    const color=countBoostColor(cb.left[side]+1);
+    floatingText(unit.x,unit.y-48,'攻撃力アップ！ ×'+countBoostMultiplier(unit),cb.left[side]?color:'#e0473d',15);
+    ring(unit.x,unit.y,color,62,.4);
+    tone(480+Math.min(cb.touches,8)*70,.07,'triangle',.022,0,700+Math.min(cb.touches,8)*90);
+  }
+}
+
+// ===========================================================================
+// 味方に触れると撃種が変化（v44・第28層〜。モンスト本家の同名ギミックが元ネタ。ギミック欄は青文字）
+//   ・ステージ（またはエリア）の allyTypeChange:true で有効。手番キャラが味方に触れると、反射⇔貫通が入れ替わる。
+//   ・各味方につき1ショット1回まで（同じ味方に何度触れても1回。state.touchedAllies の初回接触だけで判定）。
+//   ・入れ替わった撃種は次の手番の準備・エリア開始で元の撃種に戻る（撃種変化パネルと同じ）。
+// ===========================================================================
+function allyTypeChangeActive(){const w=state.waves?.[state.wave];return !!(w?.allyTypeChange??state.stage?.allyTypeChange);}
+function allyTypeChangeTouch(unit,ally){
+  if(!allyTypeChangeActive()||unit.launching||unit!==state.units[state.activeUnit])return;
+  unit.shotType=isPiercing(unit)?'reflect':'pierce';
+  const pierce=unit.shotType==='pierce';
+  floatingText(unit.x,unit.y-60,'撃種変化 → '+(pierce?'貫通':'反射'),'#3f5fae',16);
+  ring(unit.x,unit.y,pierce?'#e8985a':'#6f8fd0',66,.45);ring(ally.x,ally.y,'#8fb0ee',44,.35);
+  tone(pierce?680:560,.07,'sine',.022,0,pierce?900:420);
+}
+
+// ===========================================================================
+// ベクトルウォール（v44・第29層〜。モンスト本家のベクトルウォールが元ネタ。描画は rendering.js 末尾の drawVectorWalls）
+//   ・壁の区間 gimmicks.vectorWalls=[{side,start,end}]（top/bottom は x、left/right は y の範囲）。
+//   ・手番キャラが触れると、その壁に垂直（90°・盤面の内側）へ向きが変わり、キャラの基本スピード（スピード×11 px/秒＝引っ張り最大の発射速度）の3倍になる。
+//     加速は「今の速度の2倍」ではなく「基本スピードの2倍」（ユーザー指定 12/17）。v45（12/17 ユーザー指定）：2倍 → 3倍。
+//   ・本家どおり各区間1ターン1回まで（使用済みの区間は通常の壁。ショット開始・次の手番・エリア開始で戻る）。
+//   ・ランチャーで発射されたキャラは対象外（手番キャラのみ・Claude の判断）。
+// ===========================================================================
+const VECTOR_WALL={speedRate:3,colors:{main:'#ff4fc8',light:'#ffc4ef',deep:'#a3127a',used:'#7a7f88'}};
+const currentVectorWalls=()=>state.waves?.[state.wave]?.gimmicks?.vectorWalls||[];
+function resetVectorWallShot(){state.vectorUsed=new Set();state.vectorFlash={};}
+function vectorBaseSpeed(unit){return (390+710)*((unit.speed||100)/100);}
+function touchVectorWalls(unit,hitSides){
+  const walls=currentVectorWalls();
+  if(!walls.length||unit.launching||unit!==state.units[state.activeUnit])return;
+  if(!state.vectorUsed)resetVectorWallShot();
+  for(const side of hitSides){
+    const along=side==='left'||side==='right'?unit.y:unit.x;
+    const index=walls.findIndex((w,i)=>w.side===side&&!state.vectorUsed.has(i)&&along>=w.start&&along<=w.end);
+    if(index<0)continue;
+    state.vectorUsed.add(index);state.vectorFlash[index]=state.clock;
+    const speed=vectorBaseSpeed(unit)*VECTOR_WALL.speedRate;
+    const n={left:[1,0],right:[-1,0],top:[0,1],bottom:[0,-1]}[side];
+    unit.vx=n[0]*speed;unit.vy=n[1]*speed;
+    floatingText(clamp(unit.x,FIELD.left+60,FIELD.right-60),clamp(unit.y-50,FIELD.top+24,FIELD.bottom-24),'VECTOR '+Math.round(speed/11),'#d0279f',16);
+    ring(unit.x,unit.y,VECTOR_WALL.colors.main,80,.45);burst(unit.x,unit.y,VECTOR_WALL.colors.main,16,260);
+    tone(620,.09,'sawtooth',.02,0,1240);
+    return;
+  }
+}
+

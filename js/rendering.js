@@ -256,6 +256,7 @@ function drawCannonContainer({x,y,r}) {
     for(const wall of g.walls||[])drawHazardWall(wall,false);
     for(const wall of g.slowWalls||[])drawHazardWall(wall,true);
     drawSparkGimmicks(g); // スパークウォール／スパークコンテナ（このファイル末尾）
+    drawVectorWalls(g); // ベクトルウォール（このファイル末尾）
     (g.visionBases||[]).forEach(drawVisionBase); // ビジョンベース（このファイル末尾）
     // Keep power-up walls visible above overlapping hazard walls.
     for(const [index,wall] of (g.powerUpWalls||[]).entries()){
@@ -487,6 +488,7 @@ function drawCannonContainer({x,y,r}) {
     ctx.fillText('GEOMETRIC SYSTEM / ACTIVE', 43, 695);
     if (laserStage()) drawLaserWalls();
     if (powerChangeStage()) drawPowerChangeWalls(); // パワーチェンジウォール（このファイル末尾）
+    if (countBoostStage()) drawCountBoostWalls(); // カウントブーストウォール（このファイル末尾）
     ctx.textAlign = 'right';
     ctx.fillText('X 620 : Y 740', 577, 695);
   }
@@ -585,7 +587,7 @@ function drawCannonContainer({x,y,r}) {
       ctx.fillStyle = attack.remaining <= 1 ? '#fff' : '#b3584d';
       ctx.fillText(String(Math.max(0, attack.remaining)), bx, by);
       ctx.font = '9px Arial'; ctx.fillStyle = '#a9675c';
-      ctx.fillText(({ sniper: '狙撃', laser: '光線', homing: '追尾', explosion: '爆発', meteor: '隕石', spread: '拡散', flarePillar:'フレア',rampage:'ランページ',poisonFog:'毒霧',spiralRay:'スパイラル',mines:'地雷', photons:'光子',vibration:'振動',reflectLaser:'反射(2)',pierce:'貫通(3)',revive:'蘇生',move:'移動',effect:attack.effects?.some(e=>e.type==='enableCounter')?'反撃':'効果',plusLaser:'十字',crossLaser:'クロス',wayLaser:attack.count?attack.count+'方向':'多方向',scramble:'スクランブル',reflectCross:'反射クロス',dropBomb:'ボム',poisonSpread:'毒拡散',poisonMeteor:'毒隕石',poisonBomb:'毒ボム' })[attack.kind] || FRIENDSHIP_KINDS[attack.kind]?.enemyName || FRIENDSHIP_KINDS[attack.kind]?.name || '攻撃', bx, by-20, 40);
+      ctx.fillText(({ sniper: '狙撃', laser: '光線', homing: '追尾', explosion: '爆発', meteor: '隕石', spread: '拡散', flarePillar:'フレア',rampage:'ランページ',poisonFog:'毒霧',spiralRay:'スパイラル',mines:'地雷', photons:'光子',vibration:'振動',reflectLaser:'反射レーザー',pierce:'貫通',revive:'蘇生',move:'移動',effect:attack.effects?.some(e=>e.type==='enableCounter')?'反撃':'効果',plusLaser:'十字',crossLaser:'クロス',wayLaser:attack.count?attack.count+'方向':'多方向',scramble:'スクランブル',reflectCross:'反射クロス',dropBomb:'ボム',poisonSpread:'毒拡散',poisonMeteor:'毒隕石',poisonBomb:'毒ボム' })[attack.kind] || FRIENDSHIP_KINDS[attack.kind]?.enemyName || FRIENDSHIP_KINDS[attack.kind]?.name || '攻撃', bx, by-20, 40);
     });
     for (const w of weakPositions(enemy)) {
       const wx=w.x-x, wy=w.y-y;
@@ -707,6 +709,12 @@ laplaceEye:[[0.0,-0.98],[0.24,-0.57],[0.69,-0.69],[0.57,-0.24],[0.98,0.0],[0.57,
   gekirinScale:[[0.00,0.98],[0.80,-0.05],[0.79,-0.17],[0.76,-0.28],[0.71,-0.39],[0.65,-0.49],[0.57,-0.58],[0.72,-0.98],[0.47,-0.66],[0.36,-0.72],[0.25,-0.76],[0.13,-0.79],[0.00,-0.80],[-0.13,-0.79],[-0.25,-0.76],[-0.36,-0.72],[-0.47,-0.66],[-0.57,-0.58],[-0.72,-0.98],[-0.65,-0.49],[-0.71,-0.39],[-0.76,-0.28],[-0.79,-0.17],[-0.80,-0.05]],
   moseWave:[[-0.98,0.90],[-0.98,-0.20],[-0.80,-0.60],[-0.50,-0.90],[-0.30,-0.98],[-0.22,-0.70],[-0.06,0.30],[0.06,0.30],[0.22,-0.70],[0.30,-0.98],[0.50,-0.90],[0.80,-0.60],[0.98,-0.20],[0.98,0.90]],
   ebisuTai:[[0.49,0.26],[0.40,0.38],[0.29,0.48],[0.15,0.56],[-0.01,0.60],[-0.18,0.62],[-0.34,0.61],[-0.50,0.56],[-0.64,0.49],[-0.76,0.39],[-0.85,0.27],[-0.90,0.14],[-0.92,-0.00],[-0.90,-0.14],[-0.85,-0.27],[-0.76,-0.39],[-0.64,-0.49],[-0.50,-0.56],[-0.34,-0.61],[-0.18,-0.62],[-0.01,-0.60],[0.15,-0.56],[0.29,-0.48],[0.40,-0.38],[0.49,-0.26],[0.98,-0.78],[0.80,0.00],[0.98,0.78]],
+  bigCrunchCore:[[0.00,-0.98],[0.10,-0.79],[0.18,-0.59],[0.21,-0.41],[0.30,-0.40],[0.49,-0.44],[0.85,-0.49],[0.74,-0.31],[0.60,-0.14],[0.46,-0.02],[0.50,0.06],[0.63,0.20],[0.85,0.49],[0.64,0.48],[0.42,0.45],[0.25,0.39],[0.19,0.46],[0.14,0.65],[0.00,0.98],[-0.10,0.79],[-0.18,0.59],[-0.21,0.41],[-0.30,0.40],[-0.49,0.44],[-0.85,0.49],[-0.74,0.31],[-0.60,0.14],[-0.46,0.02],[-0.50,-0.06],[-0.63,-0.20],[-0.85,-0.49],[-0.64,-0.48],[-0.42,-0.45],[-0.25,-0.39],[-0.19,-0.46],[-0.14,-0.65]], // v45：ビッグクランチ（形は Claude の仮決め：収縮する6本腕の渦）
+  // v45：ロビンフッド・神農・ジャックザリッパー・ツクモ（形は Claude の仮決め）
+  robinArrow:[[0.00,-0.98],[0.42,-0.45],[0.14,-0.45],[0.14,0.45],[0.42,0.78],[0.42,0.98],[0.00,0.72],[-0.42,0.98],[-0.42,0.78],[-0.14,0.45],[-0.14,-0.45],[-0.42,-0.45]],
+  shinnoLeaf:[[0.00,-0.98],[0.16,-0.84],[0.31,-0.71],[0.44,-0.57],[0.54,-0.44],[0.60,-0.30],[0.62,-0.17],[0.60,-0.03],[0.54,0.10],[0.44,0.24],[0.31,0.37],[0.16,0.51],[0.08,0.64],[0.08,0.98],[-0.08,0.98],[-0.08,0.64],[-0.16,0.51],[-0.31,0.37],[-0.44,0.24],[-0.54,0.10],[-0.60,-0.03],[-0.62,-0.17],[-0.60,-0.30],[-0.54,-0.44],[-0.44,-0.57],[-0.31,-0.71],[-0.16,-0.84]],
+  jackKnife:[[0.00,-0.98],[0.20,-0.72],[0.20,0.20],[0.55,0.20],[0.55,0.34],[0.13,0.34],[0.13,0.78],[0.22,0.98],[-0.22,0.98],[-0.13,0.78],[-0.13,0.34],[-0.55,0.34],[-0.55,0.20],[-0.20,0.20],[-0.20,-0.72]],
+  tsukumoUmbrella:[[-0.95,-0.05],[-0.88,-0.34],[-0.67,-0.58],[-0.36,-0.74],[-0.00,-0.80],[0.36,-0.74],[0.67,-0.58],[0.88,-0.34],[0.95,-0.05],[0.72,0.08],[0.48,-0.05],[0.24,0.08],[0.07,0.00],[0.07,0.75],[0.18,0.90],[0.30,0.82],[0.36,0.90],[0.20,0.99],[0.00,0.95],[-0.07,0.82],[-0.07,0.00],[-0.24,0.08],[-0.48,-0.05],[-0.72,0.08]],
   alphaCrest:[[0.31,-0.28],[0.21,-0.41],[0.12,-0.51],[-0.10,-0.26],[-0.02,-0.18],[0.11,-0.00],[-0.02,0.18],[-0.10,0.26],[-0.21,0.35],[-0.29,0.37],[-0.35,0.36],[-0.39,0.34],[-0.48,0.27],[-0.55,0.12],[-0.57,-0.00],[-0.55,-0.12],[-0.48,-0.27],[-0.39,-0.34],[-0.35,-0.36],[-0.29,-0.37],[-0.21,-0.35],[-0.10,-0.26],[0.12,-0.51],[0.01,-0.61],[-0.13,-0.67],[-0.25,-0.70],[-0.36,-0.69],[-0.48,-0.66],[-0.61,-0.60],[-0.72,-0.49],[-0.79,-0.38],[-0.85,-0.26],[-0.88,-0.10],[-0.89,0.04],[-0.86,0.18],[-0.82,0.34],[-0.75,0.45],[-0.66,0.56],[-0.52,0.64],[-0.37,0.69],[-0.24,0.70],[-0.10,0.65],[0.05,0.58],[0.16,0.47],[0.30,0.29],[0.45,0.49],[0.70,0.74],[0.76,0.77],[0.81,0.78],[0.85,0.77],[0.89,0.75],[0.93,0.72],[0.96,0.66],[0.97,0.60],[0.95,0.54],[0.65,0.22],[0.50,0.00],[0.91,-0.55],[0.93,-0.60],[0.93,-0.64],[0.92,-0.69],[0.90,-0.73],[0.85,-0.78],[0.79,-0.80],[0.73,-0.79],[0.67,-0.77]], // v39：アルファ（α の形。穴は細い切れ込みで外周とつないだ1本の輪郭）
   carmillaBat:[[0.00,-0.35],[0.12,-0.62],[0.22,-0.35],[0.45,-0.60],[0.75,-0.70],[0.98,-0.45],[0.90,-0.10],[0.98,0.25],[0.70,0.10],[0.55,0.35],[0.35,0.15],[0.18,0.55],[0.00,0.98],[-0.18,0.55],[-0.35,0.15],[-0.55,0.35],[-0.70,0.10],[-0.98,0.25],[-0.90,-0.10],[-0.98,-0.45],[-0.75,-0.70],[-0.45,-0.60],[-0.22,-0.35],[-0.12,-0.62]],
   meridianStar:[[0,-1],[0.12,-0.3],[0.42,-0.42],[0.3,-0.12],[0.62,0],[0.3,0.12],[0.42,0.42],[0.12,0.3],[0,1],[-0.12,0.3],[-0.42,0.42],[-0.3,0.12],[-0.62,0],[-0.3,-0.12],[-0.42,-0.42],[-0.12,-0.3]],
@@ -827,6 +835,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
     if(isActive&&state.phase==='moving'&&state.touchedAllies?.size&&(state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier)){ctx.fillStyle='#2587b0';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('ATK ×'+(state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier),0,-56);}
     if(isActive&&state.phase==='moving'&&touchPowerActive()&&(state.touchedAllies?.size||0)>0){ctx.fillStyle='#2f6fd1';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('TOUCH ×'+touchPowerMultiplier(),0,-56);}
     drawSlowPowerBadge(unit,isActive); // スピードが下がるにつれて攻撃力アップ（第16層・このファイル末尾）
+    if(isActive&&state.phase==='moving'&&countBoostMultiplier(unit)>1){ctx.fillStyle='#d98a00';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('COUNT ×'+countBoostMultiplier(unit),0,-84);} // カウントブーストウォール（第25層）
     if(isActive&&state.phase==='moving'&&(state.atkUp||1)>1){ctx.fillStyle='#2a9a56';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('ATK ×'+(Math.round(state.atkUp*100)/100),0,-70);}
     if(isBubbly(unit)){ // バブリー状態：ユニットの周りを漂う泡
       ctx.save();
@@ -1053,7 +1062,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
       const e=effect;ctx.save();ctx.fillStyle=e.color;ctx.strokeStyle=e.color;ctx.lineWidth=3;
       if(e.type==='machinegun'||e.type==='saw')for(const b of e.bullets){ctx.save();ctx.translate(b.x,b.y);if(e.type==='saw'){ctx.rotate(e.age*22);ctx.beginPath();for(let i=0;i<24;i++){const a=i*TAU/24,r=i%2?12:20;if(i)ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);else ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);}ctx.closePath();ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,6,0,TAU);ctx.fill();}else{ctx.beginPath();ctx.moveTo(-b.vx*.014,-b.vy*.014);ctx.lineTo(0,0);ctx.stroke();}ctx.restore();}
       else if(e.type==='drones')for(const d of e.drones){if(e.phase==='travel'){ctx.globalAlpha=.3;ctx.beginPath();d.trail.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();}ctx.globalAlpha=1;polygon(d.x,d.y,10,4,e.age*5);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(d.x,d.y,3,0,TAU);ctx.fill();ctx.fillStyle=e.color;}
-      else if(e.type==='relation'){ctx.globalAlpha=.3;ctx.lineWidth=16;ctx.beginPath();e.trail.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();ctx.globalAlpha=1;polygon(e.x,e.y,28,3,e.age*18);ctx.fill();}
+      else if(e.type==='relation'){drawRelationTrail(e.trail,e.color,RELATION_CUTTER.size*1.1);drawRelationCutter(e.x,e.y,RELATION_CUTTER.size,e.age*RELATION_CUTTER.spin,e.color);} // v45：本家寄せの見た目（friendship3.js の (13)）
       else {ctx.globalAlpha=Math.max(0,1-e.age*2);for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(e.x,e.y,e.radius*Math.min(1,e.age*3+i*.12),0,TAU);ctx.stroke();}}
       ctx.restore();return;
     }
@@ -1275,6 +1284,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
     drawFlarePillars();drawDamageLinks();
     drawLaserGens();
     drawPowerFields();
+    drawTsukumoClones(); // ツクモの分身（v45・friendship3.js の (14)）
     ctx.save();
     if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
     drawAim();
@@ -1318,7 +1328,7 @@ function drawUnderwater(){
  ctx.fillStyle='#a7edff';for(let i=0;i<6;i++){const x=60+i*100+Math.sin(state.clock*.3+i)*12;ctx.globalAlpha=.035;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+25,0);ctx.lineTo(x+150,HEIGHT);ctx.lineTo(x+55,HEIGHT);ctx.closePath();ctx.fill();}
  ctx.strokeStyle='#b1efff';ctx.lineWidth=1;for(let i=0;i<18;i++){ctx.globalAlpha=.15;const x=45+(i*79)%530,y=710-((state.clock*18+i*43)%680);ctx.beginPath();ctx.arc(x,y,2+i%4,0,TAU);ctx.stroke();}
  ctx.globalAlpha=1;ctx.strokeStyle=pal[0];ctx.lineWidth=6;ctx.strokeRect(FIELD.left,FIELD.top,FIELD.right-FIELD.left,FIELD.bottom-FIELD.top);ctx.strokeStyle='#b8f1ff';ctx.lineWidth=1;ctx.strokeRect(FIELD.left+4,FIELD.top+4,FIELD.right-FIELD.left-8,FIELD.bottom-FIELD.top-8);
- ctx.fillStyle='#a9e9ff';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('水中 Lv.'+lv+'  /  速度 −'+[50,70,90][lv-1]+'%・パワー −'+[30,45,60][lv-1]+'%',45,55);if(state.waterPower)ctx.fillText('壁反発：次の直殴り ×3',45,76);if(laserStage())drawLaserWalls();if(powerChangeStage())drawPowerChangeWalls();ctx.restore();
+ ctx.fillStyle='#a9e9ff';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('水中 Lv.'+lv+'  /  速度 −'+[50,70,90][lv-1]+'%・パワー −'+[30,45,60][lv-1]+'%',45,55);if(state.waterPower)ctx.fillText('壁反発：次の直殴り ×3',45,76);if(laserStage())drawLaserWalls();if(powerChangeStage())drawPowerChangeWalls();if(countBoostStage())drawCountBoostWalls();ctx.restore();
 }
 
 // 感電状態・感電キラーの描画
@@ -2058,48 +2068,161 @@ function drawVisionClones(){
   }
 }
 
-// パワーチェンジウォール（v31・第20層）：外周の4面がオーラの色（Lv.1 青・Lv.2 黄・Lv.3 赤）で光る。上の帯に Lv と倍率、下の帯にこの手番の変化回数。
-// まだ触れていない面は縁が白く光り、そのショットで触れた面は白い光が消える（12/13）。drawBackground から呼ぶ。
+// パワーチェンジウォール（v31・第20層）：外周がLvの色（Lv.1 青・Lv.2 黄・Lv.3 赤）の太い光沢フレームになる（12/16 ユーザー指定でモンスト本家の見た目に寄せて変更）。
+// 外側は濃い色、盤面側に向かって明るくなる立体的な枠で、表面に白いツヤの帯。盤面側の縁は角の丸い濃い色の線と白い細線。
+// まだ触れていない面は縁が白く光り、そのショットで触れた面は白い光が消える（12/13）。Lv が変わった直後は枠全体が白く閃く。上の帯に各 Lv の倍率、下の帯に変化回数。drawBackground から呼ぶ。
 function drawPowerChangeWalls(){
-  const pc=state.powerChange||{level:1},lv=powerChangeLevel(),mults=powerChangeMultipliers()||[1,1,1];
-  const color=POWER_CHANGE_WALL.colors[lv-1],light=POWER_CHANGE_WALL.light[lv-1],pulse=.5+.5*Math.sin((state.clock||0)*4);
+  const pc=state.powerChange||{level:1},lv=powerChangeLevel(),mults=powerChangeMultipliers()||[1,1,1],clock=state.clock||0;
+  const color=POWER_CHANGE_WALL.colors[lv-1],light=POWER_CHANGE_WALL.light[lv-1],pulse=.5+.5*Math.sin(clock*4);
+  const dark=countBoostMix(color,'#101828',.45),flash=Math.max(0,1-(clock-Math.max(-99,...Object.values(pc.flashAt||{})))/.4);
   const bands={top:[0,0,WIDTH,FIELD.top,'h'],bottom:[0,FIELD.bottom,WIDTH,HEIGHT-FIELD.bottom,'h'],left:[0,FIELD.top,FIELD.left,FIELD.bottom-FIELD.top,'v'],right:[FIELD.right,FIELD.top,WIDTH-FIELD.right,FIELD.bottom-FIELD.top,'v']};
   ctx.save();
   for(const [side,[x,y,w,h,dir]] of Object.entries(bands)){
-    const g=dir==='h'?ctx.createLinearGradient(0,y,0,y+h):ctx.createLinearGradient(x,0,x+w,0);
     const inner=side==='top'||side==='left';
-    g.addColorStop(inner?0:1,'#eef4fa');g.addColorStop(inner?1:0,light);
+    const g=dir==='h'?ctx.createLinearGradient(0,y,0,y+h):ctx.createLinearGradient(x,0,x+w,0);
+    g.addColorStop(inner?0:1,dark);g.addColorStop(.5,color);g.addColorStop(inner?.85:.15,light);g.addColorStop(inner?1:0,color);
     ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
-    // 斜めの縞（ゆっくり流れる）
-    ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
-    ctx.strokeStyle=color;ctx.globalAlpha=.16;ctx.lineWidth=6;
-    const shift=((state.clock||0)*18)%24,len=dir==='h'?w:h;
-    for(let t=-24+shift;t<len+24;t+=24){ctx.beginPath();if(dir==='h'){ctx.moveTo(x+t,y+h);ctx.lineTo(x+t+h,y);}else{ctx.moveTo(x,y+t+w);ctx.lineTo(x+w,y+t);}ctx.stroke();}
-    ctx.restore();
+    // 表面のツヤ（細い白い帯）
+    ctx.fillStyle='#ffffff';ctx.globalAlpha=.32;
+    if(dir==='h')ctx.fillRect(x,inner?y+h*.18:y+h*.62,w,h*.2);else ctx.fillRect(inner?x+w*.18:x+w*.62,y,w*.2,h);
+    ctx.globalAlpha=1;
   }
-  // 盤面側の光る縁（ダメージウォールの線と重ならないよう、少し外側に引く）
-  ctx.shadowColor=color;ctx.shadowBlur=10+6*pulse;ctx.strokeStyle=color;ctx.lineWidth=4;
-  ctx.strokeRect(FIELD.left-6,FIELD.top-6,FIELD.right-FIELD.left+12,FIELD.bottom-FIELD.top+12);
-  ctx.shadowBlur=0;ctx.strokeStyle='#ffffffcc';ctx.lineWidth=1;
-  ctx.strokeRect(FIELD.left-6,FIELD.top-6,FIELD.right-FIELD.left+12,FIELD.bottom-FIELD.top+12);
-  // まだ触れていない面は、濃い色の縁を少し白く光らせる。そのショットで触れた面は白い光が消える（ユーザー指定 12/13）
-  const o=6,edge={top:[FIELD.left-o,FIELD.top-o,FIELD.right+o,FIELD.top-o],bottom:[FIELD.left-o,FIELD.bottom+o,FIELD.right+o,FIELD.bottom+o],
-    left:[FIELD.left-o,FIELD.top-o,FIELD.left-o,FIELD.bottom+o],right:[FIELD.right+o,FIELD.top-o,FIELD.right+o,FIELD.bottom+o]};
-  ctx.shadowColor='#ffffff';ctx.shadowBlur=8;ctx.strokeStyle='#ffffff';ctx.lineWidth=2.5;ctx.globalAlpha=.55+.3*pulse;
+  // 外周の縁取り（濃い色）
+  ctx.strokeStyle=dark;ctx.lineWidth=2;ctx.strokeRect(1,1,WIDTH-2,HEIGHT-2);
+  // 盤面側の縁：角の丸い濃い色の線＋白い細線（立体的な段差）
+  const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();};
+  ctx.shadowColor=color;ctx.shadowBlur=8+6*pulse+12*flash;ctx.strokeStyle=dark;ctx.lineWidth=4;
+  rr(FIELD.left-3,FIELD.top-3,FIELD.right-FIELD.left+6,FIELD.bottom-FIELD.top+6,10);ctx.stroke();
+  ctx.shadowBlur=0;ctx.strokeStyle='#ffffffdd';ctx.lineWidth=1.2;rr(FIELD.left-1,FIELD.top-1,FIELD.right-FIELD.left+2,FIELD.bottom-FIELD.top+2,9);ctx.stroke();
+  // まだ触れていない面は縁を白く光らせる。そのショットで触れた面は白い光が消える（ユーザー指定 12/13）
+  const o=6,edge={top:[FIELD.left+8,FIELD.top-o,FIELD.right-8,FIELD.top-o],bottom:[FIELD.left+8,FIELD.bottom+o,FIELD.right-8,FIELD.bottom+o],
+    left:[FIELD.left-o,FIELD.top+8,FIELD.left-o,FIELD.bottom-8],right:[FIELD.right+o,FIELD.top+8,FIELD.right+o,FIELD.bottom-8]};
+  ctx.shadowColor='#ffffff';ctx.shadowBlur=8;ctx.strokeStyle='#ffffff';ctx.lineWidth=2.5;ctx.globalAlpha=.55+.3*pulse;ctx.lineCap='round';
   for(const [side,[x1,y1,x2,y2]] of Object.entries(edge)){if(pc.sides?.has(side))continue;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
-  ctx.shadowBlur=0;ctx.globalAlpha=1;
-  // 上の帯：POWER CHANGE と Lv ごとの倍率（現在の Lv を強調）
+  ctx.shadowBlur=0;ctx.globalAlpha=1;ctx.lineCap='butt';
+  if(flash>0){ctx.fillStyle='#ffffff';ctx.globalAlpha=.4*flash;for(const [x,y,w,h] of Object.values(bands))ctx.fillRect(x,y,w,h);ctx.globalAlpha=1;}
+  // 上の帯：POWER CHANGE と Lv ごとの倍率（現在の Lv を強調）。読みやすいよう暗い札の上に書く
   ctx.font='bold 10px "Space Grotesk", Arial, sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';
   const labels=[1,2,3].map(l=>'Lv.'+l+' ×'+mults[Math.min(l,mults.length)-1]);
   const widths=labels.map(t=>ctx.measureText(t).width+16),total=widths.reduce((a,b)=>a+b,0)+118;
   let x=WIDTH/2-total/2;
-  ctx.fillStyle='#3b4652';ctx.textAlign='left';ctx.fillText('POWER CHANGE',x,14.5);x+=118;ctx.textAlign='center';
+  ctx.fillStyle='#10131add';ctx.fillRect(x-8,4,total+12,20);
+  ctx.fillStyle='#e9eef5';ctx.textAlign='left';ctx.fillText('POWER CHANGE',x,14.5);x+=118;ctx.textAlign='center';
   labels.forEach((t,i)=>{
     const on=lv===i+1,c=POWER_CHANGE_WALL.colors[i];
     if(on){ctx.fillStyle=c;ctx.fillRect(x,6,widths[i]-4,16);}
-    ctx.fillStyle=on?'#ffffff':c;ctx.fillText(t,x+(widths[i]-4)/2,14.5);x+=widths[i];
+    ctx.fillStyle=on?'#ffffff':POWER_CHANGE_WALL.light[i];ctx.fillText(t,x+(widths[i]-4)/2,14.5);x+=widths[i];
   });
   // 下の帯：この手番の変化回数
-  ctx.fillStyle='#3b4652';ctx.fillText('CHANGE '+(pc.changes||0)+'/'+POWER_CHANGE_WALL.maxChanges,WIDTH/2,726.5);
+  const cl='CHANGE '+(pc.changes||0)+'/'+POWER_CHANGE_WALL.maxChanges,cw=ctx.measureText(cl).width+16;
+  ctx.fillStyle='#10131add';ctx.fillRect(WIDTH/2-cw/2,717,cw,18);ctx.fillStyle='#e9eef5';ctx.fillText(cl,WIDTH/2,726.5);
+  ctx.restore();
+}
+
+// カウントブーストウォール（v41・第25層。モンスト本家のカウントブーストウォールが元ネタ）：外周の4面が電子基盤の帯になる（12/16 ユーザー指定で基盤風に変更）。
+// 基盤の地色・配線・パッドは残り回数の色（青4・緑3・黄2・ピンク1。ICチップの黒い四角は 12/16 ユーザー指定で削除）。配線を光の信号が流れ、盤面側の縁がネオンで光る。上限に達した面は暗いグレーの基盤になり光らない。
+// 触れた瞬間は白く閃く。上の帯に今の倍率と触れた回数。drawBackground から呼ぶ。
+function countBoostMix(a,b,t){const p=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16));const x=p(a),y=p(b);return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join('');}
+function drawCountBoostBoard(len,T,color,light,dead,clock,seed){
+  // 局所座標：x＝帯に沿った向き（0〜len）、y＝0 が画面の外側、T が盤面側
+  const base=dead?'#2f3238':countBoostMix(color,'#0c1424',.68),edge=dead?'#3a3d44':countBoostMix(color,'#0c1424',.42);
+  const g=ctx.createLinearGradient(0,0,0,T);g.addColorStop(0,base);g.addColorStop(1,edge);ctx.fillStyle=g;ctx.fillRect(0,0,len,T);
+  const trace=dead?'#5b5f68':light,pad=dead?'#6a6e77':light,y1=T*.34,y2=T*.66,cell=36;
+  ctx.lineWidth=1.5;ctx.strokeStyle=trace;ctx.globalAlpha=dead?.7:.85;ctx.lineJoin='round';
+  const pads=[],hash=n=>{const v=Math.sin((n+1)*12.9898+seed*78.233)*43758.5453;return v-Math.floor(v);};
+  for(let i=0,x0=0;x0<len;i++,x0+=cell){
+    const type=Math.floor(hash(i)*4);
+    ctx.beginPath();
+    if(type===0){ctx.moveTo(x0,y1);ctx.lineTo(x0+cell,y1);ctx.moveTo(x0+18,y2);ctx.lineTo(x0+cell,y2);pads.push([x0+18,y2]);}
+    else if(type===1){ctx.moveTo(x0,y1);ctx.lineTo(x0+12,y1);ctx.lineTo(x0+12+(y2-y1),y2);ctx.lineTo(x0+cell,y2);ctx.moveTo(x0+cell,y1);ctx.lineTo(x0+26,y1);pads.push([x0+26,y1]);}
+    else if(type===2){ctx.moveTo(x0,y1);ctx.lineTo(x0+cell,y1);ctx.moveTo(x0,y2);ctx.lineTo(x0+14,y2);ctx.lineTo(x0+14,T*.88);ctx.moveTo(x0+cell,y2);ctx.lineTo(x0+22,y2);pads.push([x0+14,T*.88],[x0+22,y2]);}
+    else{ctx.moveTo(x0,y2);ctx.lineTo(x0+cell,y2);ctx.moveTo(x0,y1);ctx.lineTo(x0+10,y1);ctx.lineTo(x0+10,T*.12);pads.push([x0+10,y1]);ctx.moveTo(x0+24,y2);ctx.lineTo(x0+24,T*.12);pads.push([x0+24,T*.12]);}
+    ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+  for(const [x,y] of pads){ctx.fillStyle=pad;ctx.beginPath();ctx.arc(x,y,2.8,0,TAU);ctx.fill();ctx.fillStyle=base;ctx.beginPath();ctx.arc(x,y,1.1,0,TAU);ctx.fill();}
+  if(!dead){ // 配線を流れる光の信号
+    ctx.fillStyle='#ffffff';ctx.shadowColor=color;ctx.shadowBlur=8;
+    for(let k=0;k<3;k++){const x=((clock*70+k*len/3+seed*53)%len+len)%len;ctx.globalAlpha=.9;ctx.beginPath();ctx.arc(x,k%2?y2:y1,1.8,0,TAU);ctx.fill();}
+    ctx.shadowBlur=0;ctx.globalAlpha=1;
+  }
+}
+function drawCountBoostWalls(){
+  const cb=state.countBoost,set=countBoostSettings()||{},max=set.count??2,clock=state.clock||0,pulse=.5+.5*Math.sin(clock*5);
+  const left=side=>cb?.left?.[side]??max;
+  const T=FIELD.top,sides={top:[0,0,0,WIDTH],bottom:[0,HEIGHT,0,WIDTH],left:[0,FIELD.bottom,-Math.PI/2,FIELD.bottom-FIELD.top],right:[WIDTH,FIELD.top,Math.PI/2,FIELD.bottom-FIELD.top]};
+  ctx.save();
+  Object.entries(sides).forEach(([side,[tx,ty,rot,len]],seed)=>{
+    const n=left(side),dead=n<=0,flash=Math.max(0,1-(clock-(cb?.flashAt?.[side]??-99))/.35);
+    ctx.save();ctx.translate(tx,ty);if(side==='bottom')ctx.scale(1,-1);else if(rot)ctx.rotate(rot);
+    drawCountBoostBoard(len,T,countBoostColor(n),countBoostLight(n),dead,clock,seed);
+    if(flash>0){ctx.fillStyle='#ffffff';ctx.globalAlpha=.45*flash;ctx.fillRect(0,0,len,T);ctx.globalAlpha=1;}
+    ctx.restore();
+  });
+  // 盤面側のネオンの縁（面ごとに色を変える。使い終わった面は暗いグレーで光らない）
+  const o=4,edge={top:[FIELD.left-o,FIELD.top-o,FIELD.right+o,FIELD.top-o],bottom:[FIELD.left-o,FIELD.bottom+o,FIELD.right+o,FIELD.bottom+o],
+    left:[FIELD.left-o,FIELD.top-o,FIELD.left-o,FIELD.bottom+o],right:[FIELD.right+o,FIELD.top-o,FIELD.right+o,FIELD.bottom+o]};
+  ctx.lineCap='round';
+  for(const [side,[x1,y1,x2,y2]] of Object.entries(edge)){
+    const n=left(side),dead=n<=0,color=countBoostColor(n),flash=Math.max(0,1-(clock-(cb?.flashAt?.[side]??-99))/.35);
+    ctx.shadowColor=dead?'transparent':color;ctx.shadowBlur=dead?0:10+6*pulse+14*flash;
+    ctx.strokeStyle=color;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    ctx.shadowBlur=0;if(!dead){ctx.strokeStyle=flash>0?'#ffffff':'#ffffffcc';ctx.lineWidth=1.2+2*flash;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+  }
+  ctx.lineCap='butt';
+  // 上の帯：COUNT BOOST と今の倍率（触れた回数 / 合計の上限）
+  const total=max*4,touches=cb?.touches||0,mult=countBoostMultiplier();
+  ctx.font='bold 10px "Space Grotesk", Arial, sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';
+  const label='COUNT BOOST  '+touches+'/'+total+'  ATK ×'+mult,tw=ctx.measureText(label).width+18;
+  ctx.fillStyle='#10131aee';ctx.fillRect(WIDTH/2-tw/2,5,tw,18);ctx.strokeStyle='#ffffff88';ctx.lineWidth=1;ctx.strokeRect(WIDTH/2-tw/2+.5,5.5,tw-1,17);
+  ctx.fillStyle=touches?'#ffe27a':'#e9eef5';ctx.fillText(label,WIDTH/2,14.5);
+  ctx.restore();
+}
+
+// ===========================================================================
+// ベクトルウォール（v44・第29層〜。処理は simulation.js 末尾の touchVectorWalls）
+// 見た目は本家に寄せる：壁の区間にマゼンタの光る帯を置き、帯の上に「盤面の内側（壁に垂直）」を向いた矢印（くの字）を並べる。
+// 矢印は根元から先端へ光が流れ、盤面側にも薄い矢印が内側へ流れて進む向きを示す。使用済みの区間（そのターン）はグレーで光らない。
+// ===========================================================================
+function drawVectorWalls(g){
+  const walls=g.vectorWalls||[];if(!walls.length)return;
+  const C=VECTOR_WALL.colors,t=state.clock||0;
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  walls.forEach((w,i)=>{
+    const used=state.vectorUsed?.has(i),vertical=w.side==='left'||w.side==='right',length=w.end-w.start;
+    const x=vertical?(w.side==='left'?FIELD.left:FIELD.right):w.start,y=vertical?w.start:(w.side==='top'?FIELD.top:FIELD.bottom);
+    const flash=Math.max(0,1-(t-(state.vectorFlash?.[i]??-99))/.4);
+    ctx.save();ctx.translate(x,y);
+    if(vertical)ctx.transform(0,1,w.side==='left'?1:-1,0,0,0);else if(w.side==='bottom')ctx.scale(1,-1);
+    // 座標は「壁に沿って +x、盤面の内側へ +y」。帯は y=-14〜4（壁の外側の余白に重ねる）
+    const band=ctx.createLinearGradient(0,-14,0,4);
+    if(used){band.addColorStop(0,'#3f434a');band.addColorStop(1,C.used);}
+    else{band.addColorStop(0,C.deep);band.addColorStop(.55,C.main);band.addColorStop(1,C.light);}
+    ctx.shadowColor=used?'transparent':C.main;ctx.shadowBlur=used?0:12+10*flash;
+    ctx.fillStyle=band;ctx.fillRect(0,-14,length,18);ctx.shadowBlur=0;
+    // 盤面側の縁（白く光る線）
+    ctx.strokeStyle=used?'#a3a8b0':'#fff4fc';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(1,4);ctx.lineTo(length-1,4);ctx.stroke();
+    // 帯の上の矢印（内側向きのくの字）。光が壁に沿って流れる
+    const gap=20,count=Math.max(1,Math.floor((length-8)/gap)),off=(length-(count-1)*gap)/2;
+    for(let k=0;k<count;k++){
+      const cx=off+k*gap,wave=used?0:.5+.5*Math.sin(t*7-k*.8);
+      ctx.strokeStyle=used?'#c9ccd2':`rgba(255,255,255,${.65+.35*wave})`;ctx.lineWidth=2.6;
+      ctx.beginPath();ctx.moveTo(cx-6,-10);ctx.lineTo(cx,-3);ctx.lineTo(cx+6,-10);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(cx-6,-4);ctx.lineTo(cx,3);ctx.lineTo(cx+6,-4);ctx.stroke();
+    }
+    // 盤面側：薄い矢印が内側へ流れる（未使用のみ）
+    if(!used){
+      ctx.strokeStyle=C.main;ctx.lineWidth=2.2;
+      for(let row=0;row<2;row++){
+        const p=((t*1.6+row*.5)%1),dy=8+p*34;ctx.globalAlpha=(1-p)*.5+.25*flash;
+        for(let k=0;k<count;k+=2){const cx=off+k*gap;ctx.beginPath();ctx.moveTo(cx-7,dy-6);ctx.lineTo(cx,dy+2);ctx.lineTo(cx+7,dy-6);ctx.stroke();}
+      }
+      ctx.globalAlpha=1;
+    }
+    if(flash>0){ctx.fillStyle='#ffffff';ctx.globalAlpha=.5*flash;ctx.fillRect(0,-14,length,18);ctx.globalAlpha=1;}
+    // 両端の留め具（スパークウォール・スルーウォールと同じシンプルな四角）
+    for(const at of [0,length-5]){ctx.fillStyle=used?'#4d555f':'#6a0f50';ctx.fillRect(at,-14,5,20);ctx.fillStyle=used?'#8f99a5':C.light;ctx.fillRect(at+1,-11,3,14);}
+    ctx.restore();
+  });
   ctx.restore();
 }

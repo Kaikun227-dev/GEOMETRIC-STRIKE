@@ -2255,7 +2255,7 @@ drawNewFriendship=function(e){
 // ===========================================================================
 // 手番キャラにエネルギーが集まり（charge 秒。v26c：発動キャラではなく手番キャラの位置に追従し、まわりに電撃が走って光球が膨らむ）、その後キャラを中心に半径 radius の大放電。
 // 範囲内の敵へ1回ずつダメージ（威力そのまま）。放電の見た目は放射状の電撃・多重の衝撃波・白い閃光。色は発動キャラの色。定義は data.js の FRIENDSHIP_KINDS。
-const ENERGY_SPARK={charge:1,radius:330,blast:.7};
+const ENERGY_SPARK={charge:1,radius:380,blast:.7,hits:3,gap:.05};
 const esSpawnPrevious=spawnNewFriendship;
 spawnNewFriendship=function(owner,f,carrier,damage){
   if(f.kind!=='energySpark')return esSpawnPrevious(owner,f,carrier,damage);
@@ -2271,12 +2271,15 @@ updateNewFriendship=function(e,dt){
   if(e.phase==='charge'){
     const m=e.mover&&state.units.includes(e.mover)?e.mover:null;if(m){e.x=m.x;e.y=m.y;}
     if(e.t<C.charge)return true;
+    e.phase='blast';e.t=C.gap;e.pulses=0;
+  }
+  if(e.pulses<C.hits&&e.t>=C.gap){
+    e.pulses++;e.t=0;
     for(const en of v19Living())if(enemyGap(en,e,e)<=C.radius)damageEnemy(en,e.damage,true,{owner:e.owner,charge:.6,hit:{x:e.x,y:e.y,radius:C.radius}});
     ring(e.x,e.y,e.color,C.radius,.5);burst(e.x,e.y,'#ffffff',22,420);burst(e.x,e.y,e.color,22,360);
-    state.shake=Math.max(state.shake||0,10);tone(90,.5,'sawtooth',.06,0,40);tone(1400,.25,'square',.02,0,300);
-    e.phase='blast';e.t=0;return true;
+    state.shake=Math.max(state.shake||0,e.pulses===1?10:6);tone(90,.5,'sawtooth',.06,0,40);tone(1400,.25,'square',.02,0,300);
   }
-  return e.t<C.blast;
+  return e.pulses<C.hits||e.t<C.blast;
 };
 const esDrawPrevious=drawNewFriendship;
 drawNewFriendship=function(e){
@@ -2502,7 +2505,7 @@ const RAIJIN_DRUM={powerStep:.02,wallRadius:150,baseRadius:140,grow:50,maxRadius
 const FUJIN_WINDMILL={trigger:50,add:150, // add：12/09 ユーザー指定で300→150
   unit:11,radius:220,maxHits:3,homing:12,homingMult:.35};
 // 風神＆雷神のショットスキル：停止後、画面全体に電撃を3回（威力420・感電属性）
-const FUJIN_STORM={power:420,strikes:3,gap:.08,flash:.22,bolts:7}; // 12/09 ユーザー指定：素早く3回・キャラカラー・軽く
+const FUJIN_STORM={power:420,strikes:3,gap:.05,flash:.22,bolts:7}; // 12/09 ユーザー指定：素早く3回・キャラカラー・軽く
 const V26E_KINDS=['raijinDrum','fujinWindmill','fujinStorm'];
 NEW_COMBOS.push(...V26E_KINDS);
 ELECTRIC_KINDS.add('raijinDrum');ELECTRIC_KINDS.add('fujinStorm');

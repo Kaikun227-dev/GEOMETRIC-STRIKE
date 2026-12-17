@@ -392,9 +392,11 @@
   function powerAreaValue(area){const wave=state.waves[state.wave];return area.multiplier??wave.powerAreaMultiplier??state.stage.powerAreaMultiplier??4;}
   function powerAreaMultiplier(unit){if(!unit)return 1;const a=(state.waves[state.wave].gimmicks?.powerAreas||[]).find(a=>unit.x>=a.x&&unit.x<=a.x+a.w&&unit.y>=a.y&&unit.y<=a.y+a.h);return a?powerAreaValue(a):1;}
   // 触れた味方の数に応じて手番キャラの攻撃力アップ：0人=1倍、1人=4倍、2人=8倍、3人以上=30倍
+  // touchPower に倍率の配列（[1人,2人,3人]）を渡すとその倍率を使う（第22層＝[3,9,27]）
   const TOUCH_POWER_TABLE=[1,4,8,30];
   function touchPowerActive(){return !!(state.waves[state.wave].touchPower??state.stage.touchPower);}
-  function touchPowerMultiplier(owner=state.units[state.activeUnit]){return touchPowerActive()&&owner?.id===state.units[state.activeUnit]?.id?TOUCH_POWER_TABLE[Math.min(TOUCH_POWER_TABLE.length-1,state.touchedAllies?.size||0)]:1;}
+  function touchPowerTable(){const v=state.waves[state.wave].touchPower??state.stage.touchPower;return Array.isArray(v)?[1,...v]:TOUCH_POWER_TABLE;}
+  function touchPowerMultiplier(owner=state.units[state.activeUnit]){const table=touchPowerTable();return touchPowerActive()&&owner?.id===state.units[state.activeUnit]?.id?table[Math.min(table.length-1,state.touchedAllies?.size||0)]:1;}
   function powerSwitchMultiplier(){return state.powerSwitchActive?(state.waves[state.wave].switchMultiplier??state.stage.switchMultiplier??1):1;}
   function inPowerArea(unit) {
     if(!unit)return false;
@@ -468,7 +470,7 @@
       amount*=powerUpWallMultiplier(owner);
       owner.powerUpWalls.clear();
     }
-    const resolvedDamage=shared?Math.max(0,Math.round(amount)):Math.round(amount*(friendship?1:enemyTouchMultiplier(owner))*powerAuraMultiplier(owner)*killer.mult*powerAreaMultiplier(owner)*(friendship?1:touchPowerMultiplier(owner))*(state.swordBoost||1)*(friendship?powerSwitchMultiplier():1)*(weak?(options.weakBonusOnly?multiplier-1:multiplier):1)*(enemy.defenseMultiplier||1)*(enemy.switchArmor&&!state.powerSwitchActive?enemy.switchArmor:1)*(options.laserGenerator?1:enemyRestrictionMultiplier(enemy,owner,friendship))*(friendship?1:enemy.armor??1));
+    const resolvedDamage=shared?Math.max(0,Math.round(amount)):Math.round(amount*(friendship?1:enemyTouchMultiplier(owner))*powerAuraMultiplier(owner)*killer.mult*powerAreaMultiplier(owner)*(friendship?1:touchPowerMultiplier(owner))*(friendship?1:countBoostMultiplier(owner))*(state.swordBoost||1)*(friendship?powerSwitchMultiplier():1)*(weak?(options.weakBonusOnly?multiplier-1:multiplier):1)*(enemy.defenseMultiplier||1)*(enemy.switchArmor&&!state.powerSwitchActive?enemy.switchArmor:1)*(options.laserGenerator?1:enemyRestrictionMultiplier(enemy,owner,friendship))*(friendship?1:enemy.armor??1));
     const preLinkDamage = !options.poisonTick && !options.linkShared && resolvedDamage > 0 && resolvedDamage <= enemy.hardenThreshold ? 1 : resolvedDamage;
     const linked = !options.poisonTick&&!options.linkShared&&!options.sharedFrom ? damageLinkTargets(enemy) : [];
     const damage = linked.length>1 ? Math.floor(preLinkDamage/linked.length)+(preLinkDamage%linked.length) : preLinkDamage;

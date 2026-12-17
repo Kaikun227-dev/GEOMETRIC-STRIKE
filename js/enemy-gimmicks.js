@@ -72,10 +72,18 @@ function applyEnemyEffect(effect,source){
     for(const e of selectEffectTargets(effect.targets)){e.cannotRevive=true;if(!e.alive)continue;e.alive=false;e.hp=0;e.retreated=true;floatingText(e.x,e.y-45,'撤退','#7c92a8',17);ring(e.x,e.y,'#8da6c3',95,.6);resolveEnemyDefeat(e);}return;
   }
   if(effect.type==='reveal'){
-    for(const e of selectEffectTargets(effect.targets)){e.transparent=false;e.startTransparent=false;e.stealthManaged=false;allowSpawnExit(e);}return;
+    for(const e of selectEffectTargets(effect.targets)){e.transparent=false;e.startTransparent=false;e.stealthManaged=false;delete e.transparentExpiresAt;allowSpawnExit(e);}return;
   }
-  // keep：次のターン開始時に解除しない透明化（HP共有敵が毎ターンかけ直す。reveal で解除）
-  if(effect.type==='transparent'){for(const e of effect.targets?selectEffectTargets(effect.targets):[source]){if(!e.alive)continue;e.transparent=true;if(effect.keep)e.stealthManaged=true;}return;}
+  // keep：ターン経過では解除しない透明化。durationTurns 指定時は期限まで持続する。
+  if(effect.type==='transparent'){
+    for(const e of effect.targets?selectEffectTargets(effect.targets):[source]){
+      if(!e.alive)continue;e.transparent=true;
+      if(effect.durationTurns!==undefined){
+        e.stealthManaged=true;
+        e.transparentExpiresAt=Math.max(e.transparentExpiresAt||0,state.turn+effect.durationTurns+1);
+      }else if(effect.keep)e.stealthManaged=true;
+    }return;
+  }
   if(effect.type==='counterShot'){
     const target=state.units[state.activeUnit];
     ring(source.x,source.y,'#d96f6b',120,.4);burst(source.x,source.y,'#d96f6b',12,125);
@@ -113,7 +121,8 @@ function applyEnemyEffect(effect,source){
       // 防御ダウンと防御アップは別々に持つ。後からかかった方で上書きする（等倍を挟まず、アップ中の敵もそのままダウンへ切り替わる）。
       const down=e.defDown??Math.max(1,e.defenseMultiplier||1);
       e.defUp=1;e.defDown=Math.max(down,effect.multiplier??2);
-      e.defenseMultiplier=e.defDown;if(effect.durationTurns)e.defenseExpiresAt=Math.max(e.defenseExpiresAt||0,state.turn+effect.durationTurns+1);
+      // thisTurn：そのターンの間だけ（第26層のバルーンのドクロ。次の手番の開始時に解除）
+      e.defenseMultiplier=e.defDown;if(effect.durationTurns||effect.thisTurn)e.defenseExpiresAt=Math.max(e.defenseExpiresAt||0,state.turn+(effect.thisTurn?0:effect.durationTurns)+1);
       if(e.alive){ring(e.x,e.y,'#9265b3',e.r+28,.6);floatingText(e.x,e.y-e.r-32,'DEF DOWN ×'+(effect.multiplier??2),'#8863ad',13);}
     }else if(effect.type==='defenseUp'){
       // 防御アップも同様：かかっている防御ダウンを外し、そのままアップへ切り替える。
@@ -232,7 +241,7 @@ function moveEnemy(enemy,attack){
   ring(enemy.x,enemy.y,'#7f8a97',enemy.r+30,.6);
 }
 function stageGimmickNamesRaw(stage){
-  const names=new Set(),map={powerUpWalls:'パワーアップウォール',throughWalls:'スルーウォール',damageLines:'ダメージライン',mines:'地雷',photons:'エナジーフォトン',gravity:'重力バリア',blocks:'ブロック',walls:'ダメージウォール',warps:'ワープ',boosts:'加速パネル',winds:'ウィンド',powerAreas:'パワーエリア',hearts:'ハートパネル',slowWalls:'減速壁',slowFloors:'減速床',swords:'剣パネル',powerSwitches:'パワースイッチ',typePanels:'撃種変化パネル',transPanels:'透明パネル',containers:'フォトンコンテナ',barriers:'結界',typeBoosts:'撃種加速パネル',launchers:'ランチャーパネル',poisonFog:'ウィンド',sparkWalls:'スパークウォール',sparkContainers:'スパークコンテナ'}; // poisonFog（敵の攻撃・毒霧）はギミック上ウィンド扱い
+  const names=new Set(),map={powerUpWalls:'パワーアップウォール',throughWalls:'スルーウォール',damageLines:'ダメージライン',mines:'地雷',photons:'エナジーフォトン',gravity:'重力バリア',blocks:'ブロック',walls:'ダメージウォール',warps:'ワープ',boosts:'加速パネル',winds:'ウィンド',powerAreas:'パワーエリア',hearts:'ハートパネル',slowWalls:'減速壁',slowFloors:'減速床',swords:'剣パネル',powerSwitches:'パワースイッチ',typePanels:'撃種変化パネル',transPanels:'透明パネル',containers:'フォトンコンテナ',barriers:'結界',typeBoosts:'撃種加速パネル',launchers:'ランチャーパネル',poisonFog:'ウィンド',sparkWalls:'スパークウォール',sparkContainers:'スパークコンテナ',vectorWalls:'ベクトルウォール'}; // poisonFog（敵の攻撃・毒霧）はギミック上ウィンド扱い
   const addEffect=e=>{if(e.type==='transparent')names.add('透明化');if(e.type==='heartPanel')names.add('ハートパネル');if(e.type==='revive')names.add('蘇生');if(e.type==='photons')names.add('エナジーフォトン');if(e.type==='defenseDown')names.add('防御ダウン（'+(e.multiplier??2)+'倍）');if(e.type==='defenseUp')names.add('防御アップ（'+(e.multiplier??2)+'倍）');if(e.type==='grantWeak'){names.add('弱点付与');if(e.internal)names.add('内部弱点');}if(e.type==='moveWeak')names.add('弱点移動');};
   for(const wave of stage.waves){
     if(stage.underwater)names.add('水中');
@@ -243,7 +252,9 @@ function stageGimmickNamesRaw(stage){
     if(wave.cube??stage.cube)names.add('キューブ状態');if(wave.touchPower??stage.touchPower)names.add('触れた味方の数に応じて攻撃力アップ');
     if(wave.laserMultipliers||stage.laserMultipliers)names.add('レーザージェネレーター');
     if(wave.powerChangeMultipliers||stage.powerChangeMultipliers)names.add('パワーチェンジウォール'); // パワーチェンジウォール（v31・第20層・青文字）
+    if(wave.countBoost||stage.countBoost)names.add('カウントブーストウォール'); // カウントブーストウォール（v41・第25層・青文字）
     if(wave.slowPower??stage.slowPower)names.add('スピードが下がるにつれて攻撃力アップ');
+    if(wave.allyTypeChange??stage.allyTypeChange)names.add('味方に触れると撃種が変化'); // 味方に触れると撃種が変化（v44・第28層・青文字）
     if(wave.noWeakPoints??stage.noWeakPoints)names.add('全敵弱点なし');if(wave.switchMultiplier||stage.switchMultiplier)names.add('パワースイッチ（'+(wave.switchMultiplier??stage.switchMultiplier)+'倍）');
     for(const [key,value] of Object.entries(wave.gimmicks||{}))if(value?.length&&map[key])names.add(map[key]);
     if(wave.crossSkulls?.length){names.add('クロスドクロ');for(const g of wave.crossSkulls)g.effects.forEach(addEffect);}
@@ -273,9 +284,9 @@ function stageGimmickNamesRaw(stage){
 const GIMMICK_TONE_RED=['ダメージウォール','重力バリア','地雷','ウィンド','減速壁','ダメージライン','フレアピラー','減速床','反射制限','貫通制限'];
 const GIMMICK_DEFAULT_RED_ORDER=['ダメージウォール','重力バリア','ワープ','地雷','ウィンド','ブロック','減速壁','ダメージライン','フレアピラー','減速床','反射制限','貫通制限'];
 const GIMMICK_TONE_GREEN=['直殴り倍率アップ','弱点倍率アップ','フォトン倍率アップ','防御ダウン'];
-const GIMMICK_TONE_BLUE=['パワーチェンジウォール','ビジョンベース','スパークウォール','スパークコンテナ','防御アップ','撃種加速パネル','透明パネル','フォトンコンテナ','剣持ち敵','エナジーフォトン','パワーエリア','パワースイッチ','剣パネル','結界','HP共有','レーザージェネレーター','キューブ状態','触れた味方の数に応じて攻撃力アップ','スピードが下がるにつれて攻撃力アップ'];
+const GIMMICK_TONE_BLUE=['カウントブーストウォール','パワーチェンジウォール','ビジョンベース','スパークウォール','スパークコンテナ','防御アップ','撃種加速パネル','透明パネル','フォトンコンテナ','剣持ち敵','エナジーフォトン','パワーエリア','パワースイッチ','剣パネル','結界','HP共有','レーザージェネレーター','キューブ状態','触れた味方の数に応じて攻撃力アップ','スピードが下がるにつれて攻撃力アップ','味方に触れると撃種が変化'];
 // ディープ第7層のブロックは v19 調整（ユーザー指定）で青文字に。
-const GIMMICK_RED_BLOCK_STAGES=['3-5','6-2','8-5','10-1','10-6','6-EX','11','13','20']; // '11'・'13'・'20'＝ディープ第11・13・20層
+const GIMMICK_RED_BLOCK_STAGES=['3-5','6-2','8-5','10-1','10-6','6-EX','11','13','20','24','26']; // '11'・'13'・'20'・'24'・'26'＝ディープ第11・13・20・24・26層
 // ワープは原則として赤（危険）。対策が不要な 3-2・8-2 だけ青（強化）で表示する。
 const GIMMICK_BLUE_WARP_STAGES=['3-2','8-2','10-EX'];
 function gimmickTone(name,stage){
