@@ -4,7 +4,7 @@
   // ---------------------------------------------------------------------------
   // SCREENS: title / formation / stage select / battle
   // ---------------------------------------------------------------------------
-  const SCREEN_NAMES = ['title', 'mycharacters', 'gacha', 'chipforge', 'medal', 'missions', 'category', 'formation', 'stage', 'battle', 'maker'];
+  const SCREEN_NAMES = ['title', 'mycharacters', 'gacha', 'chipforge', 'medal', 'missions', 'rewards', 'category', 'formation', 'stage', 'battle', 'maker'];
 
   // ステージメーカーのテストプレイ中だけ使うチーム（maker.js）。テスト開始時に本来のチームをここへ退避し、戦闘画面を出る時に戻す。
   let makerSavedTeam = null;
@@ -20,13 +20,14 @@
     if (name === 'chipforge') renderChipForge();
     if (name === 'medal') renderMedalExchange();
     if (name === 'missions') renderMissions();
+    if (name === 'rewards') renderRewards();
     if (name === 'formation') renderFormationMissionBadge();
     if (name === 'category') renderCategorySelect();
     if (name === 'formation') renderFormation();
     if (name === 'stage') renderStageSelect();
     if (name === 'battle') resize();
     if (options.focus !== false) {
-      const target = { mycharacters: $('mycharacters-heading'), gacha: $('gacha-heading'), chipforge: $('chipforge-heading'), medal: $('medal-heading'), missions: $('missions-heading'), title: $('title-start'), category: $('category-heading'), formation: $('formation-heading'), stage: $('stage-heading'), battle: canvas, maker: $('maker-heading') }[name];
+      const target = { mycharacters: $('mycharacters-heading'), gacha: $('gacha-heading'), chipforge: $('chipforge-heading'), medal: $('medal-heading'), missions: $('missions-heading'), rewards: $('rewards-heading'), title: $('title-start'), category: $('category-heading'), formation: $('formation-heading'), stage: $('stage-heading'), battle: canvas, maker: $('maker-heading') }[name];
       if (target) target.focus({ preventScroll: true });
     }
     if (options.scroll !== false) window.scrollTo(0, 0);
@@ -112,8 +113,8 @@
   }
   // 入手方法のバッジ：GACHA（青）／ CHIP（緑・v34）／ MEDAL（紫・v34）
   const sourceBadgeHTML=id=>isGachaCharacter(id)?'<b class="gacha-badge">GACHA</b>':isChipExchangeCharacter(id)?'<b class="gacha-badge chip-badge">CHIP</b>':isMedalExchangeCharacter(id)?'<b class="gacha-badge medal-badge">MEDAL</b>':'';
-  // 編成画面の「ミッション」ボタン：受け取れる報酬の件数を表示（v34）
-  function renderFormationMissionBadge(){const n=pendingMissionCount(),b=$('formation-missions');if(b)b.textContent='ミッション'+(n?'（'+n+'）':'');}
+  // 編成画面の「ミッション」「受け取り・コード」ボタン：受け取れる報酬の件数を表示（v34・v46）
+  function renderFormationMissionBadge(){const n=pendingMissionCount(),b=$('formation-missions');if(b)b.textContent='ミッション'+(n?'（'+n+'）':'');const r=pendingRewardCount(),rb=$('formation-rewards');if(rb)rb.textContent='受け取り・コード'+(r?'（'+r+'）':'');}
   const baseAbilityId=id=>Object.keys(SUPER_ANTI).find(base=>SUPER_ANTI[base]===id)||id.replace(/(EL|M|L)$/,suffix=>ABILITIES[id.slice(0,-suffix.length)]?'':suffix);
   const filterAbilityName=id=>SUPER_ANTI[id]?ABILITIES[id][0]+'/'+ABILITIES[SUPER_ANTI[id]][0]:[ABILITIES[id][0],...['M','L','EL'].filter(rank=>ABILITIES[id+rank])].join('/');
   const abilityIds=[...new Set(CHARACTERS.flatMap(c=>c.abilities).map(baseAbilityId))];

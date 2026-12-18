@@ -23,6 +23,7 @@
   <script src="js/gacha.js" defer></script>
   <script src="js/progression.js" defer></script>
   <script src="js/missions.js" defer></script>
+  <script src="js/rewards.js" defer></script>
   <script src="js/chip-forge.js" defer></script>
   <script src="js/battle.js" defer></script>
   <script src="js/attacks.js" defer></script>
@@ -110,9 +111,14 @@
       <div id="missions-wallet" class="gacha-wallet"></div>
       <p id="missions-status" class="gacha-status" role="status"></p><div id="missions-body"></div>
     </section>
+    <section class="screen" id="screen-rewards" aria-labelledby="rewards-heading" hidden>
+      <div class="screen-head"><div><p class="eyebrow">REWARDS &amp; CODES</p><h2 id="rewards-heading" tabindex="-1">受け取り・コード</h2><p class="screen-sub">アップデートなどで配布された報酬の受け取りと、コードの入力ができます。受け取りは各1回、コードも各コード1回のみ使用できます。</p></div><button id="rewards-back" class="outline-button" type="button">戻る</button></div>
+      <div id="rewards-wallet" class="gacha-wallet"></div>
+      <p id="rewards-status" class="gacha-status" role="status"></p><div id="rewards-body"></div>
+    </section>
     <section class="screen formation-screen" id="screen-formation" data-screen="formation" aria-labelledby="formation-heading" hidden>
       <div class="screen-head">
-        <div><p class="eyebrow"><span class="tiny-line"></span> FORMATION</p><h2 id="formation-heading" tabindex="-1">編成</h2><span class="formation-links"><button id="formation-mycharacters" class="outline-button" type="button">マイキャラを編集</button><button id="formation-gacha" class="outline-button" type="button">ガチャ</button><button id="formation-chipforge" class="outline-button" type="button">チップ生成</button><button id="formation-medal" class="outline-button" type="button">メダル交換</button><button id="formation-missions" class="outline-button" type="button">ミッション</button></span><p class="screen-sub">最大4体まで選べます。出番は左のキャラから順に回ります。編成を空にもできますが、1体以上いないと決定できません。</p></div>
+        <div><p class="eyebrow"><span class="tiny-line"></span> FORMATION</p><h2 id="formation-heading" tabindex="-1">編成</h2><span class="formation-links"><button id="formation-mycharacters" class="outline-button" type="button">マイキャラを編集</button><button id="formation-gacha" class="outline-button" type="button">ガチャ</button><button id="formation-chipforge" class="outline-button" type="button">チップ生成</button><button id="formation-medal" class="outline-button" type="button">メダル交換</button><button id="formation-missions" class="outline-button" type="button">ミッション</button><button id="formation-rewards" class="outline-button" type="button">受け取り・コード</button></span><p class="screen-sub">最大4体まで選べます。出番は左のキャラから順に回ります。編成を空にもできますが、1体以上いないと決定できません。</p></div>
         <div class="team-total"><span>チームHP</span><strong id="formation-hp">12,000</strong></div>
       </div>
       <div class="formation-layout">

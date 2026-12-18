@@ -8,18 +8,18 @@
 // 設定・保存
 // ---------------------------------------------------------------------------
 // ガチャ・ストーンの保存（v18）。チップ・クリア記録と同じセーブに入れ、報酬の二重取りや部分保存を防ぐ。
-// ガチャ産キャラ：ここに id を足すだけで排出対象・ピックアップ候補・編成の並び（通常の次）に反映され、キャラ枠12%を等分する。
+// ガチャ産キャラ：ここに id を足すだけで排出対象・ピックアップ候補・編成の並び（通常の次）に反映され、キャラ枠24%を等分する。
 const GACHA_CHARACTER_IDS=['courser','himiko','yakumo','masamune','basara','arsene','arca','eru','renaissance','jugem','schrodinger','maxwell','chihaya','babylon','solomon','mebius','kirinji','pandora','excalibur','lucifer','kanon','benzaiten','gabriel','nostradamus','holmes','onyankopon','satori','gilty','gekirin','mose','ebisu','carmilla','robin','shinnou','jack','tsukumo']; // v26c：バサラ〜マクスウェルを追加。v33：キリンジ〜ノストラダムスを追加。v34：アムネディア・不可思議をメダル交換へ移し、その枠に卑弥呼・ルネサンスを追加。v35（12/14 ユーザー指定）：クロノス〜シタデルの12体を通常キャラに降格（ガチャから除外）。v35b：メラン＆コリンをメダル交換へ移し、その枠にソロモン。シャーロック・ホームズ・オニャンコポンを追加。v38：サトリ・ギルティ・ゲキリン・モーセ・えびす・カーミラを追加。v45：ロビンフッド・神農・ジャックザリッパー・ツクモを追加
 const GACHA_COST=5;                 // 1回あたりのストーン（10回で50）
 const GACHA_PITY=50;                // 50回ごとにピックアップ（なければ全ガチャキャラ）から1体確定
 const GACHA_PICKUP_MAX=4;
-const GACHA_PICKUP_WEIGHT=3;        // キャラ枠12%の中で、ピックアップ1体はそれ以外の3倍出やすい
+const GACHA_PICKUP_WEIGHT=3;        // キャラ枠24%の中で、ピックアップ1体はそれ以外の3倍出やすい
 const GACHA_TABLE=[
- {kind:'shard',label:'チップの欠片',rate:.50},
+ {kind:'shard',label:'チップの欠片',rate:.38},
  {kind:'chip0',label:'各種チップ（等級）',rate:.20,tier:0},
  {kind:'chip1',label:'各種チップ（M）',rate:.12,tier:1},
  {kind:'chip2',label:'各種チップ（L）',rate:.06,tier:2},
- {kind:'character',label:'各種キャラ',rate:.12}
+ {kind:'character',label:'各種キャラ',rate:.24}
 ];
 const CHIP_SHARD_RANGE=[3,8];       // チップの欠片1回分の個数（均等）
 const GACHA_DUPLICATE_SHARDS=50;    // 入手済みのキャラが出たら、チップの欠片この個数に変換

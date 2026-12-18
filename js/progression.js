@@ -7,7 +7,7 @@ const savedClears = chipSave.progress?.cleared;
 const savedPhiloBonus = chipSave.progress?.specialWeakL === true;
 const savedSpecialBonus = chipSave.progress?.specialFriendL === true;
 const savedSoulBonus = chipSave.progress?.specialSoulL === true;
-chipSave.progress = {cleared: Array.isArray(savedClears) ? [...new Set(savedClears.filter(id => STAGE_BY_ID[id]))] : [], specialFriendL:savedSpecialBonus,specialWeakL:savedPhiloBonus,specialSoulL:savedSoulBonus, missions:chipSave.progress?.missions}; // missions：js/missions.js で整える（v34）
+chipSave.progress = {cleared: Array.isArray(savedClears) ? [...new Set(savedClears.filter(id => STAGE_BY_ID[id]))] : [], specialFriendL:savedSpecialBonus,specialWeakL:savedPhiloBonus,specialSoulL:savedSoulBonus, missions:chipSave.progress?.missions, rewards:chipSave.progress?.rewards}; // missions・rewards（受け取り・コード。v46）：js/missions.js で整える（v34）
 function isStageCleared(id) { return chipSave.progress.cleared.includes(id); }
 function chapterStages(chapter) { return STAGES.filter(s => !s.category && s.id.split('-')[0] === String(chapter) && !s.id.endsWith('-EX')); }
 function chapterClearCount(chapter) { return chapterStages(chapter).filter(s => isStageCleared(s.id)).length; }
