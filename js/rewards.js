@@ -13,7 +13,7 @@ const REWARD_GIFTS=[
  {id:'gachaRateApology',text:'ガチャの排出率の修正によるお詫び',reward:{stones:50}}
 ];
 const REWARD_CODES={
- STRIKEGIHT:{reward:{stones:100}},
+ STRIKEGIFT:{reward:{stones:100}},
  GATYASTONE:{reward:{stones:50}},
  CHIP:{reward:{shards:500}},
  MEDAL:{reward:{medals:5}}
