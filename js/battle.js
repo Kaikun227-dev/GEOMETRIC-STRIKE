@@ -145,6 +145,7 @@
       skillShot: false, aiming: null, keyboardAngle: -Math.PI / 2, keyboardPower: 0.8,
       keyboardAimUntil: 0, phaseTimer: 0, attackQueue: [], friendship: new Set(),
       particles: [], rings: [], floats: [], beams: [], trail: [], effects: [], attackLog: [], shake: 0,
+      powerFields: [], tsukumoClones: [],
       unitStopped: false, moveTime: 0, friendshipCleanupTimer: null,
       notice: { title: 'WAVE 01', sub: currentStage.waves[0].name, remaining: 2.1, max: 2.1 },
       comboTime: 0, intro: true, skillFlash: 0,

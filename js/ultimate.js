@@ -110,7 +110,7 @@ const ULTIMATE_CHARACTERS={
     support:{name:'終焉の還元',text:'弱点に触れる度にHPを200回復する'}},
   // v45：ツクモ（ガチャ）。スキル内容はユーザー指定、スキル名は Claude の仮決め
   tsukumo:{
-    shot:{name:'百鬼の写し身',text:'最初に敵に触れた時、その位置に分身をセットする。分身に触れると、ツクモの友情コンボが分身の位置から発動する（1ターン継続）'},
+    shot:{name:'百鬼の写し身',text:'最初に敵に触れた時、その位置に分身をセットする。分身に触れると、ツクモの友情コンボが分身の位置から発動する（2ターン継続）'},
     support:{name:'九十九の加護',text:'撃種が反射のキャラの与えるダメージが20%アップする'}},
 };
 const ULTIMATE_MEBIUS={atk:1.2}; // ショットスキルの剣は simulation.js のステージアイテム「剣」と同じ効果（そのキャラの次の手番が終わるまで）
@@ -320,8 +320,8 @@ function ultimateOnStop(unit){
   if(ultimateSkillOn(unit,'scarlet')&&typeof spawnScarletBlaze==='function')spawnScarletBlaze(unit); // スカーレットのショットスキル（v37）：レーザー砲（v38 で炎の要素を除去）
   if(ultimateSkillOn(unit,'nostradamus')&&typeof recallNostraStars==='function')recallNostraStars(unit); // ノストラダムスのショットスキル（v33）：刺さった星弾の回収 // 風神＆雷神のショットスキル（v26e）：全画面電撃3回
   if(ultimateSkillOn(unit,'mysterious'))giveUltimateBarrier(unit,ULTIMATE_INFINITY.barrier,'#7b5ce6'); // 不可思議のショットスキル（v26 無量大数 → v34 不可思議へ移動）
-  if(ultimateSkillOn(unit,'alpha'))addPowerField(unit.x,unit.y,FRIEND_FIELD.radius,unit.color,state.turn+ULTIMATE_ALPHA.fieldTurns,'alpha','friend'); // アルファのショットスキル（v39）：友情フィールド3ターン
-  if(ultimateSkillOn(unit,'neo'))addPowerField(unit.x,unit.y,POWER_FIELD.radius,'#5aa0e8',state.turn+ULTIMATE_NEO.fieldTurns,'neo'); // v39：3ターン継続（ULTIMATE_NEO.fieldTurns）
+  if(ultimateSkillOn(unit,'alpha'))addPowerField(unit.x,unit.y,FRIEND_FIELD.radius,unit.color,state.turn+ULTIMATE_ALPHA.fieldTurns,'alpha','friend',true); // アルファのショットスキル（v39）：友情フィールド3ターン
+  if(ultimateSkillOn(unit,'neo'))addPowerField(unit.x,unit.y,POWER_FIELD.radius,'#5aa0e8',state.turn+ULTIMATE_NEO.fieldTurns,'neo','power',true); // v39：3ターン継続（ULTIMATE_NEO.fieldTurns）
   if(ultimateSkillOn(unit,'philosophia')){
     const targets=state.enemies.filter(e=>e.alive&&!e.transparent&&e.poisonTurns>0);
     if(targets.length){
@@ -383,9 +383,9 @@ const ultimateSupportBubbly=u=>!!(u&&state&&supportTarget(u)&&supportActive('mas
 
 // パワーフィールド（友情コンボ・ネオのショットスキル）。untilTurn のターンが終わるまで残る。
 // 友情フィールド（v26r）も同じ配列に kind:'friend' で入れる（描画・ターン管理は共通、効果の判定だけ別）。
-function addPowerField(x,y,radius,color,untilTurn,source,kind='power'){
+function addPowerField(x,y,radius,color,untilTurn,source,kind='power',persistent=false){
   state.powerFields??=[];
-  state.powerFields.push({x,y,r:radius,color,untilTurn,source,kind,born:state.clock});
+  state.powerFields.push({x,y,r:radius,color,untilTurn,source,kind,persistent,born:state.clock});
   ring(x,y,color,radius,.6);floatingText(x,y-radius*.35,kind==='friend'?'FRIEND FIELD':'POWER FIELD',color,14);
 }
 const inFieldOf=(unit,kind)=>!!unit&&(state.powerFields||[]).some(f=>(f.kind||'power')===kind&&Math.hypot(unit.x-f.x,unit.y-f.y)<=f.r+unit.r*.5);

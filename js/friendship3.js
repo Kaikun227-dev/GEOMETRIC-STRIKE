@@ -712,10 +712,10 @@ drawNewFriendship=function(e){
 // (14) v45：ツクモのショットスキル「分身」（12/17）
 // ===========================================================================
 // ultimate.js の ultimateEnemyTouch から setTsukumoClone（ツクモのショットで最初に敵に触れた時、その位置に分身をセット）。
-// 分身は1ターン継続（セットしたターンと次のターン。ultimateNextTurn で untilTurn を過ぎたら消える。エリアが変わると消える）。
+// 分身は2ターン継続（セットしたターンと次のターン。ultimateNextTurn で untilTurn を過ぎたら消える。エリアを跨いでも消えない）。
 // 手番キャラが分身に触れると、ツクモの友情コンボ（主・副）が分身の位置から発動する（各分身1ショット1回。触れた時に重なっていたキャラは一度離れてから）。
 // コピーは通常どおり「触れた手番キャラの主友情」を分身の位置から撃つ。
-const TSUKUMO_CLONE={r:27,turns:1};
+const TSUKUMO_CLONE={r:27,turns:2};
 function setTsukumoClone(unit){
   state.tsukumoClones??=[];
   state.tsukumoClones.push({owner:unit,x:unit.x,y:unit.y,r:TSUKUMO_CLONE.r,untilTurn:state.turn+TSUKUMO_CLONE.turns,usedTurn:null,inside:new Set([unit.id]),born:state.clock,flash:-9});

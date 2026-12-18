@@ -28,6 +28,7 @@
     cannonContainers: ['キャノンコンテナ', '#7a5bb0', { r: 33 }, '砲'],
     typeBoosts: ['撃種加速パネル', '#c0504a', { r: 26, color: 'red' }, '速'],
     launchers: ['ランチャーパネル', '#d564c4', { r: 27 }, '発'],
+    visionBases: ['ビジョンベース', '#3d8fe8', { r: 30 }, 'ビジョン'],
   };
   // 敵の攻撃のうち ENEMY_ATTACKS に定義のないもの（メーカー用の初期値）
   const extraAttacks = { flarePillar: { name: 'フレアピラー', defaults: { count: 4, radius: 125, flareDamage: 1500, pillarCount: 1 } }, rampage: { name: 'ランページ', defaults: { count: 10, width: 96 } }, poisonFog: { name: '毒霧', defaults: { radius: 900, force: 420, poisonDamage: 1500 } } };
@@ -120,7 +121,12 @@
         if (p.gravity || p.type === 'winds') {
           svg('circle', { cx: p.x, cy: p.y, r: p.gravity || p.radius, fill: 'none', stroke: '#729caf', 'stroke-width': 2, 'stroke-dasharray': '6 4', 'pointer-events': 'none' }, group);
         }
-        if (isRect(p) || ['boosts', 'swords', 'hearts', 'powerSwitches', 'typePanels', 'transPanels', 'containers', 'cannonContainers', 'typeBoosts', 'launchers'].includes(p.type)) {
+        if (p.type === 'visionBases') {
+          svg('circle', { cx: p.x, cy: p.y, r: r + 4, fill: '#9ba5ae', 'fill-opacity': .9, stroke: '#4f5660', 'stroke-width': 2 }, group);
+          svg('circle', { cx: p.x, cy: p.y, r, fill: '#dceaf5', stroke: '#6a727b', 'stroke-width': 2 }, group);
+          svg('circle', { cx: p.x, cy: p.y, r: r * .48, fill: '#7e8791', stroke: '#454b52', 'stroke-width': 2 }, group);
+          svg('circle', { cx: p.x, cy: p.y, r: r * .18, fill: '#20242a' }, group);
+        } else if (isRect(p) || ['boosts', 'swords', 'hearts', 'powerSwitches', 'typePanels', 'transPanels', 'containers', 'cannonContainers', 'typeBoosts', 'launchers'].includes(p.type)) {
           const w = p.w ?? r * 2;
           const h = p.h ?? r * 2;
           svg('rect', { x: p.x - w / 2, y: p.y - h / 2, width: w, height: h, rx: 4, 'fill-opacity': p.type === 'powerAreas' ? .32 : 1 }, group);
@@ -640,6 +646,7 @@
       ['allyTouchMultiplier', '味方に触れると攻撃力アップ（倍率・1で無効）', 1],
       ['enemyTouchMultiplier', '敵に触れる度に攻撃力アップ（1体ごとの加算・0で無効）', 0],
       ['cannonMultiplier', 'キャノンコンテナ倍率', 2],
+      ['visionMultiplier', 'ビジョンベース倍率', 1],
     ];
     for (const [key, label, fallback] of numbers) {
       const value = { value: rules[key] ?? settings[key] ?? fallback };

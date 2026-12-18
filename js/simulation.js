@@ -29,7 +29,9 @@ function touchPowerUpWalls(unit,sides){
   });
 }
   function setupArea(){
-    state.damageLinks=new Set();state.flarePillars=[];state.flareBursts=[];state.powerFields=[];state.tsukumoClones=[];
+    state.damageLinks=new Set();state.flarePillars=[];state.flareBursts=[];
+    state.powerFields=(state.powerFields||[]).filter(f=>!!f.persistent);
+    state.tsukumoClones??=[];
     for(const u of state.units){u.barrierHp=hasAbility(u,'barrierM')?5000:hasAbility(u,'barrier')?2000:(u.chipBarrier||0);u.weakAttack=0;u.lineStacks=0;u.superWallAttack=0;u.superUsed=new Set();}
     const g=state.waves[state.wave].gimmicks||{};
     state.heartPanels=(g.hearts||[]).map((p,i)=>({...p,id:p.id||'heart-'+i}));

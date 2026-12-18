@@ -423,14 +423,14 @@
     {id:'shinnou',name:'SHENNONG',kana:'神農',shape:'shinnoLeaf',color:'#d9779a',replacementImage:'images/ball1/shin_ball.png',type:'貫通 / スピード',hp:4100,atk:1230,speed:425,
       friendship:{kind:'atkSpeedUp',power:0}},
     {id:'jack',name:'JACK THE RIPPER',kana:'ジャックザリッパー',shape:'jackKnife',color:'#c58a1e',replacementImage:'images/ball1/jack_ball.png',type:'貫通 / 砲撃',hp:4200,atk:1220,speed:325,
-      friendship:{kind:'drones',power:320,count:7}},
+      friendship:{kind:'homing',power:220,count:24}},
     {id:'tsukumo',name:'TSUKUMO',kana:'ツクモ',shape:'tsukumoUmbrella',color:'#7da83a',replacementImage:'images/ball1/tsukumo_ball.png',type:'反射 / 砲撃',hp:4300,atk:1240,speed:330,
       friendship:{kind:'copy',power:0}}
   ];
   // CHARACTERSと同じ順に並べる
   const SECONDARIES = {
     nova: { kind: 'splitShot', power: 100 },
-    axis: { kind:'wheel',power:350 },
+    axis: { kind:'wheel',power:420 },
     prism: { kind: 'trident', power: 360, radius: 255, maxHits: 3 },
     burst: {kind:'drones',power:320,count:3},
     galaxy: { kind: 'meteor', power: 320, count: 10 },
@@ -491,7 +491,7 @@
     phantom:{kind:'pierceHoming',power:210,count:12},
     tread:{kind:'eruption',power:480,radius:155},
     fizz:{kind:'bubblyGift',power:0},
-    chaser:{kind:'wheel',power:380},
+    chaser:{kind:'wheel',power:420},
     blossom:{kind:'sakuraBurst',power:390,radius:120},
     sonata:{kind:'cornerMissile',power:540,radius:250,maxHits:3},
     belladonna:{kind:'bubblyGift',power:0},
@@ -501,7 +501,7 @@
     geode:{kind:'splitShot',power:105,count:7},
     cadence:{kind:'bubblyGift',power:0},
     mantis:{kind:'poisonSpread',power:100,ways:16,volleys:2},
-    bastion:{kind:'wheel',power:380},
+    bastion:{kind:'wheel',power:420},
     fulgur:{kind:'shinePillar',power:999,radius:170,ticks:6},
     ionis:{kind:'pierceHoming',power:230,count:8},
     cirrus:{kind:'wayLaser',power:180,count:16},
@@ -609,10 +609,9 @@
     ebisu:{kind:'friendField',power:0,radius:210},
     carmilla:{kind:'blastHoming',power:300,count:2},
     alpha:{kind:'fellowDropBomb',power:380,radius:190,maxHits:3}, // v39
-    // v45：ガチャキャラ4体
     robin:{kind:'poisonHole',power:360},
     shinnou:{kind:'thunder',power:530,radius:480},
-    jack:{kind:'wheel',power:350},
+    jack:{kind:'wheel',power:420},
     tsukumo:{kind:'poisonBomb',power:480,radius:250,maxHits:3}
   };
   const BATTLE_STYLES = {
