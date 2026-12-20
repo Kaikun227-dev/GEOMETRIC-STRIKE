@@ -779,7 +779,7 @@ pushDeep({id:'21',category:'deep',floor:21,name:'第21層',directMultiplier:5,po
  waves:deep21Layouts.map((a,i)=>{
   const weakOf=sides=>({weakEnabled:true,weakAngles:sides.map(side=>c9Ang[side]),weakPoint:{angle:c9Ang[sides[0]],radius:16}});
   const enemies=a.pink.map(([x,y,side],j)=>c8Mob('pink-'+j,i+j,x,y,600000,{...DEEP_SQUARE,r:42,tint:'#ff7c80',weakEnabled:true,weakPoint:{angle:c9Ang[side],radius:15},attacks:[deep21MobAttack(i+j)]}));
-  enemies.push(...a.purple.map(([x,y],j)=>c8Mob('purple-'+j,j,x,y,900000,{...DEEP_SQUARE,r:42,tint:'#cc99ff',weakEnabled:false,
+  enemies.push(...a.purple.map(([x,y],j)=>c8Mob('purple-'+j,j,x,y,600000,{...DEEP_SQUARE,r:42,tint:'#cc99ff',weakEnabled:false,
    attacks:[{kind:'revive',targets:'others',limit:1,countdown:1,interval:1},deep21MobAttack(i+j+3)]})));
   if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,6000000,a.mid.weak.map(side=>c9Ang[side]),deep21Attacks.mid(),{...DEEP_SQUARE,r:80,tint:'#4472c4',...weakOf(a.mid.weak)}));
   if(a.boss)enemies.push(c7Boss('第21層の守護者',...a.boss.at,i===3?10000000:18000000,'#c00000',deep21Attacks.boss[i-3](a.boss.move),{...DEEP_SQUARE,r:88,...weakOf(a.boss.weak)}));
@@ -835,8 +835,8 @@ pushDeep({id:'22',category:'deep',floor:22,name:'第22層',directMultiplier:15,t
    attacks:[{kind:'revive',targets:'others',limit:2,countdown:3,interval:3},deep22MobAttack(i+j+2)]})));
   enemies.push(...a.blue.map(([x,y],j)=>c8Mob('blue-'+j,j,x,y,500000000000,{...DEEP_SQUARE,r:42,tint:'#2e75b6',weakEnabled:false,retreatWhenAlone:true,...hidden,
    attacks:[{kind:'effect',countdown:1,interval:1,effects:[{type:'transparent',targets:'all',keep:true}]},deep22MobAttack(i+j+4)]})));
-  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,12000000,a.mid.weak.map(side=>c9Ang[side]),deep22Attacks.mid(),{...DEEP_SQUARE,r:80,tint:'#4472c4',...hidden,...weakOf(a.mid.weak)}));
-  if(a.boss)enemies.push(c7Boss('第22層の守護者',...a.boss.at,i===3?18000000:25000000,'#5b9bd5',deep22Attacks.boss[i-3](),{...DEEP_SQUARE,r:88,...hidden,...weakOf(a.boss.weak)}));
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,15000000,a.mid.weak.map(side=>c9Ang[side]),deep22Attacks.mid(),{...DEEP_SQUARE,r:80,tint:'#4472c4',...hidden,...weakOf(a.mid.weak)}));
+  if(a.boss)enemies.push(c7Boss('第22層の守護者',...a.boss.at,i===3?21000000:32000000,'#5b9bd5',deep22Attacks.boss[i-3](),{...DEEP_SQUARE,r:88,...hidden,...weakOf(a.boss.weak)}));
   return deepArea(i,22,{enemies,gimmicks:{warps:c7Warps(...a.warps),transPanels:c8Panels(a.trans),slowWalls:['left','right','top','bottom'].map(c6Slow)}});
  })});
 
@@ -891,7 +891,7 @@ pushDeep({id:'23',category:'deep',floor:23,name:'第23層',weakMultiplier:24,vis
    counterEffects:[{type:'defenseDown',targets:others,multiplier:DEEP23_DEF}],
    attacks:[deep17Mines(5,1),c7Attack('poisonFog',{countdown:1,interval:1}),{kind:'effect',countdown:1,interval:1,effects:[{type:'defenseUp',targets:others,multiplier:DEEP23_DEF}]}]})));
   if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,90000000,[],deep23Attacks.mid(a.mid.move),{r:80,tint:'#4472c4',...weakOf(a.mid.weak)}));
-  if(a.boss)enemies.push(c7Boss('第23層の守護者',...a.boss.at,i===3?130000000:220000000,'#548235',deep23Attacks.boss[i-3](a.boss.move),{...DEEP23_HEXAGON,r:88,...weakOf(a.boss.weak)}));
+  if(a.boss)enemies.push(c7Boss('第23層の守護者',...a.boss.at,i===3?150000000:260000000,'#548235',deep23Attacks.boss[i-3](a.boss.move),{...DEEP23_HEXAGON,r:88,...weakOf(a.boss.weak)}));
   return deepArea(i,23,{enemies,gimmicks:{visionBases:a.base.map(([x,y])=>({x,y,r:30}))}});
  })});
 
@@ -991,7 +991,7 @@ pushDeep({id:'25',category:'deep',floor:25,name:'第25層',directMultiplier:20,c
    attacks:[{kind:'revive',targets:'others',limit:2,skipRestricted:true,countdown:1,interval:1},deep25MobAttack(i+j+3)]})));
   enemies.push(...a.gray.map(([x,y],j)=>{const e=c7Restrict('gray-'+j,'pierce',i+j,x,y,[],100000);return {...e,attacks:e.attacks.filter(k=>k.kind!=='revive')};}));
   if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,900000,a.mid.weak.map(side=>c9Ang[side]),deep25Attacks.mid(),{...DEEP_SQUARE,r:80,tint:'#4472c4',gravity:a.mid.g,...hard,...weakOf(a.mid.weak)}));
-  if(a.boss)enemies.push(c7Boss('第25層の守護者',...a.boss.at,i===3?1200000:16000000,'#7030a0',deep25Attacks.boss[i-3](),{...DEEP_SQUARE,r:88,gravity:a.boss.g,...hard,...weakOf(a.boss.weak)}));
+  if(a.boss)enemies.push(c7Boss('第25層の守護者',...a.boss.at,i===3?1300000:17000000,'#7030a0',deep25Attacks.boss[i-3](),{...DEEP_SQUARE,r:88,gravity:a.boss.g,...hard,...weakOf(a.boss.weak)}));
   return deepArea(i,25,{enemies,gimmicks:{slowFloors:a.floor.map(([x,y])=>({x,y,r:32}))}});
  })});
 
@@ -1055,8 +1055,8 @@ pushDeep({id:'26',category:'deep',floor:26,name:'第26層',visionMultiplier:80,w
   enemies.push(...a.puyo.map(([x,y],j)=>c8Mob('puyo-'+j,j,x,y,2400000,{...DEEP_SQUARE,r:50,tint:'#ed7d31',weakEnabled:false,attacks:[deep26MobAttack(i+j+3)]})));
   if(a.summon)enemies.push(c8Mob('summoner',0,...a.summon,1e12,{...DEEP_SQUARE,r:18,tint:'#c7ae31',summoner:true,retreatWhenAlone:true,weakEnabled:false,
    attacks:[{kind:'revive',targets:a.balloon.map((_,j)=>'balloon-'+j),countdown:1,interval:1}]}));
-  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,i===1?1460000:37000000,a.mid.weak.map(side=>c9Ang[side]),deep26Attacks.mid[i-1](),{r:80,tint:'#4472c4',...weakOf(a.mid.weak)}));
-  if(a.boss)enemies.push(c7Boss('第26層の守護者',...a.boss.at,i===3?3200000:66000000,'#c00000',deep26Attacks.boss[i-3](),{r:88,...weakOf(a.boss.weak)}));
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,i===1?1600000:42000000,a.mid.weak.map(side=>c9Ang[side]),deep26Attacks.mid[i-1](),{r:80,tint:'#4472c4',...weakOf(a.mid.weak)}));
+  if(a.boss)enemies.push(c7Boss('第26層の守護者',...a.boss.at,i===3?3800000:72000000,'#c00000',deep26Attacks.boss[i-3](),{r:88,...weakOf(a.boss.weak)}));
   return deepArea(i,26,{enemies,gimmicks:{blocks:a.blocks.map(([x,y,w,h])=>({x,y,w,h})),visionBases:a.base.map(([x,y])=>({x,y,r:30})),
    slowWalls:['left','right','top','bottom'].map(c6Slow)}});
  })});
@@ -1071,7 +1071,7 @@ pushDeep({id:'26',category:'deep',floor:26,name:'第26層',visionMultiplier:80,w
 // 水色＝反射制限（標準の c7Restrict・自己蘇生なし）。ボス戦では雑魚（ボス1）・オレンジ敵（ボス2）がボスを透明化（開始時から透明。全て倒すとクロスドクロで出現）。
 // 中ボス・ボスの攻撃パターンは4つ。HP：直殴り30倍×フォトン50倍×収束弱点（最大100倍）の火力から決めた仮の値。
 // pink／cyan／blue=[x,y]、orange=[x,y,[弱点の向き…]]、cont=[x,y,数字]、mid／boss={at,weak=[弱点の向き（角度または R/D/U/L）…],start=収束の開始段階(0青/1橙/2赤)}。
-const DEEP27_OCTAGON={shape:'polygon',sides:8},DEEP27_CONVERGE=[3,6,100];
+const DEEP27_OCTAGON={shape:'polygon',sides:8},DEEP27_CONVERGE=[3,30,100];
 const deep27MobAttack=n=>[
  ()=>c7Attack('homing',{count:6,mult:.17,countdown:1,interval:2}),
  ()=>c7Attack('reflectLaser',{bounces:2,mult:.17,countdown:2,interval:2}),
@@ -1172,7 +1172,7 @@ pushDeep({id:'28',category:'deep',floor:28,name:'第28層',directMultiplier:20,a
   enemies.push(...a.purple.map(([x,y,inner],j)=>c8Mob(purpleKeys[j],j,x,y,74000,{...DEEP_SQUARE,r:42,tint:'#cc99ff',...(inner?internal:{weakEnabled:false}),...skull,
    attacks:[{kind:'revive',targets:'others',limit:2,countdown:1,interval:1},deep28Mines(4),deep28MobAttack(i+j+5)]})));
   if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,2800000,a.mid.weak.map(side=>c9Ang[side]),deep28Attacks.mid(),{...DEEP_SQUARE,r:84,tint:'#4472c4',...weakOf(a.mid.weak)}));
-  if(a.boss)enemies.push(c7Boss('第28層の守護者',...a.boss.at,i===3?4200000:6500000,'#70ad47',deep28Attacks.boss[i-3](a.boss.move),{...DEEP_SQUARE,r:88,...weakOf(a.boss.weak)}));
+  if(a.boss)enemies.push(c7Boss('第28層の守護者',...a.boss.at,i===3?4400000:6800000,'#70ad47',deep28Attacks.boss[i-3](a.boss.move),{...DEEP_SQUARE,r:88,...weakOf(a.boss.weak)}));
   return deepArea(i,28,{enemies,...(target&&purpleKeys.length>1?{crossSkulls:[{id:'deep28Def',members:purpleKeys,effects:[defenseDown]}]}:{}),
    gimmicks:{damageLines:a.lines.map(([x1,y1,x2,y2])=>({...damageLine(x1,y1,x2,y2),damage:1000}))}});
  })});
@@ -1219,12 +1219,12 @@ pushDeep({id:'29',category:'deep',floor:29,name:'第29層',directMultiplier:40,w
   const internal={weakEnabled:true,internalWeak:true,weakPoint:null,weakRadius:12};
   const target=a.mid?'mid':'boss',orangeKeys=a.orange.map((_,j)=>'orange-'+j);
   const grantBoss=!!(a.boss&&a.orange.length); // ボス1：オレンジ敵を全て倒すとボスに弱点
-  const enemies=a.orange.map(([x,y],j)=>c8Mob(orangeKeys[j],j,x,y,3000000,{r:72,tint:'#ed7d31',...internal,...(grantBoss?{crossSkull:'deep29Weak'}:{}),
+  const enemies=a.orange.map(([x,y],j)=>c8Mob(orangeKeys[j],j,x,y,5000000,{r:72,tint:'#ed7d31',...internal,...(grantBoss?{crossSkull:'deep29Weak'}:{}),
    attacks:[deep29MobAttack(i+j),deep29MobAttack(i+j+3)]}));
   enemies.push(...a.green.map(([x,y],j)=>c8Mob('green-'+j,j,x,y,300000000000,{r:42,tint:'#548235',...internal,hpShare:[target],retreatWhenShareDead:true,retreatWhenAlone:true,
    attacks:[deep29MobAttack(i+j+1)]})));
-  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,13000000,[],deep29Attacks.mid(),{r:84,tint:'#4472c4',weakEnabled:false,weakPoint:null}));
-  if(a.boss)enemies.push(c7Boss('第29層の守護者',...a.boss.at,i===3?14000000:22000000,'#bf9000',deep29Attacks.boss[i-3](a.boss.move),{r:88,weakEnabled:false,weakPoint:null}));
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,23000000,[],deep29Attacks.mid(),{r:84,tint:'#4472c4',weakEnabled:false,weakPoint:null}));
+  if(a.boss)enemies.push(c7Boss('第29層の守護者',...a.boss.at,i===3?19000000:37000000,'#bf9000',deep29Attacks.boss[i-3](a.boss.move),{r:88,weakEnabled:false,weakPoint:null}));
   return deepArea(i,29,{enemies,...(grantBoss?{crossSkulls:[{id:'deep29Weak',members:orangeKeys,effects:[{type:'grantWeak',targets:['boss'],internal:true,radius:12}]}]}:{}),
    gimmicks:{damageLines:a.lines.map(([x1,y1,x2,y2])=>({...damageLine(x1,y1,x2,y2),damage:1000})),slowFloors:a.floor.map(([x,y])=>({x,y,r:32})),
     ...(a.blocks.length?{blocks:a.blocks.map(([x,y,w,h])=>({x,y,w,h}))}:{}),...(a.boost.length?{boosts:c7Boosts(a.boost)}:{}),
@@ -1276,8 +1276,8 @@ pushDeep({id:'30',category:'deep',floor:30,name:'第30層',directMultiplier:30,s
    return {...e,attacks:[{kind:'revive',targets:cyanKeys.filter(k=>k!==cyanKeys[j]),limit:2,countdown:2,interval:2},deep30MobAttack(i+j)]};});
   enemies.push(...a.orange.map(([x,y,side],j)=>c8Mob(orangeKeys[j],j,x,y,6000000,{...DEEP27_OCTAGON,r:72,tint:'#ed7d31',gravity:DEEP30_ORANGE_GRAVITY,...weakOf([side]),
    ...(grant?{crossSkull:'deep30Weak'}:{}),attacks:[deep30MobAttack(i+j+2),deep30MobAttack(i+j+4)]})));
-  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,10000000,a.mid.weak.map(side=>c9Ang[side]),deep30Attacks.mid(),{...DEEP27_OCTAGON,r:84,tint:'#4472c4',gravity:a.mid.g,...weakOf(a.mid.weak)}));
-  if(a.boss)enemies.push(c7Boss('第30層の守護者',...a.boss.at,i===3?18000000:24000000,'#7030a0',deep30Attacks.boss[i-3](),
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,14000000,a.mid.weak.map(side=>c9Ang[side]),deep30Attacks.mid(),{...DEEP27_OCTAGON,r:84,tint:'#4472c4',gravity:a.mid.g,...weakOf(a.mid.weak)}));
+  if(a.boss)enemies.push(c7Boss('第30層の守護者',...a.boss.at,i===3?22000000:30000000,'#7030a0',deep30Attacks.boss[i-3](),
    {...DEEP27_OCTAGON,r:90,gravity:a.boss.g,...(a.boss.weak?weakOf(a.boss.weak):{weakEnabled:false,weakPoint:null})}));
   return deepArea(i,30,{enemies,
    ...(grant?{crossSkulls:[{id:'deep30Weak',members:orangeKeys,effects:[{type:'grantWeak',targets:['boss'],angle:c9Ang[grant[0]],angles:grant.map(side=>c9Ang[side]),radius:16}]}]}:{}),
