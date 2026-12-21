@@ -414,3 +414,89 @@ const stageS5={id:'S-5',category:'special',name:'重力と剣光の聖域',direc
     ...(a.types?{typePanels:panel('types')}:{}),...(a.boosts?{boosts:panel('boosts')}:{})}};
  })};
 STAGES.push(stageS5);STAGE_BY_ID[stageS5.id]=stageS5;
+
+
+// ===========================================================================
+// スペシャル S-6（12/21・ユーザーの設計図8エリア）
+// ===========================================================================
+// メインギミック：ウィンド（毒霧）・フレアピラー。ほかに一斉発射式レーザーベース（100倍）・レイヤーガード・ブロック・直殴り倍率アップ（10倍）・弱点倍率アップ（24倍）。
+// 座標はユーザーの設計図（画像のピクセル座標）をそのまま書き、各エリアの枠（S6_BOX）から盤面へ換算する（S-3〜S-5 と同じ方式）。
+// ボス1とボス2の配置は入れ替える（ユーザー指定：ボス1＝設計図の「ボス2」の配置、ボス2＝設計図の「ボス1」の配置）。
+// 敵の仕様（ユーザー指定）：全ての敵は四角。
+//   青（#2e75b6）＝開幕から常に透明。毎ターン毒霧とフレアピラー（範囲は大きめ・3〜6本・うち2本はキャラを狙う）。倒せず、他の敵が全滅すると撤退。
+//   オレンジ敵・中ボス・ボスはレイヤーガード（1層。ボスのみ2層）。蘇生敵（薄紫）は毎ターン他の敵を2体蘇生。
+//   ボス戦では蘇生敵（ボス1・2）もしくはオレンジ敵（ボス3）を全て倒すとクロスドクロでボスに弱点付与（2か所は交互）。
+//   ボス3のボスだけ開幕から透明（オレンジ敵が透明化させ続け、オレンジ敵を全て倒すと出現）。
+// HP は仮の値（S6_HP）。中ボス・ボスの攻撃は必ず4つ（エリアごとに変える）。
+const S6_BOX=[[15,15,587,750],[763,15,587,750],[7,8,586,750],[755,8,587,750],[7,13,586,752],[7,7,587,753],[754,13,586,752],[755,7,586,753]];
+const s6Point=(i,[x,y],r=0)=>{const [bx,by,bw,bh]=S6_BOX[i];return [clamp(28+(x-bx)/bw*564,28+r,592-r),clamp(28+(y-by)/bh*684,28+r,712-r)];};
+// bases=レーザーベース / pink=雑魚 / revive=蘇生敵 / orange=[x,y,弱点x,弱点y] / blue=青 / blocks=[左,上,右,下]
+// mid／boss={at,weak:[弱点の位置…]}（ボスの弱点はクロスドクロで付与される位置）
+const special6Layouts=[
+ {name:'砲台の目覚め',bases:[[307,83],[78,336],[529,336]],orange:[[303,346,305,430]],blue:[[303,722]]},
+ {name:'毒霧の通り道',bases:[[812,63],[812,161],[1295,617],[1295,716]],pink:[[1296,263],[812,380],[1296,380],[812,502]],revive:[[1052,380]],blue:[[809,722]]},
+ {name:'灼柱と蘇りの壁',bases:[[538,154],[515,267],[534,381],[511,494],[534,604]],revive:[[53,115],[312,260],[148,380],[311,505],[53,642]],blue:[[396,382]],blocks:[[395,103,459,663]]},
+ {name:'中ボス・砲火の包囲',bases:[[1193,92],[952,164],[837,392],[952,602],[1193,673]],pink:[[1066,123],[889,270],[889,507],[1074,656]],revive:[[801,106]],blue:[[1294,713]],
+  mid:{at:[1198,403],weak:[[1198,318],[1200,484]]}},
+ {name:'双橙の斜線',bases:[[482,113],[357,290],[233,470],[109,656]],orange:[[93,248,181,248],[506,520,416,519]],blue:[[293,385]]},
+ {name:'毒砲王・左右の砲門',bases:[[408,125],[163,188],[520,241],[75,531],[448,582],[188,647]],pink:[[204,50],[144,380],[448,388],[387,713]],revive:[[294,221],[295,543]],blue:[[545,50]],
+  boss:{at:[296,383],weak:[[196,383],[397,388]]}},
+ {name:'毒砲王・上下の砲門',bases:[[1051,65],[851,294],[1246,294],[940,592],[1156,592]],pink:[[800,55],[1294,55],[1050,590]],revive:[[800,463],[1294,470]],blue:[[1051,720]],blocks:[[967,487,1128,543]],
+  boss:{at:[1050,230],weak:[[1050,128],[1050,334]]}},
+ {name:'毒砲王・透明の終局',bases:[[834,60],[1184,136],[1049,250],[1285,391],[1049,484],[889,663]],orange:[[1048,88,1049,171],[841,387,932,383],[1255,675,1167,673]],blue:[[800,715]],
+  boss:{at:[1050,655],weak:[[1050,553]]}}
+];
+const S6_SQUARE={shape:'square',sides:4};
+const S6_R={mob:42,orange:76,mid:84,boss:96};
+const S6_BASE_R=30; // レーザーベースの大きさ（ユーザー指定：ビジョンベースと同じぐらい）
+const S6_HP={pink:1500000,revive:1000000,orange:10000000,mid:50000000,boss:[60000000,90000000,120000000]};
+// 雑魚の攻撃（並び順でずらして変化をつける。弾数多め。バレット・ランページ・スパイラルは使わない。ランページは中ボス・ボスのみ）
+const S6_MOB_ATTACKS=[
+ c7Attack('homing',{count:8,mult:.16,countdown:1,interval:2}),c7Attack('spread',{ways:16,volleys:2,mult:.12,countdown:2,interval:2}),
+ c7Attack('pierce',{count:6,mult:.15,countdown:2,interval:3}),c7Attack('meteor',{count:4,mult:.16,countdown:1,interval:3}),
+ c7Attack('reflectLaser',{bounces:3,mult:.16,countdown:2,interval:2}),c7Attack('wayLaser',{count:10,mult:.13,countdown:1,interval:3}),
+ c7Attack('dropBomb',{count:3,radius:110,mult:.17,countdown:2,interval:3}),c7Attack('reflectCross',{bounces:2,mult:.15,countdown:1,interval:2}),
+ c7Attack('poisonSpread',{ways:12,volleys:1,mult:.12,countdown:3,interval:3}),c7Attack('explosion',{radius:150,maxHits:3,mult:.18,countdown:2,interval:3})
+];
+const s6MobAttack=n=>S6_MOB_ATTACKS[n%S6_MOB_ATTACKS.length];
+// 青：毎ターン毒霧（盤面全体・ウィンド扱い）とフレアピラー（3〜6本・うち2本はキャラを狙う・範囲は大きめ）
+const S6_FOG=c7Attack('poisonFog',{countdown:1,interval:1});
+const S6_FLARE={kind:'flarePillar',minCount:3,maxCount:6,aimed:2,radius:170,pillarCount:1,flareDamage:2000,countdown:1,interval:1};
+// 中ボス・ボスの攻撃は必ず4つ。うち1つはランページ（12/21 ユーザー指定：中ボス12本・ボス24本）
+const S6_MID_ATTACKS=[c7Attack('wayLaser',{count:16,hits:2,width:24,mult:.14,countdown:1,interval:2}),c7Attack('dropBomb',{count:5,radius:120,mult:.19,countdown:2,interval:3}),c7Attack('rampage',{count:12,countdown:3,interval:3}),c7Attack('homing',{count:12,mult:.16,countdown:2,interval:2})];
+const S6_BOSS_ATTACKS=[
+ [c7Attack('pierce',{count:14,mult:.15,countdown:1,interval:2}),c7Attack('poisonMeteor',{count:6,mult:.18,countdown:2,interval:3}),c7Attack('rampage',{count:24,countdown:3,interval:3}),c7Attack('explosion',{radius:190,maxHits:4,mult:.22,countdown:2,interval:3})],
+ [c7Attack('meteor',{count:7,mult:.19,countdown:1,interval:3}),c7Attack('wayLaser',{count:20,hits:2,width:24,mult:.14,countdown:2,interval:2}),c7Attack('rampage',{count:24,countdown:3,interval:3}),c7Attack('dropBomb',{count:6,radius:130,mult:.21,countdown:2,interval:3})],
+ [c7Attack('homing',{count:16,mult:.15,countdown:1,interval:2}),c7Attack('rampage',{count:24,countdown:2,interval:3}),c7Attack('poisonBomb',{mult:.2,radius:230,maxHits:2,countdown:3,interval:3}),c7Attack('vibration',{radius:220,push:90,mult:.21,countdown:2,interval:2})]
+];
+const stageS6={id:'S-6',category:'special',name:'毒霧と灼柱の砲台',directMultiplier:10,weakMultiplier:24,laserBaseMultiplier:100,laserBaseStep:.5,
+ gimmickOrder:['ウィンド','フレアピラー','ブロック','レイヤーガード','一斉発射式レーザーベース（100倍）','直殴り倍率アップ（10倍）','弱点倍率アップ（24倍）'],
+ waves:special6Layouts.map((a,i)=>{
+  const P=(p,r=0)=>s6Point(i,p,r),enemies=[],target=a.mid?'mid':a.boss?'boss':null,list=k=>a[k]||[];
+  const angleOf=(center,p)=>{const c=P(center),w=P(p);return Math.atan2(w[1]-c[1],w[0]-c[0]);};
+  const reviveKeys=list('revive').map((_,j)=>'revive-'+j),orangeKeys=list('orange').map((_,j)=>'orange-'+j);
+  // ボス戦のクロスドクロ：蘇生敵がいれば蘇生敵、いなければオレンジ敵を全て倒すとボスに弱点付与（ボス3は同時にボスが出現）
+  const skullKeys=a.boss?(reviveKeys.length?reviveKeys:orangeKeys):[];
+  const skull=key=>skullKeys.includes(key)?{crossSkull:'s6Weak'}:{};
+  const mob=(key,n,p,hp,extra={})=>c8Mob(key,n,...P(p,S6_R.mob),hp,{...S6_SQUARE,r:S6_R.mob,weakEnabled:false,attacks:[s6MobAttack(n)],...skull(key),...extra});
+  enemies.push(...list('pink').map((p,j)=>mob('pink-'+j,i+j,p,S6_HP.pink,{tint:'#ff7c80'})));
+  // 蘇生敵：毎ターン、倒れている他の敵（ボス・中ボス以外）を2体蘇生
+  enemies.push(...list('revive').map((p,j)=>mob(reviveKeys[j],i+j+4,p,S6_HP.revive,{tint:'#c39af5',
+   attacks:[{kind:'revive',targets:'others',limit:2,countdown:1,interval:1},s6MobAttack(i+j+4)]})));
+  // オレンジ敵：外側の弱点＋レイヤーガード（1層）
+  enemies.push(...list('orange').map(([x,y,wx,wy],j)=>c8Mob(orangeKeys[j],j,...P([x,y],S6_R.orange),S6_HP.orange,{...S6_SQUARE,r:S6_R.orange,tint:'#ed7d31',layerGuard:1,
+   weakEnabled:true,weakPoint:{angle:angleOf([x,y],[wx,wy]),radius:15},...skull(orangeKeys[j]),attacks:[s6MobAttack(i+j+1),s6MobAttack(i+j+6)]})));
+  // 青：開幕から常に透明（stealthManaged でターン経過でも解除しない）
+  enemies.push(...list('blue').map((p,j)=>c8Mob('blue-'+j,j,...P(p,S6_R.mob),1e12,{...S6_SQUARE,r:S6_R.mob,tint:'#2e75b6',weakEnabled:false,cannotBeDefeated:true,retreatWhenAlone:true,
+   startTransparent:true,stealthManaged:true,attacks:[S6_FOG,S6_FLARE]})));
+  if(a.mid){const angles=a.mid.weak.map(w=>angleOf(a.mid.at,w));
+   enemies.push(c7Mid('mid',...P(a.mid.at,S6_R.mid),S6_HP.mid,angles,S6_MID_ATTACKS,{...S6_SQUARE,r:S6_R.mid,tint:'#4472c4',layerGuard:1}));}
+  if(a.boss)enemies.push(c7Boss('毒砲王',...P(a.boss.at,S6_R.boss),S6_HP.boss[i-5],'#7030a0',S6_BOSS_ATTACKS[i-5],
+   {...S6_SQUARE,r:S6_R.boss,layerGuard:2,weakEnabled:false,...(i===7?{startTransparent:true,stealthManaged:true}:{})}));
+  const crossSkulls=skullKeys.length?[{id:'s6Weak',members:skullKeys,effects:[...(i===7?[{type:'reveal',targets:['boss']}]:[]),
+   {type:'grantWeak',targets:['boss'],angles:a.boss.weak.map(w=>angleOf(a.boss.at,w)),radius:15}]}]:[];
+  return {name:a.name,step:'SPECIAL / '+(i+1),...(a.boss?{bossPhase:i-4}:{}),enemies,crossSkulls,
+   gimmicks:{laserBases:a.bases.map(p=>{const [x,y]=P(p,S6_BASE_R);return {x,y,r:S6_BASE_R};}),
+    ...(a.blocks?{blocks:a.blocks.map(([l,t,r,b])=>{const [x0,y0]=P([l,t]),[x1,y1]=P([r,b]);return {x:x0,y:y0,w:x1-x0,h:y1-y0};})}:{})}};
+ })};
+STAGES.push(stageS6);STAGE_BY_ID[stageS6.id]=stageS6;

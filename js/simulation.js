@@ -46,7 +46,7 @@ function touchPowerUpWalls(unit,sides){
     state.winds=(g.winds||[]).map(w=>({...w,remaining:w.countdown??1,active:false}));
     state.pickups=[...(g.mines||[]).map(p=>({...p,kind:'mine'})),...(g.photons||[]).map(p=>({...p,kind:'photon'}))];
     state.areaContainers=[...(g.containers||[]),...(g.cannonContainers||[]).map(c=>({...c,cannon:true})),...(g.sparkContainers||[]).map(c=>({...c,spark:true}))];
-    resetSparkShot();resetVisionShot();resetPowerChangeShot();resetCountBoostTurn();resetVectorWallShot();
+    resetSparkShot();resetVisionShot();state.laserBase=null;resetLaserBaseShot();resetPowerChangeShot();resetCountBoostTurn();resetVectorWallShot();
     for(const u of state.units){u.photons=hasAbility(u,'pm')?4:0;u.boostTime=0;u.inGravity=false;u.blockGrace=new Set((g.blocks||[]).map((b,i)=>overlapsBlock(u,b)?i:-1).filter(i=>i>=0));u.containerGrace=new Set(state.areaContainers.map((c,i)=>overlapsBlock(u,containerRect(c))?i:-1).filter(i=>i>=0));}
   }
   // Wind devices pulse during the enemy turn, one device at a time.
@@ -719,6 +719,7 @@ function touchPowerUpWalls(unit,sides){
       unit.y += unit.vy * step;
       applyGimmicks(unit,step);
       if(!launched)touchVisionBases(unit); // ビジョンベース（このファイル末尾）
+      if(!launched)touchLaserBases(unit); // 一斉発射式レーザーベース（このファイル末尾）
       applyBlocks(unit,launched);
       applyContainers(unit);
       applyBarriers(unit);
@@ -786,6 +787,7 @@ function touchPowerUpWalls(unit,sides){
             const baseAmount=directHitDamage(unit,1),amount=baseAmount*consumePhoton(unit);contact={amount:baseAmount,attack:effectiveAttack(unit),weak:hitsWeak(enemy,hit)};
             unit.enemyContacts.set(enemy.id,contact);
             damageEnemy(enemy,amount,false,{hit,owner:unit});
+            touchLaserBaseEnemy(unit,enemy,info,launched);stripLayerGuard(enemy); // 一斉発射式レーザーベース（このファイル末尾）→ レイヤーガード（enemy-gimmicks.js）
           }else if(enemy.convergenceWeak&&hitsWeak(enemy,hit)){
             damageEnemy(enemy,contact.amount*(effectiveAttack(unit)/contact.attack)*consumePhoton(unit),false,{hit,owner:unit,charge:0});
           }else if(!enemy.convergenceWeak&&!contact.weak&&hitsWeak(enemy,hit)){
@@ -802,6 +804,7 @@ function touchPowerUpWalls(unit,sides){
           enemy.hitAt=state.clock;state.lastHitEnemyId=enemy.id;onEnemyTouch(unit,enemy);
           if(enemy.sword)touchSwordEnemy(unit,enemy);
           damageEnemy(enemy,directHitDamage(unit),false,{hit:{x:unit.x,y:unit.y,radius:unit.r},owner:unit});
+          touchLaserBaseEnemy(unit,enemy,info,launched);stripLayerGuard(enemy);
           state.shake=Math.max(state.shake,state.skillShot?4:1.5);
         }
       }
@@ -1352,3 +1355,67 @@ function touchVectorWalls(unit,hitSides){
   }
 }
 
+// ===========================================================================
+// 一斉発射式レーザーベース（新ギミック・S-6、ギミック欄は青文字。見た目はモンストの回転式レーザーベースを参考）
+// ・手番キャラが踏むと、そのベースが稼働状態になる（入った瞬間だけ反応。発射時に乗っていたベースは一度出てから入り直すと反応）。踏んでいないベースは撃たない。
+//   ランチャーで発射されたキャラは踏まない。
+// ・稼働中に手番キャラが敵に直接触れると、稼働中の全ベースから「殴った位置（敵の表面の接触点）」へ向けてレーザーを1本ずつ放つ。
+//   レーザーは殴った位置を通って盤面の端まで届き、線上の敵すべてに当たる（弱点を通れば弱点倍率）。
+// ・1つのベースから撃てるのは最大4回（LASER_BASE.maxShots）。4回撃つと使用済み（暗い表示）になり、稼働数に数えない。
+// ・威力＝手番キャラの攻撃力×攻撃力アップ×ステージの laserBaseMultiplier（S-6 は100）×稼働数の倍率。
+//   稼働数の倍率：1つ＝1倍、2つ＝1.5倍、3つ＝2倍…（ステージの laserBaseStep。既定0.5ずつ）。レーザーの太さも稼働数で太くなる。
+//   レーザージェネレーターと同じく友情扱いのダメージ（キラー等は命中時に適用・フォトンは適用しない・制限敵の軽減なし）。
+// ・稼働状態と使用回数は毎ショット（手番ごと）にリセットする（Claude の判断。ビジョンベースと同じ）。
+// 描画は rendering.js 末尾の drawLaserBase。ステージ側は gimmicks.laserBases=[{x,y,r}] とステージ（またはエリア）の laserBaseMultiplier・laserBaseStep。
+// ===========================================================================
+const LASER_BASE={r:30,maxShots:4,step:.5,thickness:[18,12,96],color:'#e0473d',light:'#ffb59a'}; // thickness=[1つの時の太さ, 1つ増えるごとの太さ, 上限]
+const currentLaserBases=()=>state.waves?.[state.wave]?.gimmicks?.laserBases||[];
+function laserBaseMultiplier(){const w=state.waves?.[state.wave];return w?.laserBaseMultiplier??state.stage?.laserBaseMultiplier??1;}
+function laserBaseScale(count){const w=state.waves?.[state.wave],step=w?.laserBaseStep??state.stage?.laserBaseStep??LASER_BASE.step;return 1+step*Math.max(0,count-1);}
+function laserBaseThickness(count){const [base,add,max]=LASER_BASE.thickness;return Math.min(max,base+add*Math.max(0,count-1));}
+// 稼働中（踏まれていて、まだ4回撃っていない）のベース番号
+function activeLaserBases(){const b=state.laserBase;return b?[...b.active].filter(i=>(b.shots.get(i)||0)<LASER_BASE.maxShots):[];}
+function resetLaserBaseShot(){
+  const active=state.units?.[state.activeUnit],bases=currentLaserBases();
+  // 砲身の向き（aim）もショットごとに消す：踏まれた・使用済みのベースも次のターンでは元どおりゆっくり回る（12/21 ユーザー指定）
+  state.laserBase={active:new Set(),shots:new Map(),aim:new Map(),inside:new Set(active?bases.map((p,i)=>panelTouch(active,{...p,r:p.r??LASER_BASE.r})?i:-1).filter(i=>i>=0):[])};
+}
+// レーザーベースの色：手番キャラのキャラカラー（12/21 ユーザー指定）。light はそれを白に寄せた色（光の粒用）
+function laserBaseColor(){const c=state.units?.[state.activeUnit]?.color;return /^#[0-9a-f]{6}$/i.test(c||'')?c:LASER_BASE.color;}
+function laserBaseLight(){const c=laserBaseColor(),v=[1,3,5].map(k=>Math.round(parseInt(c.slice(k,k+2),16)*.45+255*.55));return '#'+v.map(n=>n.toString(16).padStart(2,'0')).join('');}
+function touchLaserBases(unit){
+  const bases=currentLaserBases();
+  if(!bases.length||state.phase!=='moving'||unit.launching||unit!==state.units[state.activeUnit]||state.unitStopped)return;
+  if(!state.laserBase)resetLaserBaseShot();
+  bases.forEach((p,i)=>{
+    if(!panelTouch(unit,{...p,r:p.r??LASER_BASE.r})){state.laserBase.inside.delete(i);return;}
+    if(state.laserBase.inside.has(i))return;
+    state.laserBase.inside.add(i);
+    if(state.laserBase.active.has(i))return;
+    state.laserBase.active.add(i);
+    const n=activeLaserBases().length;
+    ring(p.x,p.y,laserBaseColor(),64,.45);burst(p.x,p.y,laserBaseLight(),12,180);
+    floatingText(p.x,p.y-42,'LASER BASE '+n+'基 ×'+(+laserBaseScale(n).toFixed(2)),laserBaseColor(),14);tone(520+n*60,.09,'square',.02,0,980+n*60);
+  });
+}
+// 手番キャラが敵に直接触れた時：稼働中の全ベースから接触点へ向けてレーザーを放つ（敵へのダメージはその場で与える）
+function touchLaserBaseEnemy(unit,enemy,info,launched){
+  if(launched||unit!==state.units[state.activeUnit]||!state.laserBase)return;
+  const firing=activeLaserBases();if(!firing.length)return;
+  const bases=currentLaserBases(),count=firing.length,scale=laserBaseScale(count),thickness=laserBaseThickness(count);
+  const point={x:unit.x-info.nx*unit.r,y:unit.y-info.ny*unit.r};
+  const damage=Math.round(effectiveAttack(unit)*(state.atkUp||1)*laserBaseMultiplier()*scale);
+  for(const i of firing){
+    const b=bases[i],dx=point.x-b.x,dy=point.y-b.y;if(Math.hypot(dx,dy)<1)continue;
+    state.laserBase.shots.set(i,(state.laserBase.shots.get(i)||0)+1);state.laserBase.aim.set(i,Math.atan2(dy,dx));
+    const from={x:b.x+dx/Math.hypot(dx,dy)*(b.r??LASER_BASE.r),y:b.y+dy/Math.hypot(dx,dy)*(b.r??LASER_BASE.r)},to=rayEnd(b.x,b.y,dx,dy);
+    for(const e of state.enemies){
+      if(!targetable(e)||enemyGap(e,from,to)>thickness/2)continue;
+      damageEnemy(e,damage,true,{charge:.6,laserGenerator:true,owner:unit,hit:{from,to,radius:thickness/2}});
+    }
+    state.beams.push({x1:from.x,y1:from.y,x2:to.x,y2:to.y,color:laserBaseColor(),width:thickness,coreWidth:thickness*.3,life:.3,max:.3});
+    burst(b.x,b.y,laserBaseLight(),6,120);
+    if((state.laserBase.shots.get(i)||0)>=LASER_BASE.maxShots)floatingText(b.x,b.y-40,'使用済み','#6b6f76',12);
+  }
+  floatingText(point.x,point.y-30,'LASER ×'+count,laserBaseColor(),14);state.shake=Math.max(state.shake,2+count*.5);tone(300+count*40,.16,'sawtooth',.026,0,120);
+}

@@ -10,6 +10,9 @@
   const CHAPTER_EIGHT_BEST_RESET_KEY = 'geometric-strike-migration-reset-best-8-1-8-2-v1';
   const STAGE_SETTINGS_KEY = 'geometric-strike-stage-settings-v1';
 
+  // 背景（ステージ共通設定）：白・黒・ランダムとステージ背景（12/21。描画は rendering.js 末尾の STAGE_BACKGROUNDS）
+  // random＝バトルごとに白・黒以外の背景から1つ選ぶ（rendering.js の currentBackgroundTheme）
+  const BACKGROUND_THEME_KEYS=['white','black','random','starTomb','space','nebula','dreamcore','backrooms','mecha','hell','glacier','forest','sky','kinki','wafu','church','cyber','geoTemple','ruins','requiem','nocturne','garden','nightTown','sea','lab'];
   function loadStageSettings() {
     try {
       const saved = JSON.parse(localStorage.getItem(STAGE_SETTINGS_KEY));
@@ -20,7 +23,7 @@
         cube: saved?.cube === true,
         heartFruitDisabled: saved?.heartFruitDisabled === true,
         imageReplacement: saved?.imageReplacement === true,
-        backgroundColor: saved?.backgroundColor === 'black' ? 'black' : 'white',
+        backgroundColor: BACKGROUND_THEME_KEYS.includes(saved?.backgroundColor) ? saved.backgroundColor : 'white',
       };
     } catch (error) {
       console.error('ステージ設定を読み込めませんでした。', error);
@@ -30,7 +33,7 @@
   const stageSettings = loadStageSettings();
   function getStageSettings() { return { ...stageSettings }; }
   function setStageSetting(key, enabled) {
-    if (key==='backgroundColor' ? !['white','black'].includes(enabled) : !['invincible', 'powerBonus', 'laserGenerator', 'cube', 'heartFruitDisabled', 'imageReplacement'].includes(key) || typeof enabled !== 'boolean') return false;
+    if (key==='backgroundColor' ? !BACKGROUND_THEME_KEYS.includes(enabled) : !['invincible', 'powerBonus', 'laserGenerator', 'cube', 'heartFruitDisabled', 'imageReplacement'].includes(key) || typeof enabled !== 'boolean') return false;
     const previous = stageSettings[key];
     stageSettings[key] = enabled;
     try {
@@ -472,7 +475,7 @@
       owner.powerUpWalls.clear();
     }
     const resolvedDamage=shared?Math.max(0,Math.round(amount)):Math.round(amount*(friendship?1:enemyTouchMultiplier(owner))*powerAuraMultiplier(owner)*killer.mult*powerAreaMultiplier(owner)*(friendship?1:touchPowerMultiplier(owner))*(friendship?1:countBoostMultiplier(owner))*(state.swordBoost||1)*(friendship?powerSwitchMultiplier():1)*(weak?(options.weakBonusOnly?multiplier-1:multiplier):1)*(enemy.defenseMultiplier||1)*(enemy.switchArmor&&!state.powerSwitchActive?enemy.switchArmor:1)*(options.laserGenerator?1:enemyRestrictionMultiplier(enemy,owner,friendship))*(friendship?1:enemy.armor??1));
-    const preLinkDamage = !options.poisonTick && !options.linkShared && resolvedDamage > 0 && resolvedDamage <= enemy.hardenThreshold ? 1 : resolvedDamage;
+    const preLinkDamage = resolvedDamage > 0 && layerGuarded(enemy) ? 1 : !options.poisonTick && !options.linkShared && resolvedDamage > 0 && resolvedDamage <= enemy.hardenThreshold ? 1 : resolvedDamage; // レイヤーガード中は何でも1（enemy-gimmicks.js）
     const linked = !options.poisonTick&&!options.linkShared&&!options.sharedFrom ? damageLinkTargets(enemy) : [];
     const damage = linked.length>1 ? Math.floor(preLinkDamage/linked.length)+(preLinkDamage%linked.length) : preLinkDamage;
     if (weak) { floatingText(enemy.x, enemy.y - enemy.r - 38, 'WEAK ×'+multiplier, '#c79816', 15); const point=weakPositions(enemy).find(w=>weakHitOverlaps(w,options.hit));ring(point.x,point.y,enemy.convergenceWeak?CONVERGENCE_COLORS[enemy.convergenceLevel??enemy.convergenceWeak.startLevel??0]:'#e1b327',36,.3); }
