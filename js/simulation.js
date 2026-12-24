@@ -47,6 +47,8 @@ function touchPowerUpWalls(unit,sides){
     state.pickups=[...(g.mines||[]).map(p=>({...p,kind:'mine'})),...(g.photons||[]).map(p=>({...p,kind:'photon'}))];
     state.areaContainers=[...(g.containers||[]),...(g.cannonContainers||[]).map(c=>({...c,cannon:true})),...(g.sparkContainers||[]).map(c=>({...c,spark:true}))];
     resetSparkShot();resetVisionShot();state.laserBase=null;resetLaserBaseShot();resetPowerChangeShot();resetCountBoostTurn();resetVectorWallShot();
+    setupRings();setupVanishBoxes(g); // リング（色はエリアをまたいで続く）／バニッシュボックス（このファイル末尾）
+    setupPowerBaton();resetPowerAreaShot(); // パワーバトン（持ち主はエリアをまたいで続く）／パワーエリアショット（このファイル末尾）
     for(const u of state.units){u.photons=hasAbility(u,'pm')?4:0;u.boostTime=0;u.inGravity=false;u.blockGrace=new Set((g.blocks||[]).map((b,i)=>overlapsBlock(u,b)?i:-1).filter(i=>i>=0));u.containerGrace=new Set(state.areaContainers.map((c,i)=>overlapsBlock(u,containerRect(c))?i:-1).filter(i=>i>=0));}
   }
   // Wind devices pulse during the enemy turn, one device at a time.
@@ -66,6 +68,11 @@ function touchPowerUpWalls(unit,sides){
       if(hit!==null&&hit<=fraction){fraction=Math.max(0,hit-.01/length);blocked=true;}
     }
     if(!hasAbility(unit,'ab'))for(const b of state.waves[state.wave].gimmicks?.blocks||[]){
+      if(overlapsBlock(unit,b))continue;
+      const hit=rayBlock(from.x,from.y,to.x-from.x,to.y-from.y,b,unit.r);
+      if(hit&&hit.t<=fraction){fraction=Math.max(0,hit.t-.01/length);blocked=true;}
+    }
+    for(const b of activeVanishBoxes()){ // バニッシュボックス（このファイル末尾）
       if(overlapsBlock(unit,b))continue;
       const hit=rayBlock(from.x,from.y,to.x-from.x,to.y-from.y,b,unit.r);
       if(hit&&hit.t<=fraction){fraction=Math.max(0,hit.t-.01/length);blocked=true;}
@@ -102,7 +109,7 @@ function touchPowerUpWalls(unit,sides){
       const p={x:65+Math.random()*490,y:85+Math.random()*540,kind};
       if(wall){const edge=Math.floor(Math.random()*4);if(edge<2){p.x=edge===0?58:562;p.y=75+Math.random()*580;}else{p.y=edge===2?60:680;p.x=75+Math.random()*470;}}
       if(state.stage.id==='2-EX'&&kind==='mine'&&(state.enemies.some(e=>e.alive&&distance(e,p)<e.r*(e.shape==='square'?Math.SQRT2:1)+28)||(state.waves[state.wave].gimmicks?.warps||[]).some(w=>[w.a,w.b].some(q=>distance(p,q)<(w.r||22)+28))))continue;
-      if(state.enemies.some(e=>e.alive&&distance(e,p)<e.r+28)||state.pickups.some(q=>distance(p,q)<36)||state.units.some(u=>distance(u,p)<u.r+25))continue;
+      if(state.enemies.some(e=>e.alive&&distance(e,p)<e.r+28)||state.pickups.some(q=>distance(p,q)<36)||activeVanishBoxes().some(b=>overlapsBlock({...p,r:16},b))||state.units.some(u=>distance(u,p)<u.r+25))continue;
       state.pickups.push(p);ring(p.x,p.y,kind==='mine'?'#e56565':'#d3a128',35,.4);break;
     }
   }
@@ -157,7 +164,7 @@ function touchPowerUpWalls(unit,sides){
       const inside=panelTouch(unit,p);
       if(!inside){unit.heartContacts.delete(p.id);continue;}
       if(unit.heartContacts.has(p.id))continue;
-      unit.heartContacts.add(p.id);const healed=Math.min(200,state.maxHp-state.hp);state.hp+=healed;
+      unit.heartContacts.add(p.id);const healed=Math.min(500,state.maxHp-state.hp);state.hp+=healed;
       if(healed>0){floatingText(p.x,p.y-35,'HP +'+healed,'#cf628e',15);ring(p.x,p.y,'#e68cad',65,.4);}
     }
   }
@@ -584,7 +591,7 @@ function touchPowerUpWalls(unit,sides){
     }
   }
   // 円で近似する場面（風の遮蔽・円との交差判定）用の目安半径。判定の本体は enemyGap / contactEnemy。
-  function enemyCollisionRadius(enemy) { return enemy.r * (enemy.shape === 'circle' ? 1 : enemy.sides === 3 ? .85 : enemyIsSquare(enemy) ? .85 : .94); }
+  function enemyCollisionRadius(enemy) { return enemy.r * (enemyHitSquare(enemy) ? 1.1 : enemy.shape === 'circle' ? 1 : enemy.sides === 3 ? .85 : enemyIsSquare(enemy) ? .85 : .94); }
   // ---- 敵の当たり判定：見た目どおりの外形（円／四角／多角形／十字など）で判定する ----
   // 外形の頂点（描画の enemyPath と同じ。揺れは無視）。円は null。
   function enemyOutline(enemy){
@@ -596,8 +603,10 @@ function touchPowerUpWalls(unit,sides){
     const rot=-Math.PI/2+(n===4?Math.PI/4:0);
     return Array.from({length:n},(_,i)=>[Math.cos(rot+i*TAU/n)*r,Math.sin(rot+i*TAU/n)*r]);
   }
-  const enemyIsSquare=e=>e.shape!=='circle'&&e.shape!=='cruciform'&&e.shape!=='starBattery'&&e.sides===4;
-  const enemyWorldPoly=e=>enemyOutline(e)?.map(([x,y])=>({x:e.x+x,y:e.y+y}));
+  // 貫通制限敵の当たり判定は、見た目（円）のまま四角にする（12/22 ユーザー指定）。四角は円にぴったり外接する正方形（半辺＝半径）。
+  const enemyHitSquare=e=>e.restriction==='pierce';
+  const enemyIsSquare=e=>enemyHitSquare(e)||e.shape!=='circle'&&e.shape!=='cruciform'&&e.shape!=='starBattery'&&e.sides===4;
+  const enemyWorldPoly=e=>enemyHitSquare(e)?[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>({x:e.x+x*e.r,y:e.y+y*e.r})):enemyOutline(e)?.map(([x,y])=>({x:e.x+x,y:e.y+y}));
   function nearestOnSegment(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);return {x:a.x+t*dx,y:a.y+t*dy};}
   function pointInPoly(p,pts){let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;}return inside;}
   function segmentsCross(a,b,c,d){const o=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);return o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0;}
@@ -620,7 +629,7 @@ function touchPowerUpWalls(unit,sides){
       const dx=unit.x-enemy.x,dy=unit.y-enemy.y,sep=Math.hypot(dx,dy),min=unit.r+enemy.r;if(sep>=min)return null;
       return {nx:sep>.001?dx/sep:0,ny:sep>.001?dy/sep:1,push:min-sep+.3};
     }
-    if(enemyIsSquare(enemy)){const h=enemy.r*Math.SQRT1_2;return boxNormal(unit,{x:enemy.x-h,y:enemy.y-h,w:h*2,h:h*2});}
+    if(enemyIsSquare(enemy)){const h=enemy.r*(enemyHitSquare(enemy)?1:Math.SQRT1_2);return boxNormal(unit,{x:enemy.x-h,y:enemy.y-h,w:h*2,h:h*2});}
     let best=Infinity,bx=0,by=0;
     for(let i=0;i<pts.length;i++){const q=nearestOnSegment(unit,pts[i],pts[(i+1)%pts.length]),d2=(q.x-unit.x)**2+(q.y-unit.y)**2;if(d2<best){best=d2;bx=q.x;by=q.y;}}
     const d=Math.sqrt(best),inside=pointInPoly(unit,pts);if(!inside&&d>=unit.r)return null;
@@ -682,6 +691,7 @@ function touchPowerUpWalls(unit,sides){
   function touchAlly(unit,ally){
     state.touchedAllies??=new Set();
     ultimateAllyContact(unit,ally); // 最後に触れた味方（マエストロ・v19）
+    turnRings(unit,ally); // リング：触れるたびに両方の色が変わる（このファイル末尾）
     if(state.touchedAllies.has(ally.id))return;
     state.touchedAllies.add(ally.id);
     ultimateEachAllyTouch(unit,ally); // ヤクモ・マエストロ（v19）
@@ -689,6 +699,7 @@ function touchPowerUpWalls(unit,sides){
     if(allyBoost&&state.touchedAllies.size===1){floatingText(unit.x,unit.y-55,'ATK ×'+allyBoost,'#368fc6',18);ring(unit.x,unit.y,'#6edbea',70,.5);}
     if(touchPowerActive()){const m=touchPowerMultiplier();floatingText(unit.x,unit.y-52,'TOUCH ×'+m,'#2f6fd1',16);ring(unit.x,unit.y,'#5b8fe0',62,.45);}
     allyTypeChangeTouch(unit,ally); // 味方に触れると撃種が変化（このファイル末尾）
+    passPowerBaton(unit,ally); // パワーバトンの受け渡し（このファイル末尾）
   }
   // 反対側へ同じ座標・速度で抜ける。進入方向を検査し、出口での即時再転送を防ぐ。
   function applyThroughWalls(unit){
@@ -721,6 +732,7 @@ function touchPowerUpWalls(unit,sides){
       if(!launched)touchVisionBases(unit); // ビジョンベース（このファイル末尾）
       if(!launched)touchLaserBases(unit); // 一斉発射式レーザーベース（このファイル末尾）
       applyBlocks(unit,launched);
+      applyVanishBoxes(unit,launched); // バニッシュボックス（このファイル末尾）
       applyContainers(unit);
       applyBarriers(unit);
       if(state.phase==='gameover')return;
@@ -885,7 +897,9 @@ function touchPowerUpWalls(unit,sides){
     state.rings = state.rings.filter(item => item.life > 0);
     state.beams = state.beams.filter(item => item.life > 0);
     state.trail = state.trail.filter(item => item.life > 0);
+    updatePowerBaton(dt);
     if (state.phase === 'moving') {
+      updatePowerAreaShot(dt); // パワーエリアショットの弾（このファイル末尾）。同じ瞬間に当たった時も先にエリアが開くように、キャラより先に動かす
       if (!state.unitStopped) updatePhysics(dt);
       if (state.phase === 'moving') updateLaunchedUnits(dt);
       updateVisionClones(dt); // ビジョンベースの分身（このファイル末尾）
@@ -1001,7 +1015,7 @@ function touchLaunchers(unit){
 }
 
 // 手番キャラの発射時：待機中のキャラを反対方向へ発射する（nx,ny は手番キャラの発射方向の単位ベクトル）
-function launcherOnLaunch(active,nx,ny,power){
+function launcherOnLaunch(active,nx,ny){
   const panels=currentLaunchers();
   for(const u of state.units){
     u.launcherTarget=null;u.launchStopped=false;u.launching=false;
@@ -1011,7 +1025,7 @@ function launcherOnLaunch(active,nx,ny,power){
     if(u.launchReady==null)continue;
     const from=panels[u.launchReady];u.launchReady=null;
     if(u===active||!from)continue; // 手番が回ってきたキャラは通常どおり自分で撃つ
-    const speed=(390+clamp(power,0,1)*710)*(u.speed*dashMultiplier(u)/100)*waterSpeedMultiplier();
+    const speed=LAUNCH_SPEED*(u.speed*dashMultiplier(u)/100)*waterSpeedMultiplier();
     u.vx=-nx*speed;u.vy=-ny*speed;
     u.launching=true;u.launchTime=0;u.launchTrail=[];u.warpCooldown=0;u.boostTime=0;
     u.enemyContacts=new Map();u.superUsed=new Set();u.lineContacts=new Set();u.heartContacts??=new Set();
@@ -1202,9 +1216,9 @@ function stepVisionClone(c,dt){
         if(!contact){
           c.vx*=VISION_BASE.retention;c.vy*=VISION_BASE.retention;
           const amount=visionCloneDamage(c);c.contacts.set(enemy.id,{amount,weak:hitsWeak(enemy,hit)});
-          damageEnemy(enemy,amount,false,{hit,owner:c.owner,charge:1});
+          damageEnemy(enemy,amount,false,{hit,owner:c.owner,charge:1,visionClone:true});
         }else if(!contact.weak&&hitsWeak(enemy,hit)){
-          contact.weak=true;damageEnemy(enemy,contact.amount,false,{hit,owner:c.owner,weakBonusOnly:true,charge:0});
+          contact.weak=true;damageEnemy(enemy,contact.amount,false,{hit,owner:c.owner,weakBonusOnly:true,charge:0,visionClone:true});
         }
         continue;
       }
@@ -1212,7 +1226,7 @@ function stepVisionClone(c,dt){
       c.x+=info.nx*info.push;c.y+=info.ny*info.push;
       if(dot<0){
         const r=reflectVelocity(c.vx,c.vy,info.nx,info.ny);c.vx=r.x*VISION_BASE.retention;c.vy=r.y*VISION_BASE.retention;
-        damageEnemy(enemy,visionCloneDamage(c),false,{hit,owner:c.owner,charge:1});
+        damageEnemy(enemy,visionCloneDamage(c),false,{hit,owner:c.owner,charge:1,visionClone:true});
       }
     }
     c.x=clamp(c.x,FIELD.left+c.r,FIELD.right-c.r);c.y=clamp(c.y,FIELD.top+c.r,FIELD.bottom-c.r);
@@ -1377,8 +1391,8 @@ function laserBaseThickness(count){const [base,add,max]=LASER_BASE.thickness;ret
 function activeLaserBases(){const b=state.laserBase;return b?[...b.active].filter(i=>(b.shots.get(i)||0)<LASER_BASE.maxShots):[];}
 function resetLaserBaseShot(){
   const active=state.units?.[state.activeUnit],bases=currentLaserBases();
-  // 砲身の向き（aim）もショットごとに消す：踏まれた・使用済みのベースも次のターンでは元どおりゆっくり回る（12/21 ユーザー指定）
-  state.laserBase={active:new Set(),shots:new Map(),aim:new Map(),inside:new Set(active?bases.map((p,i)=>panelTouch(active,{...p,r:p.r??LASER_BASE.r})?i:-1).filter(i=>i>=0):[])};
+  // 砲身の向き（aim）はショットが変わっても残す：最後に撃った方向を向いたまま。エリアが変わると最初の上向きに戻る（12/23 ユーザー指定で回転を廃止）
+  state.laserBase={active:new Set(),shots:new Map(),aim:state.laserBase?.aim||new Map(),inside:new Set(active?bases.map((p,i)=>panelTouch(active,{...p,r:p.r??LASER_BASE.r})?i:-1).filter(i=>i>=0):[])};
 }
 // レーザーベースの色：手番キャラのキャラカラー（12/21 ユーザー指定）。light はそれを白に寄せた色（光の粒用）
 function laserBaseColor(){const c=state.units?.[state.activeUnit]?.color;return /^#[0-9a-f]{6}$/i.test(c||'')?c:LASER_BASE.color;}
@@ -1418,4 +1432,144 @@ function touchLaserBaseEnemy(unit,enemy,info,launched){
     if((state.laserBase.shots.get(i)||0)>=LASER_BASE.maxShots)floatingText(b.x,b.y-40,'使用済み','#6b6f76',12);
   }
   floatingText(point.x,point.y-30,'LASER ×'+count,laserBaseColor(),14);state.shake=Math.max(state.shake,2+count*.5);tone(300+count*40,.16,'sawtooth',.026,0,120);
+}
+
+// ===========================================================================
+// パワーバトン（新ギミック・第33層、ギミック欄は青文字。モンスト本家の同名ギミックが元ネタ）
+//   ・ステージ（またはエリア）の batonMultiplier（倍率）があると有効。第33層は100倍。
+//   ・ステージ開幕に頭上からバトンが降ってきて、最初の手番キャラが持つ。持てるのは1体だけで、エリアが進んでも持ち主はそのまま。
+//   ・持っているキャラの与えるダメージ（直殴り・友情コンボの両方）が倍率ぶん上がる。判定は battle.js の damageEnemy（batonMultiplier）。
+//   ・手番キャラが味方に触れると、その味方へ渡す。手番キャラが持っていない時は、持ち主に触れると受け取る（本家と同じ）。
+//     手番キャラがバトンを持つターンは1回、持っていないターンは2回まで受け渡せる（ユーザー指定）。
+//     渡すのは友情コンボが発動する直前なので、受け取った味方の友情コンボから倍率が乗る。
+//   ・ランチャーで発射されたキャラは受け渡しをしない（Claude の判断）。
+// 描画は rendering.js 末尾の drawBatonCrest（持ち主の飾り）／drawPowerBaton（降ってくる・渡している途中のバトン）。
+// ===========================================================================
+const POWER_BATON={fallDelay:.35,fall:.75,pass:.28,colors:{main:'#ffb92e',light:'#fff1b8',deep:'#b8700a'}};
+function batonStageMultiplier(){const w=state.waves?.[state.wave];return w?.batonMultiplier??state.stage?.batonMultiplier??0;}
+function setupPowerBaton(){
+  if(!batonStageMultiplier()){state.powerBaton=null;return;}
+  if(state.powerBaton)resetPowerBatonTurn(state.units[state.activeUnit]);
+  else state.powerBaton={holder:state.units[state.activeUnit].id,passes:0,limit:1,fall:-POWER_BATON.fallDelay,pass:null};
+}
+function resetPowerBatonTurn(unit=state.units[state.activeUnit]){if(state.powerBaton){state.powerBaton.passes=0;state.powerBaton.limit=holdsBaton(unit)?1:2;}}
+function holdsBaton(unit){return !!unit&&!!state.powerBaton&&state.powerBaton.holder===unit.id;}
+function batonMultiplier(owner){return holdsBaton(owner)?batonStageMultiplier():1;}
+function passPowerBaton(unit,ally){
+  const b=state.powerBaton;
+  if(!b||(b.passes||0)>=b.limit||unit.launching||unit!==state.units[state.activeUnit])return;
+  const from=holdsBaton(unit)?unit:holdsBaton(ally)?ally:null;if(!from)return;
+  const to=from===unit?ally:unit;
+  b.passes=(b.passes||0)+1;b.holder=to.id;b.fall=null;b.pass={x:from.x,y:from.y,age:0};
+  ring(from.x,from.y,POWER_BATON.colors.light,46,.3);
+  floatingText(to.x,to.y-64,'パワーバトン ×'+batonStageMultiplier(),'#d98a00',16);
+  tone(620,.1,'triangle',.028,0,1240);
+}
+function updatePowerBaton(dt){
+  const b=state.powerBaton;if(!b)return;
+  if(b.pass&&(b.pass.age+=dt)>=POWER_BATON.pass){b.pass=null;const u=state.units.find(holdsBaton);if(u){ring(u.x,u.y,POWER_BATON.colors.main,72,.4);burst(u.x,u.y,POWER_BATON.colors.main,14,190);}}
+  if(b.fall!==null&&(b.fall+=dt)>=POWER_BATON.fall){
+    b.fall=null;const u=state.units.find(holdsBaton);if(!u)return;
+    ring(u.x,u.y,POWER_BATON.colors.main,95,.55);burst(u.x,u.y,POWER_BATON.colors.main,22,240);
+    floatingText(u.x,u.y-64,'パワーバトン ×'+batonStageMultiplier(),'#d98a00',17);tone(480,.18,'triangle',.03,0,1080);
+  }
+}
+
+// ===========================================================================
+// パワーエリアショット（新ギミック・第34層、ギミック欄は青文字。モンスト本家のエレメントショットが元ネタ）
+//   ・ステージ（またはエリア）の powerAreaShot={multiplier:倍率, radius:エリアの半径} で有効。第34層は120倍・半径115（中ぐらい）。
+//   ・引っぱると、キャラの矢印とは別にパワーエリアショットの矢印が出る。向きは引っぱりの長さで変わる：
+//     短い＝キャラの矢印の右90° → 長くするほど時計回りに後ろ（反対側）を通って → 最大＝左90°（本家と同じ、反対側の半円の範囲）。
+//   ・発射と同時にパワーボールがその向きへ飛び、壁で反射する。最初に触れた敵の、触れた位置を中心に円形のパワーエリアが開く（1ショット1回）。敵に当たらなければ開かない。
+//     重力バリア・減速などのギミックの影響は受けず、ブロックは通り抜ける。透明化中の敵には当たらない（Claude の判断）。
+//   ・キャラの中心がエリアの中にある間、そのキャラの与えるダメージ（直殴り・友情コンボの両方）が倍率ぶん上がる（既存のパワーエリアと同じ判定。battle.js の powerAreaMultiplier）。
+//   ・エリアはそのショットの間だけ（敵のターンに入ると消える）。
+// 描画は rendering.js 末尾の drawPowerAreaShot（エリアと弾）／drawPowerShotArrow（矢印）。
+// ===========================================================================
+const POWER_AREA_SHOT={ball:13,speed:3000,radius:115,arrowFrom:.12,arrowTo:.94,grow:.22,fade:.35,colors:{main:'#ff9d2e',light:'#ffe9a8',deep:'#c4560e'}};
+function powerAreaShotSettings(){const w=state.waves?.[state.wave];return w?.powerAreaShot??state.stage?.powerAreaShot??null;}
+function resetPowerAreaShot(){state.powerShot=null;}
+// 矢印の向き（ラジアン）。dx,dy＝キャラが飛ぶ向き、power＝引っぱりの長さ（0〜1）
+function powerShotAngle(dx,dy,power){
+  const k=clamp((power-POWER_AREA_SHOT.arrowFrom)/(POWER_AREA_SHOT.arrowTo-POWER_AREA_SHOT.arrowFrom),0,1);
+  return Math.atan2(dy,dx)+Math.PI/2+Math.PI*k;
+}
+function firePowerAreaShot(unit,dx,dy,power){
+  if(!powerAreaShotSettings()){state.powerShot=null;return;}
+  const a=powerShotAngle(dx,dy,power),v=POWER_AREA_SHOT.speed;
+  state.powerShot={ball:{x:unit.x,y:unit.y,r:POWER_AREA_SHOT.ball,vx:Math.cos(a)*v,vy:Math.sin(a)*v,trail:[]},area:null};
+  ring(unit.x,unit.y,POWER_AREA_SHOT.colors.main,58,.3);tone(760,.08,'sine',.02,0,1180);
+}
+function updatePowerAreaShot(dt){
+  const s=state.powerShot;if(!s)return;
+  if(s.area)s.area.age+=dt;
+  const b=s.ball;if(!b)return;
+  const steps=Math.max(1,Math.ceil(POWER_AREA_SHOT.speed*dt/8)),step=dt/steps;
+  for(let i=0;i<steps;i++){
+    b.x+=b.vx*step;b.y+=b.vy*step;
+    if(i%3===0){b.trail.push({x:b.x,y:b.y});if(b.trail.length>14)b.trail.shift();}
+    if(b.x<FIELD.left+b.r||b.x>FIELD.right-b.r){b.vx*=-1;b.x=clamp(b.x,FIELD.left+b.r,FIELD.right-b.r);ring(b.x,b.y,POWER_AREA_SHOT.colors.light,24,.2);}
+    if(b.y<FIELD.top+b.r||b.y>FIELD.bottom-b.r){b.vy*=-1;b.y=clamp(b.y,FIELD.top+b.r,FIELD.bottom-b.r);ring(b.x,b.y,POWER_AREA_SHOT.colors.light,24,.2);}
+    if(state.enemies.some(e=>e.alive&&!e.transparent&&contactEnemy(b,e))){
+      const set=powerAreaShotSettings(),r=set.radius??POWER_AREA_SHOT.radius;
+      s.ball=null;s.area={x:b.x,y:b.y,r,age:0};
+      ring(b.x,b.y,POWER_AREA_SHOT.colors.main,r+22,.45);burst(b.x,b.y,POWER_AREA_SHOT.colors.main,24,300);
+      floatingText(b.x,clamp(b.y-r-8,FIELD.top+20,FIELD.bottom),'POWER AREA ×'+set.multiplier,'#d9700f',16);tone(320,.22,'triangle',.032,0,900);
+      return;
+    }
+  }
+}
+// ショットが終わったら、弾もエリアも消える（薄れていく間は倍率なし）
+function endPowerAreaShot(){const s=state.powerShot;if(!s)return;s.ball=null;if(s.area)s.area.endedAt=state.clock;}
+function powerShotAreaAt(unit){const a=state.powerShot?.area;return !!a&&a.endedAt===undefined&&Math.hypot(unit.x-a.x,unit.y-a.y)<=a.r;}
+
+// ===========================================================================
+// リング（12/23・第38層〜。モンスト本家の「リング」が元ネタ。描画は rendering.js 末尾の drawRing）
+//   ・ステージ（またはエリア）の ringMultipliers=[青,黄,赤 の倍率] があると、味方全員にリングが付く（開幕は全員青）。
+//   ・手番キャラが味方に触れるたびに、触れた側・触れられた側の両方のリングが 青→黄→赤→青… と変わる（本家と同じ）。回数の上限はなく、同じ味方でも離れてから触れ直せば変わる。
+//   ・倍率はリングの持ち主が与えるダメージ（直殴り・友情コンボ）に乗る（battle.js damageEnemy）。友情は色が変わった後の倍率。
+//   ・色は次のターン・次のエリアへ引き継ぐ（Claude の判断）。
+// ===========================================================================
+const RING_COLORS=['#3d8bff','#ffc928','#ff4637'];
+function ringMultipliers(){const w=state.waves?.[state.wave];return w?.ringMultipliers??state.stage?.ringMultipliers??null;}
+function ringMultiplier(owner){const m=ringMultipliers();return m&&owner?m[owner.ring||0]??1:1;}
+function setupRings(){for(const u of state.units)u.ring=ringMultipliers()?u.ring||0:0;}
+function turnRings(unit,ally){
+  const m=ringMultipliers();if(!m)return;
+  for(const u of [unit,ally]){
+    u.ring=((u.ring||0)+1)%m.length;u.ringAt=state.clock;
+    floatingText(u.x,u.y-50,'RING ×'+m[u.ring],RING_COLORS[u.ring],15);ring(u.x,u.y,RING_COLORS[u.ring],58,.35);
+  }
+  tone([360,520,700][unit.ring],.08,'triangle',.022,0,[260,700,980][unit.ring]);
+}
+
+// ===========================================================================
+// バニッシュボックス（12/23・第39層〜。モンスト本家の同名ギミックが元ネタ。描画は rendering.js 末尾の drawVanishBoxes）
+//   ・gimmicks.vanishBoxes=[{x,y,w,h}]。ブロックと同じ当たり判定で跳ね返る。アンチブロックでもすり抜けない（Claude の判断）。
+//   ・手番キャラが触れた順番が最後だったボックスが、次のターンの間だけ消え、その次のターンに戻る。何も触れなければ何も消えない。
+//   ・触れた判定は各ボックス1ターンに1回だけ（2回目以降に触れても順番は変わらない）。最後に触れたボックスは赤く光る。
+//   ・消えたボックスが戻る時に重なっているキャラは、一度外へ出るまでぶつからない（ブロックと同じ扱い）。
+//   state.vanish={boxes, touched:触れたボックスの番号（触れた順）, gone:このターン消えている番号, at:触れた・切り替わった時刻}
+// ===========================================================================
+function setupVanishBoxes(g){state.vanish={boxes:g.vanishBoxes||[],touched:[],gone:null,at:-10};resetVanishGrace();}
+function resetVanishGrace(){for(const u of state.units)u.vanishGrace=new Set(state.vanish.boxes.map((b,i)=>overlapsBlock(u,b)?i:-1).filter(i=>i>=0));}
+function activeVanishBoxes(){const v=state.vanish;return v?v.boxes.filter((_,i)=>i!==v.gone):[];}
+function nextVanishTurn(){
+  const v=state.vanish;if(!v?.boxes.length)return;
+  v.gone=v.touched.at(-1)??null;v.touched=[];v.at=state.clock;resetVanishGrace();
+  if(v.gone!==null){const b=v.boxes[v.gone];floatingText(b.x+b.w/2,b.y+b.h/2,'VANISH','#e0535c',14);}
+}
+function applyVanishBoxes(unit,launched=false){
+  const v=state.vanish;if(!v?.boxes.length)return;
+  for(let i=0;i<v.boxes.length;i++){
+    if(i===v.gone)continue;const b=v.boxes[i];
+    if(unit.vanishGrace?.has(i)){if(!overlapsBlock(unit,b))unit.vanishGrace.delete(i);else continue;}
+    const hit=boxNormal(unit,b);if(!hit)continue;
+    unit.x+=hit.nx*hit.push;unit.y+=hit.ny*hit.push;
+    const dot=unit.vx*hit.nx+unit.vy*hit.ny;if(dot>=0)continue;
+    unit.vx-=2*dot*hit.nx;unit.vy-=2*dot*hit.ny;unit.enemyContacts?.clear(); // ループヒット：ブロックと同じ
+    burst(unit.x,unit.y,'#c9ced8',3,45);
+    if(launched||v.touched.includes(i))continue;
+    v.touched.push(i);v.at=state.clock;tone(300,.07,'square',.014,0,190);
+  }
 }

@@ -115,7 +115,8 @@
     if (effect.side==='ally') damageEnemy(effect.target,effect.damage,true,{charge:1.5,hit:{...p,radius}});
     else damageTeam(effect.damage,effect.target.x,effect.target.y,effect.target);
     if(effect.poison&&!effect.visualOnly)applyPoison(effect.target,effect.side==='enemy');
-    ring(p.x,p.y,effect.color,radius,.45);burst(p.x,p.y,effect.color,16,150);
+    ring(p.x,p.y,effect.color,radius,.45);burst(p.x,p.y,effect.poison?'#a561d4':effect.side==='ally'?effect.color:'#ff8a2a',16,150);
+    state.rings.push({x:p.x,y:p.y,radius,life:.28,max:.28,meteor:effect.poison?'poison':'fire',color:effect.side==='ally'?effect.color:null}); // 着弾の閃光（描画は rendering.js の drawMeteorImpact）
     tone(95,.18,'triangle',.035,0,38);
     effect.left--;effect.impact=null;effect.wait=effect.side==='ally'?METEOR.allyGap:METEOR.gap;
     return effect.left>0;
@@ -311,7 +312,7 @@
       for(let i=1;i<9;i++){const jitter=(i%2?1:-1)*9;ctx.lineTo(s.from.x+dx*i/9-dy/l*jitter,s.from.y+dy*i/9+dx/l*jitter);}ctx.lineTo(s.to.x,s.to.y);ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#fff7d8';ctx.lineWidth=1.5;ctx.stroke();ctx.strokeStyle=e.color;
     }
     else for(const b of e.balls){
-      ctx.strokeStyle=e.color;ctx.lineWidth=5;ctx.globalAlpha=.45;ctx.beginPath();b.trail.forEach((p,i)=>{if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);});ctx.stroke();ctx.globalAlpha=1;ctx.shadowColor=e.color;ctx.shadowBlur=10;ctx.beginPath();ctx.arc(b.x,b.y,e.type==='satellites'||e.type==='involute'?EXPANSION_BALL_RADIUS:8,0,TAU);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x-3,b.y-3,e.type==='satellites'||e.type==='involute'?4:3,0,TAU);ctx.fill();ctx.fillStyle=e.color;
+      ctx.strokeStyle=e.color;ctx.lineWidth=5;ctx.globalAlpha=.45;ctx.beginPath();b.trail.forEach((p,i)=>{if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);});ctx.stroke();ctx.globalAlpha=1;glowDot(b.x,b.y,e.type==='satellites'||e.type==='involute'?EXPANSION_BALL_RADIUS:8,e.color,10);ctx.beginPath();ctx.arc(b.x,b.y,e.type==='satellites'||e.type==='involute'?EXPANSION_BALL_RADIUS:8,0,TAU);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x-3,b.y-3,e.type==='satellites'||e.type==='involute'?4:3,0,TAU);ctx.fill();ctx.fillStyle=e.color;
     }
     ctx.restore();
   }
@@ -714,6 +715,7 @@
   function enemyAttack(enemy, attack) {
     if (!enemy.alive || state.phase !== 'enemy') return; // 透明な敵・剣持ち敵も攻撃する
     attack.remaining = attack.interval;
+    if (attack.needs && !selectEffectTargets(attack.needs).some(e => e.alive)) return; // needs：この敵が誰もいない間は何もしない（第38層の召喚敵）
     const spec = { ...ENEMY_ATTACKS[attack.kind], ...attack };
     if(attack.kind==='reflectCross'||attack.kind==='crossLaser')spec.bounces=2;
     const base = enemy.boss ? 1150 : 370 + state.wave * 70;
@@ -745,7 +747,7 @@
       if(spec.retreat){enemy.alive=false;enemy.hp=0;enemy.retreated=true;floatingText(enemy.x,enemy.y,'撤退','#7c92a8',16);resolveRetreats();}
     }
     else if(attack.kind==='allRangeBullet')queueEffect({type:'allRangeBullet',side:'enemy',x:enemy.x,y:enemy.y,color,damage,count:spec.count??100,age:0,bullets:[],emitted:0,wait:0});
-    else if(attack.kind==='revive')applyEnemyEffect({type:'revive',targets:spec.targets,hpRatio:spec.hpRatio,limit:spec.limit,skipRestricted:spec.skipRestricted},enemy);
+    else if(attack.kind==='revive')applyEnemyEffect({type:'revive',targets:spec.targets,hpRatio:spec.hpRatio,limit:spec.limit,limitMax:spec.limitMax,skipRestricted:spec.skipRestricted},enemy);
     else if(attack.kind==='effect')for(const effect of spec.effects||[])applyEnemyEffect(effect,enemy);
     else if(attack.kind==='mines'||attack.kind==='photons')scatterPickups(attack.kind==='mines'?'mine':'photon',spec.count,spec.wall);
     else if(attack.kind==='plusLaser'){

@@ -204,7 +204,7 @@
   }
 
   function toggleMember(id) {
-    if (!isCharacterUnlocked(id)) { setFormationNote(isMedalExchangeCharacter(id) ? "メダル交換画面でメダル"+MEDAL_EXCHANGE_COSTS[id]+"枚と交換すると編成できます。" : isChipExchangeCharacter(id) ? "チップ生成画面でチップの欠片"+CHIP_EXCHANGE_COSTS[id]+"個と交換すると編成できます。" : isGachaCharacter(id) ? "ガチャで入手すると編成できます。" : CHARACTER_UNLOCKS[id] + "クリアで解放されます。"); return; }
+    if (!isCharacterUnlocked(id)) { setFormationNote(isMedalExchangeCharacter(id) ? "メダル交換画面でメダル"+MEDAL_EXCHANGE_COSTS[id]+"枚と交換すると編成できます。" : isChipExchangeCharacter(id) ? "チップ生成画面でチップの欠片"+CHIP_EXCHANGE_COSTS[id]+"個と交換すると編成できます。" : isGachaCharacter(id) ? "ガチャで入手すると編成できます。" : STAGE_BY_ID[CHARACTER_UNLOCKS[id]]?.secretCode ? characterUnlockText(id) : CHARACTER_UNLOCKS[id] + "クリアで解放されます。"); return; }
     const index = team.indexOf(id);
     if (index >= 0) {
       team.splice(index, 1);
@@ -315,7 +315,7 @@
     if(deep)setText('chapter-progress','前の層をクリアすると、次の層へ進めます。');
     if(special)setText('chapter-progress','高難易度チャレンジ ｜ スペシャルステージ');
     $('stage-panel').setAttribute('aria-labelledby','chapter-tab-'+chapter);
-    $('stage-list').innerHTML = STAGES.filter(s=>deep?s.category==='deep'&&deepGroup(s)===chapter:(s.category||'normal')===category&&s.id.split('-')[0]===chapter).map(stage => {
+    $('stage-list').innerHTML = STAGES.filter(s=>isStageListed(s)&&(deep?s.category==='deep'&&deepGroup(s)===chapter:(s.category||'normal')===category&&s.id.split('-')[0]===chapter)).map(stage => {
       const selected = stage.id === selectedStageId;
       const bestScore = loadBest(stage.id);
       return `<button type="button" class="stage-card${selected ? ' is-selected' : ''}" role="listitem" data-stage="${stage.id}" aria-pressed="${selected}">
@@ -340,6 +340,7 @@
     $('stage-setting-cube').checked = settings.cube;
     $('stage-setting-heart-fruit').checked = settings.heartFruitDisabled;
     $('stage-setting-images').checked = settings.imageReplacement;
+    $('stage-setting-fixed-background').checked = settings.fixedBackground;
     $('stage-setting-background').value = settings.backgroundColor;
     setText('stage-settings-current', `${stage.id}：${stage.name}`);
   }
@@ -383,6 +384,7 @@
     ['stage-setting-cube', 'cube'],
     ['stage-setting-heart-fruit', 'heartFruitDisabled'],
     ['stage-setting-images', 'imageReplacement'],
+    ['stage-setting-fixed-background', 'fixedBackground'],
   ]) {
     const checkbox = $(id);
     if (checkbox) checkbox.addEventListener('change', event => {

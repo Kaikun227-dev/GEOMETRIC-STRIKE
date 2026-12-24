@@ -1141,7 +1141,7 @@ drawNewFriendship=function(e){
 // 構成：外側の発光リング → 回転する紋章リング（刻印と菱形のノード）→ 内側の逆回転セグメント → 床の六角格子 → 立ち昇る光の粒 → 周期的な波動 → 中央の紋章（上向きの剣と山形）
 const pfRand=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x);};
 const pfRgba=(hex,a)=>'rgba('+satRgb(hex)+','+a+')';
-function drawPowerFieldEmblem(color,size,alpha){
+function drawPowerFieldEmblem(ctx,color,size,alpha){
   ctx.save();ctx.globalAlpha=alpha;ctx.lineJoin='round';
   // 上向きの剣
   ctx.beginPath();ctx.moveTo(0,-size);ctx.lineTo(size*.13,-size*.62);ctx.lineTo(size*.13,size*.3);ctx.lineTo(-size*.13,size*.3);ctx.lineTo(-size*.13,-size*.62);ctx.closePath();
@@ -1153,7 +1153,7 @@ function drawPowerFieldEmblem(color,size,alpha){
   ctx.restore();
 }
 // 友情フィールド（v26r）の紋章：2つの輪が結び合う「絆」の印＋左右の上昇シェブロン（パワーフィールドの剣の代わり）
-function drawFriendFieldEmblem(color,size,alpha){
+function drawFriendFieldEmblem(ctx,color,size,alpha){
   ctx.save();ctx.globalAlpha=alpha;ctx.lineCap='round';
   const r=size*.42,dx=size*.26;
   for(const [sx,c] of [[-1,'#ffffff'],[1,pfRgba(color,1)]]){ctx.strokeStyle=c;ctx.lineWidth=size*.13;ctx.beginPath();ctx.arc(sx*dx,-size*.12,r,0,TAU);ctx.stroke();}
@@ -1163,53 +1163,67 @@ function drawFriendFieldEmblem(color,size,alpha){
   for(const sx of [-1,1])for(let k=0;k<2;k++){const x=sx*size*.95,y=size*.25-k*size*.32;ctx.beginPath();ctx.moveTo(x-size*.17,y+size*.12);ctx.lineTo(x,y-size*.04);ctx.lineTo(x+size*.17,y+size*.12);ctx.stroke();}
   ctx.restore();
 }
+// 動かない部分は色と大きさごとに1度だけ画像にして貼る（12/23・描画の軽量化）。毎フレーム描くのは、波動・回る刻印と弧・光の粒だけ
+// 床：中心は淡く、縁に向かって色が濃くなるドーム＋外側の発光リング＋紋章リングの2本の円
+function paintFieldFloor(g,R,c){
+  const base=g.createRadialGradient(0,0,0,0,0,R);base.addColorStop(0,pfRgba(c,.05));base.addColorStop(.7,pfRgba(c,.1));base.addColorStop(.93,pfRgba(c,.26));base.addColorStop(1,pfRgba(c,0));
+  g.fillStyle=base;g.beginPath();g.arc(0,0,R,0,TAU);g.fill();
+  g.save();g.shadowColor=c;g.shadowBlur=18;g.strokeStyle=c;g.lineWidth=3.5;g.beginPath();g.arc(0,0,R,0,TAU);g.stroke();g.restore();
+  g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=1.2;g.beginPath();g.arc(0,0,R-3,0,TAU);g.stroke();
+  g.strokeStyle=pfRgba(c,.85);g.lineWidth=1.4;for(const k of [.86,.79]){g.beginPath();g.arc(0,0,R*k,0,TAU);g.stroke();}
+}
+// 六角格子（円の内側だけ）
+function paintFieldGrid(g,R,c){
+  g.beginPath();g.arc(0,0,R*.9,0,TAU);g.clip();g.strokeStyle=c;g.lineWidth=1;
+  const hs=22,hh=hs*Math.sqrt(3),rows=Math.ceil(R/hh)+1,cols=Math.ceil(R/(hs*1.5))+1;
+  for(let row=-rows;row<=rows;row++)for(let col=-cols;col<=cols;col++){
+    const cx=col*hs*1.5,cy=row*hh+(col&1?hh/2:0);if(Math.hypot(cx,cy)>R)continue;
+    g.beginPath();for(let i=0;i<6;i++){const an=i*Math.PI/3,x=cx+Math.cos(an)*hs*.92,y=cy+Math.sin(an)*hs*.92;if(i)g.lineTo(x,y);else g.moveTo(x,y);}g.closePath();g.stroke();}
+}
 function drawPowerFields(){
   for(const f of state.powerFields||[]){
     const friend=f.kind==='friend'; // 友情フィールド（v26r）：紋章と札だけ変える
-    const t=state.clock,age=t-f.born,grow=1-Math.pow(1-Math.min(1,age/.35),3),R=f.r*grow,c=f.color;
+    const t=state.clock,age=t-f.born,grow=1-Math.pow(1-Math.min(1,age/.35),3),R=f.r*grow,c=f.color,r=f.r;
     if(R<2)continue;
     ctx.save();ctx.translate(f.x,f.y);
-    // 床：中心は淡く、縁に向かって色が濃くなるドーム
-    const base=ctx.createRadialGradient(0,0,0,0,0,R);base.addColorStop(0,pfRgba(c,.05));base.addColorStop(.7,pfRgba(c,.1));base.addColorStop(.93,pfRgba(c,.26));base.addColorStop(1,pfRgba(c,0));
-    ctx.fillStyle=base;ctx.beginPath();ctx.arc(0,0,R,0,TAU);ctx.fill();
-    // 六角格子（円の内側だけ・ゆっくり脈動）
-    ctx.save();ctx.beginPath();ctx.arc(0,0,R*.9,0,TAU);ctx.clip();
-    ctx.strokeStyle=pfRgba(c,.13+.05*Math.sin(t*2));ctx.lineWidth=1;const hs=22,hh=hs*Math.sqrt(3);
-    for(let row=-Math.ceil(R/hh)-1;row<=Math.ceil(R/hh)+1;row++)for(let col=-Math.ceil(R/(hs*1.5))-1;col<=Math.ceil(R/(hs*1.5))+1;col++){
-      const cx=col*hs*1.5,cy=row*hh+(col&1?hh/2:0);if(Math.hypot(cx,cy)>R)continue;
-      ctx.beginPath();for(let i=0;i<6;i++){const an=i*Math.PI/3;const x=cx+Math.cos(an)*hs*.92,y=cy+Math.sin(an)*hs*.92;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);}ctx.closePath();ctx.stroke();}
+    // 床と六角格子（格子はゆっくり脈動）。広がっている間だけ、同じ画像を伸ばして貼る
+    ctx.save();if(grow<1)ctx.scale(grow,grow);const stretch=grow<1;
+    pasteBody('field'+r+c,[-r-28,-r-28,r*2+56,r*2+56],g=>paintFieldFloor(g,r,c),{stretch});
+    ctx.globalAlpha=.13+.05*Math.sin(t*2);pasteBody('fieldGrid'+r+c,[-r*.9,-r*.9,r*1.8,r*1.8],g=>paintFieldGrid(g,r,c),{stretch});
     ctx.restore();
     // 周期的な波動（中心から縁へ）
     for(let k=0;k<2;k++){const u=((t*.55+k*.5)%1);ctx.strokeStyle=pfRgba(c,.45*(1-u));ctx.lineWidth=2+4*(1-u);ctx.beginPath();ctx.arc(0,0,R*(.15+.85*u),0,TAU);ctx.stroke();}
-    // 外側の発光リング
-    ctx.save();ctx.shadowColor=c;ctx.shadowBlur=18;ctx.strokeStyle=pfRgba(c,.95);ctx.lineWidth=3.5;ctx.beginPath();ctx.arc(0,0,R,0,TAU);ctx.stroke();ctx.restore();
-    ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(0,0,R-3,0,TAU);ctx.stroke();
-    // 紋章リング：刻印（短い線）と菱形のノードが回転
-    ctx.save();ctx.rotate(t*.35);
-    ctx.strokeStyle=pfRgba(c,.85);ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(0,0,R*.86,0,TAU);ctx.stroke();ctx.beginPath();ctx.arc(0,0,R*.79,0,TAU);ctx.stroke();
-    for(let i=0;i<48;i++){const an=i*TAU/48,r0=R*.8,r1=R*(i%4===0?.86:.83);ctx.lineWidth=i%4===0?2:1;ctx.beginPath();ctx.moveTo(Math.cos(an)*r0,Math.sin(an)*r0);ctx.lineTo(Math.cos(an)*r1,Math.sin(an)*r1);ctx.stroke();}
-    for(let i=0;i<6;i++){const an=i*TAU/6;ctx.save();ctx.translate(Math.cos(an)*R*.825,Math.sin(an)*R*.825);ctx.rotate(an);
-      ctx.fillStyle='#ffffff';ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(6,0);ctx.lineTo(0,9);ctx.lineTo(-6,0);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
+    // 紋章リング：刻印（短い線）と菱形のノードが回転。同じ太さ・同じ色のものはまとめて1回で描く
+    ctx.save();ctx.rotate(t*.35);ctx.strokeStyle=pfRgba(c,.85);
+    for(const major of [true,false]){ctx.lineWidth=major?2:1;ctx.beginPath();for(let i=0;i<48;i++){if((i%4===0)!==major)continue;const an=i*TAU/48,r0=R*.8,r1=R*(major?.86:.83);ctx.moveTo(Math.cos(an)*r0,Math.sin(an)*r0);ctx.lineTo(Math.cos(an)*r1,Math.sin(an)*r1);}ctx.stroke();}
+    ctx.beginPath();for(let i=0;i<6;i++){const an=i*TAU/6,x=Math.cos(an),y=Math.sin(an),m=R*.825;ctx.moveTo(x*m+y*9,y*m-x*9);ctx.lineTo(x*(m+6),y*(m+6));ctx.lineTo(x*m-y*9,y*m+x*9);ctx.lineTo(x*(m-6),y*(m-6));ctx.closePath();}
+    ctx.fillStyle='#ffffff';ctx.strokeStyle=c;ctx.lineWidth=2;ctx.fill();ctx.stroke();
     ctx.restore();
     // 内側の逆回転セグメント（3本の弧）
-    ctx.save();ctx.rotate(-t*.8);ctx.strokeStyle=pfRgba(c,.7);ctx.lineWidth=4;ctx.lineCap='round';
-    for(let i=0;i<3;i++){const a0=i*TAU/3;ctx.beginPath();ctx.arc(0,0,R*.5,a0,a0+TAU/3*.62);ctx.stroke();}
-    ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1.2;for(let i=0;i<3;i++){const a0=i*TAU/3+.15;ctx.beginPath();ctx.arc(0,0,R*.44,a0,a0+TAU/3*.45);ctx.stroke();}
+    ctx.save();ctx.rotate(-t*.8);ctx.lineCap='round';
+    for(const [m,from,span,width,color] of [[.5,0,.62,4,pfRgba(c,.7)],[.44,.15,.45,1.2,'rgba(255,255,255,.7)']]){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();for(let i=0;i<3;i++){const a0=i*TAU/3+from;ctx.moveTo(Math.cos(a0)*R*m,Math.sin(a0)*R*m);ctx.arc(0,0,R*m,a0,a0+TAU/3*span);}ctx.stroke();}
     ctx.restore();
-    // 立ち昇る光の粒
-    for(let i=0;i<26;i++){const u=(t*.45+pfRand(i))%1,an=pfRand(i+50)*TAU,rr=R*Math.sqrt(pfRand(i+90))*.88,x=Math.cos(an)*rr,y=Math.sin(an)*rr-u*36;
-      ctx.globalAlpha=Math.sin(u*Math.PI)*.85;ctx.fillStyle=i%3?'#ffffff':c;ctx.beginPath();ctx.arc(x,y,1.2+pfRand(i+7)*1.6,0,TAU);ctx.fill();}
-    ctx.globalAlpha=1;
-    // 中央の紋章と光
-    const glow=ctx.createRadialGradient(0,0,0,0,0,R*.32);glow.addColorStop(0,pfRgba(c,.35+.1*Math.sin(t*4)));glow.addColorStop(1,pfRgba(c,0));ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,0,R*.32,0,TAU);ctx.fill();
-    (friend?drawFriendFieldEmblem:drawPowerFieldEmblem)(c,24+2*Math.sin(t*3),.92);
+    // 立ち昇る光の粒：濃さを6段階にそろえ、同じ色と濃さの粒をまとめて描く
+    const motes=new Map();
+    for(let i=0;i<26;i++){const u=(t*.45+pfRand(i))%1,level=Math.round(Math.sin(u*Math.PI)*6);if(!level)continue;
+      const an=pfRand(i+50)*TAU,rr=R*Math.sqrt(pfRand(i+90))*.88,key=level*2+(i%3?0:1);if(!motes.has(key))motes.set(key,[]);motes.get(key).push([Math.cos(an)*rr,Math.sin(an)*rr-u*36,1.2+pfRand(i+7)*1.6]);}
+    for(const [key,list] of motes){ctx.globalAlpha=(key>>1)/6*.85;ctx.fillStyle=key&1?c:'#ffffff';ctx.beginPath();for(const [x,y,s] of list){ctx.moveTo(x+s,y);ctx.arc(x,y,s,0,TAU);}ctx.fill();}
+    // 中央の光と紋章（光は濃さ、紋章は大きさがゆっくり脈動）
+    ctx.save();if(stretch)ctx.scale(grow,grow);ctx.globalAlpha=(.35+.1*Math.sin(t*4))/.45;
+    pasteBody('fieldGlow'+r+c,[-r*.32,-r*.32,r*.64,r*.64],g=>{const glow=g.createRadialGradient(0,0,0,0,0,r*.32);glow.addColorStop(0,pfRgba(c,.45));glow.addColorStop(1,pfRgba(c,0));g.fillStyle=glow;g.beginPath();g.arc(0,0,r*.32,0,TAU);g.fill();},{stretch});
+    ctx.restore();
+    ctx.save();const beat=(24+2*Math.sin(t*3))/26;ctx.globalAlpha=.92;ctx.scale(beat,beat);
+    pasteBody('fieldEmblem'+friend+c,[-34,-30,68,60],g=>(friend?drawFriendFieldEmblem:drawPowerFieldEmblem)(g,c,26,1),{stretch:true});
+    ctx.restore();ctx.globalAlpha=1;
     // 出現時の閃光
     if(age<.5){const k=1-age/.5;ctx.strokeStyle='rgba(255,255,255,'+k+')';ctx.lineWidth=6*k;ctx.beginPath();ctx.arc(0,0,R*(1+.15*(1-k)),0,TAU);ctx.stroke();}
     // 表示：倍率（上側の縁に札）
     const label=friend?'FRIEND ×'+FRIEND_FIELD.mult:'ATK ×1.5'; // 残りターンの表記はなし（v15）
-    ctx.font='bold 12px Arial';const w=ctx.measureText(label).width+18,y=-R-2;
-    ctx.fillStyle=c;ctx.beginPath();ctx.roundRect?ctx.roundRect(-w/2,y-10,w,20,10):ctx.rect(-w/2,y-10,w,20);ctx.fill();
-    ctx.strokeStyle='#ffffff';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,0,y);
+    ctx.translate(0,-R-2);
+    pasteBody('fieldLabel'+label+c,[-60,-12,120,24],g=>{
+      g.font='bold 12px Arial';const w=g.measureText(label).width+18;
+      g.fillStyle=c;g.beginPath();g.roundRect?g.roundRect(-w/2,-10,w,20,10):g.rect(-w/2,-10,w,20);g.fill();
+      g.strokeStyle='#ffffff';g.lineWidth=1.5;g.stroke();g.fillStyle='#ffffff';g.textAlign='center';g.textBaseline='middle';g.fillText(label,0,0);});
     ctx.restore();
   }
 }
@@ -2481,8 +2495,7 @@ drawNewFriendship=function(e){
       ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(b.to.x,b.to.y);
       if(!e.fired){ctx.globalAlpha=.4+Math.sin(e.age*40)*.12;ctx.strokeStyle=e.color;ctx.lineWidth=1.5;ctx.setLineDash([6,8]);ctx.stroke();ctx.setLineDash([]);continue;}
       const fading=e.fired>=ALL_LASER.volleys?f:1; // 3回目の後は消えていく
-      ctx.globalAlpha=(.28+f*.72)*fading;ctx.strokeStyle=e.color;ctx.shadowColor=e.color;ctx.shadowBlur=16;ctx.lineWidth=W*(.45+.55*f);ctx.stroke();
-      ctx.shadowBlur=0;ctx.strokeStyle='#ffffff';ctx.lineWidth=W*.3*(.4+.6*f);ctx.stroke();
+      ctx.globalAlpha=(.28+f*.72)*fading;drawFriendLaser(e.x,e.y,b.to.x,b.to.y,W*(.45+.55*f),W*.3*(.4+.6*f),e.color);
     }
     if(e.fired){ctx.globalAlpha=.4+f*.6;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(e.x,e.y,6+f*14,0,TAU);ctx.fill();}
     ctx.restore();return;

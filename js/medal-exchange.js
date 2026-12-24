@@ -12,7 +12,7 @@
 // メダル交換でメダル1枚 → チップの欠片 MEDAL_SHARDS 個／拡張1個／メダル交換キャラ。
 // メダル交換キャラ：id: 必要なメダルの数（交換画面はこのファイルの下半分）
 // v35：ラグナロク・ティルナノーグ・コキュートス・エルドラド・スケルツァンドを追加（数はユーザーの指定がなかったので、那由多などと同じ2枚に仮決め）
-const MEDAL_EXCHANGE_COSTS={ragnarok:1,tirnanog:1,cocytus:1,eldorado:1,scherzando:1,nayuta:2,araya:2,serenity:2,infinity:2,mysterious:6,melancolin:2,ricochet:4}; // v35b：メラン＆コリン（ガチャから移動・ユーザー指定で2枚）
+const MEDAL_EXCHANGE_COSTS={ragnarok:1,tirnanog:1,cocytus:1,eldorado:1,scherzando:1,nayuta:2,araya:2,serenity:2,infinity:2,mysterious:6,melancolin:2,ricochet:4,division:2,doubt:2,eliminator:2,ignore:2,unfair:2}; // v35b：メラン＆コリン（ガチャから移動・ユーザー指定で2枚）。v64：ディヴィジョン・ダウト・エリミネイター・イグノー・アンフェア（ユーザー指定で各2枚）
 const isMedalExchangeCharacter=id=>Object.hasOwn(MEDAL_EXCHANGE_COSTS,id);
 const MEDAL_SHARDS=100,MEDAL_EXPAND_COST=1;
 const MEDAL_DROP_RATE=.05,MEDAL_MINING_SCALE=.05/.16; // 採掘補正（編成全員の合計）1あたりの上昇。採掘L1枚（.16）で+5% → 10%

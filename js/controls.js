@@ -53,6 +53,7 @@
       const ty = Math.abs(vy) < 0.0001 ? Infinity : (vy > 0 ? bounds.bottom - y : bounds.top - y) / vy;
       let obstacle=null;
       if(!hasAbility(state.units[state.activeUnit],'ab'))for(const b of state.waves[state.wave].gimmicks?.blocks||[]){const hit=rayBlock(x,y,vx,vy,b,UNIT_RADIUS);if(hit&&(!obstacle||hit.t<obstacle.t))obstacle=hit;}
+      for(const b of activeVanishBoxes()){const hit=rayBlock(x,y,vx,vy,b,UNIT_RADIUS);if(hit&&(!obstacle||hit.t<obstacle.t))obstacle=hit;} // バニッシュボックス（simulation.js 末尾）
       if(cubeActive())for(const ally of state.units){if(ally===state.units[state.activeUnit])continue;const h=cubeHalf(ally),hit=rayBlock(x,y,vx,vy,{x:ally.x-h,y:ally.y-h,w:h*2,h:h*2},UNIT_RADIUS);if(hit&&(!obstacle||hit.t<obstacle.t))obstacle=hit;}
       for(const c of state.areaContainers||[]){const hit=rayBlock(x,y,vx,vy,containerRect(c),UNIT_RADIUS);if(hit&&(!obstacle||hit.t<obstacle.t))obstacle=hit;}
       for(const o of barriers){
@@ -82,6 +83,8 @@
     return points;
   }
 
+  // 発射の速さは引っぱりの長さに関係なく常に100%（12/22 ユーザー指定）。power（引っぱりの長さ0〜1）はパワーエリアショットの向きにだけ使う。
+  const LAUNCH_SPEED = 390 + 710;
   function launch(dx, dy, power) {
     if (!['ready', 'aiming'].includes(state.phase) || state.paused) return;
     const magnitude = Math.hypot(dx, dy);
@@ -103,7 +106,7 @@
     ultimateOnLaunch(unit);
     unit.lineContacts=new Set();
     unit.superUsed=new Set();unit.lineStacks=0;unit.superWallAttack=0;
-    const speed = (390 + clamp(power, 0, 1) * 710) * (state.skillShot ? STRIKE_BURST.speed : 1) * (unit.speed * dashMultiplier(unit) * (unit.superWind?1.5:1) / 100) * ultimateLaunchSpeed(unit);
+    const speed = LAUNCH_SPEED * (state.skillShot ? STRIKE_BURST.speed : 1) * (unit.speed * dashMultiplier(unit) * (unit.superWind?1.5:1) / 100) * ultimateLaunchSpeed(unit);
     state.waterWallUsed=false;state.waterPower=false;
     unit.vx = dx / magnitude * speed * waterSpeedMultiplier();
     unit.vy = dy / magnitude * speed * waterSpeedMultiplier();
@@ -131,7 +134,8 @@
     state.unitStopped = false;
     burst(unit.x, unit.y, unit.color, 12, 100);
     tone(280, 0.16, 'triangle', 0.04, 0, 640);
-    launcherOnLaunch(unit, dx / magnitude, dy / magnitude, power); // ランチャーパネルで待機中のキャラを反対方向へ同時発射
+    resetPowerBatonTurn(unit);firePowerAreaShot(unit, dx, dy, clamp(power, 0, 1)); // パワーバトンの受け渡し回数／パワーエリアショットの弾（simulation.js 末尾）
+    launcherOnLaunch(unit, dx / magnitude, dy / magnitude); // ランチャーパネルで待機中のキャラを反対方向へ同時発射
     updateUI();
   }
 
@@ -159,7 +163,7 @@
   function finishShot() {
     const recovery=Math.min(state.units.reduce((sum,u)=>sum+(u.chipRegen||0),0),state.maxHp-state.hp);
     if(recovery>0){state.hp+=recovery;floatingText(310,100,"緩回復 ＋"+recovery,"#35b981",16);}
-    changeWaterDepth();
+    changeWaterDepth();endPowerAreaShot(); // パワーエリアショット：エリアはそのショットの間だけ（simulation.js 末尾）
     const unit = state.units[state.activeUnit];
     unit.vx = 0;
     unit.vy = 0;
@@ -207,7 +211,7 @@
       for(const u of state.units){u.weakAttack=0;u.lineStacks=0;u.superWallAttack=0;}
     for(const e of state.enemies)if(e.transparent&&!e.stealthManaged){e.transparent=false;allowSpawnExit(e);}
     restoreLayerGuards(); // レイヤーガード：次のターンで元の層数に戻る（enemy-gimmicks.js）
-    resetBarriers();state.laserGens=[];resetSparkShot();resetVisionShot();resetLaserBaseShot();resetPowerChangeShot();resetCountBoostTurn();resetVectorWallShot();
+    resetBarriers();state.laserGens=[];resetSparkShot();resetVisionShot();resetLaserBaseShot();resetPowerChangeShot();resetCountBoostTurn();resetVectorWallShot();resetPowerAreaShot();nextVanishTurn(); // バニッシュボックス：最後に触れたものが消え、前のターンに消えていたものは戻る（simulation.js 末尾）
     for(const unit of state.units){unit.powerUpWalls=new Set();unit.usedPowerUpWalls=new Set();unit.enemyPowerContacts=new Set();}
     state.atkUp=1;state.firstTouchId=null;state.wallSides=new Set();for(const u of state.units)u.bubblyGift=false;
     state.swordBoost=1;state.swordToucher=null;state.transPanelsUsed=new Set();state.containerLeft=(state.waves[state.wave].gimmicks?.containers||[]).map(c=>c.n);
@@ -224,6 +228,7 @@
     for(const e of state.enemies)if(e.defenseExpiresAt!==undefined&&e.defenseExpiresAt<=state.turn){e.defDown=1;e.defenseMultiplier=1/(e.defUp||1);delete e.defenseExpiresAt;}
     state.activeUnit = (state.activeUnit + 1) % state.units.length;
     state.phase = 'ready';
+    resetPowerBatonTurn();
     for(const u of state.units)if(hasAbility(u,'regen')){const healed=Math.min(300,state.maxHp-state.hp);state.hp+=healed;if(healed>0){floatingText(u.x,u.y-40,'REGEN +'+healed,'#35b981',14);ring(u.x,u.y,'#35b981',65,.5);}}
     state.skillShot = false;
     state.keyboardAngle = -Math.PI / 2;
@@ -359,7 +364,7 @@
     showOverlay({
       eyebrow: 'HOW TO PLAY', title: '狙う。はじく。つながる。',
       copy: '光っている味方を、飛ばしたい方向と逆にひっぱってはなそう。壁では全キャラが反射。反射タイプは敵で跳ね返り、貫通タイプは敵を通り抜けてダメージを与えます。敵に当たるたび、撃種と戦型に応じて減速します。味方の上を通り抜けると友情コンボが発動します。敵の数字は攻撃ごとの残りターン。同時に0になる攻撃は同時発動します。金色の弱点に当てると、直殴りも友情も基本3倍（表示倍率を適用）。 黄色いフォトンは最大4個、直殴りで1個消費して基本2倍（ステージにより変動）。赤い地雷は接触ダメージ、青い重力バリアは減速します。緑のパネルで加速。金色のパワーエリア内では全ダメージ4倍。ウィンドは敵ターンに引き寄せ・吹き出し、敵やブロックで止まります。アンチウィンドで無効化できます。戦型とアビリティは編成画面で確認できます。ゲージが100%になったら、ストライクバーストを使おう。',
-      stats: 'キーボード：← → 角度　↑ ↓ 強さ　SPACE 発射　ESC 一時停止',
+      stats: 'キーボード：← → 角度　↑ ↓ 矢印の長さ　SPACE 発射　ESC 一時停止',
       primary: 'プレイする', onPrimary: resume,
     });
   }
@@ -433,6 +438,7 @@
   });
   window.addEventListener('blur', () => { cancelAim(); updateUI(); });
   document.addEventListener('visibilitychange', () => {
+    pausedDrawn = false; // 一時停止中に画面へ戻った時は描き直す（rendering.js の battleFrame）
     if (screen === 'battle' && document.hidden && !state.paused && !['victory', 'gameover'].includes(state.phase)) pauseGame();
   });
   window.addEventListener('keydown', event => {

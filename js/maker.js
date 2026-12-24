@@ -2,6 +2,7 @@
 
 {
   const storageKey = 'geometric-strike-maker-v1';
+  const teamStorageKey = 'geometric-strike-maker-team-v1';
   const parts = {
     enemy: ['雑魚敵', '#be6262'],
     boss: ['ボス', '#923d55'],
@@ -224,7 +225,7 @@
     field(root, '対象（複数選択可）', select);
   }
 
-  const effectKinds = { counterShot: '反撃ダメージ', transparent: '透明化', reveal: '透明化を解除', revive: '蘇生', summon: '召喚', retreat: '撤退させる', defenseDown: '防御ダウン', defenseUp: '防御アップ', grantWeak: '弱点付与', removeWeak: '弱点を消す', moveWeak: '弱点移動', toggleWeak: '弱点の出し入れ', enableCounter: '反撃モード開始', photons: 'フォトン散布', heartPanel: 'ハートパネル出現' };
+  const effectKinds = { counterShot: '反撃ダメージ', transparent: '透明化', reveal: '透明化を解除', revive: '蘇生', summon: '召喚', retreat: '撤退させる', defenseDown: '防御ダウン', defenseUp: '防御アップ', grantWeak: '弱点付与', removeWeak: '弱点を消す', moveWeak: '弱点移動', toggleWeak: '弱点の出し入れ', enableCounter: '反撃モード開始', photons: 'フォトン散布', heartPanel: 'ハートパネル出現', homing: 'ホーミング' };
 
   function editEffects(root, p, effects, redraw = drawInspector) {
     effects.forEach((effect, i) => {
@@ -242,6 +243,7 @@
       if (effect.type === 'grantWeak') editToggle(box, effect, 'internal', '内部弱点');
       if (effect.type === 'counterShot') editNumber(box, effect, 'damage', '反撃ダメージ', 0, 999999);
       if (effect.type === 'photons') editNumber(box, effect, 'count', '散布数', 1, 20);
+      if (effect.type === 'homing') editNumber(box, effect, 'count', '弾数', 1, 60);
       if (effect.type === 'revive') editNumber(box, effect, 'limit', '蘇生数の上限', 1, 60);
       if (effect.type === 'heartPanel') {
         effect.panel ??= { x: p.x, y: p.y, r: 26 };
@@ -821,7 +823,26 @@
 
   // チーム編成（テストプレイ用・v26i）：初期値はステージメーカーを開いた時の現在のチーム。未解放のキャラも選べる（デバッグ用）。
   // 本来のチーム（保存される編成）は変えない。テスト開始時に screens.js の makerSavedTeam へ退避し、戦闘画面を出る時に戻す。
+  // メーカー内で最後に編成したキャラは teamStorageKey に保存し、「前回の編成を呼び出す」で戻せる。
+  // lastTeam は現在のチームに戻した時点の保存内容。呼び出す前に枠を変えても、前回の編成は消えない。
   let makerTeam = [];
+  let lastTeam = [];
+  function readMakerTeam() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(teamStorageKey));
+      return Array.isArray(saved) ? [...new Set(saved)].filter(id => Object.hasOwn(CHAR_BY_ID, id)).slice(0, MAX_TEAM) : [];
+    } catch { return []; }
+  }
+  function setMakerTeam(ids) {
+    makerTeam = ids;
+    if (ids.length) try { localStorage.setItem(teamStorageKey, JSON.stringify(ids)); } catch { /* 保存できなくても編成はそのまま使える */ }
+    drawTeam();
+  }
+  function resetMakerTeam() {
+    lastTeam = readMakerTeam();
+    makerTeam = team.slice(0, MAX_TEAM);
+    drawTeam();
+  }
   const teamLabel = c => c.kana + (isUltimateCharacter(c.id) ? '（ULT）' : '') + (isCharacterUnlocked(c.id) ? '' : '［未解放］');
   function drawTeam() {
     const root = $('maker-team');
@@ -834,7 +855,9 @@
       select.value = makerTeam[i] ?? '';
       field(root, (i + 1) + '体目', select);
     }
-    action(root, '現在のチームに戻す', () => { makerTeam = team.slice(0, MAX_TEAM); drawTeam(); });
+    action(root, '現在のチームに戻す', resetMakerTeam);
+    action(root, '前回の編成を呼び出す', () => setMakerTeam(lastTeam.slice())).disabled = !lastTeam.length;
+    if (lastTeam.length) root.append('前回：' + lastTeam.map(id => CHAR_BY_ID[id].kana).join('・'));
   }
   $('maker-team').addEventListener('change', event => {
     const slot = Number(event.target.dataset.slot);
@@ -844,8 +867,7 @@
     const other = next.indexOf(id);
     if (id && other !== -1 && other !== slot) next[other] = next[slot]; // 同じキャラを選んだら入れ替え
     next[slot] = id;
-    makerTeam = next.filter(Boolean);
-    drawTeam();
+    setMakerTeam(next.filter(Boolean));
   });
 
   function testStage(onlyArea) {
@@ -887,7 +909,13 @@
   });
   for (const id of ['maker-name', 'maker-hp']) $(id).addEventListener('input', () => { dirty = true; });
   const canReplace = () => !dirty || window.confirm('保存していない編集を破棄しますか？');
-  $('maker-template').replaceChildren(...STAGES.map(stage => option(stage.id, stage.id + ' ' + stage.name)));
+  // 隠しステージはコードを入力するまで複製元に出さない（入力した後は、メーカーを開いた時に加わる）
+  const drawTemplates = () => {
+    const chosen = $('maker-template').value;
+    $('maker-template').replaceChildren(...STAGES.filter(isStageListed).map(stage => option(stage.id, stage.id + ' ' + stage.name)));
+    if (chosen) $('maker-template').value = chosen;
+  };
+  drawTemplates();
   $('maker-use-template').addEventListener('click', () => {
     if (!canReplace()) return;
     openDraft(fromStage(STAGE_BY_ID[$('maker-template').value]));
@@ -905,7 +933,7 @@
   $('maker-test').addEventListener('click', () => testStage(false));
   $('maker-back').addEventListener('click', () => showScreen('title'));
   $('maker-return').addEventListener('click', () => leaveBattle());
-  $('title-maker').addEventListener('click', () => { makerTeam = team.slice(0, MAX_TEAM); drawTeam(); showScreen('maker'); });
+  $('title-maker').addEventListener('click', () => { drawTemplates(); resetMakerTeam(); showScreen('maker'); });
   try {
     library = readLibrary();
   } catch { /* A blocked or unavailable store starts with an empty library. */ }

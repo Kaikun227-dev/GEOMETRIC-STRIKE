@@ -1283,3 +1283,507 @@ pushDeep({id:'30',category:'deep',floor:30,name:'第30層',directMultiplier:30,s
    ...(grant?{crossSkulls:[{id:'deep30Weak',members:orangeKeys,effects:[{type:'grantWeak',targets:['boss'],angle:c9Ang[grant[0]],angles:grant.map(side=>c9Ang[side]),radius:16}]}]}:{}),
    gimmicks:{walls:deep30Walls(a.spark),sparkWalls:a.spark.map(([side,start,end])=>({side,start,end})),...(a.blocks.length?{blocks:a.blocks.map(([x,y,w,h])=>({x,y,w,h}))}:{})}});
  })});
+
+// ===========================================================================
+// 第31・32層（12/22・ユーザーの設計図どおり。図の白枠を盤面へ換算）
+// 敵の大きさは図の円をそのまま盤面へ換算（12/22 ユーザー指定。わざと小さくしている敵がある）：第31層の雑魚・青＝42、制限敵と第32層の雑魚・蘇生敵・濃紫＝33、中ボス・ボス＝83。
+// ===========================================================================
+const DEEP3132_R={mob:42,small:33,boss:83};
+// ---- 第31層：ブロック（赤文字）・ウィンド（毒霧）・貫通制限・レイヤーガード・全敵弱点なし・直殴り倍率アップ（50） ----
+// 制限敵（灰・貫通制限）以外は四角。全ての敵に弱点なし（noWeakPoints）。
+// レイヤーガード：赤・中ボス＝2層、ボス＝3層。制限敵と青はなし（ユーザー指定）。層が残っている間は受けるダメージが全て1で、触れるたびに1層剥がれ、次のターンに元へ戻る。
+// 青＝毎ターン毒霧（盤面全体・ウィンド扱い）。倒せず、他の敵が全滅すると撤退する（S-6 の青と同じ扱い）。
+// 灰＝貫通制限：2ターンごとに、倒れた他の制限敵から2体を蘇生しあう（ユーザー指定）。
+// 中ボス・ボス1は3ターンごとに点線円の位置と行き来する（攻撃パターン4つのうち1つ）。道中1は横幅いっぱいのブロックで上下が分かれている（図どおり）。
+// HP：直殴り50倍で、層を剥がした後の接触だけが通る前提の仮の値。
+// pink／gray／blue=[x,y]、mid／boss={at,move=移動先}、blocks=[x,y,幅,高さ]。
+const DEEP31_HP={pink:200000,gray:100000,mid:1000000,boss:[1800000,2700000]};
+const deep31MobAttack=n=>[
+ ()=>c7Attack('homing',{count:8,mult:.16,countdown:1,interval:2}),
+ ()=>c7Attack('spread',{ways:18,volleys:2,mult:.12,countdown:2,interval:2}),
+ ()=>c7Attack('reflectLaser',{bounces:3,mult:.17,countdown:2,interval:3}),
+ ()=>c7Attack('poisonMeteor',{count:4,mult:.16,countdown:3,interval:3}),
+ ()=>c7Attack('wayLaser',{count:10,mult:.14,countdown:1,interval:3}),
+ ()=>c7Attack('explosion',{radius:150,maxHits:3,mult:.19,countdown:2,interval:2}),
+ ()=>c7Attack('pierce',{count:6,mult:.16,countdown:1,interval:3})
+][n%7]();
+const deep31Move=([x,y])=>({kind:'move',path:[{x,y}],countdown:3,interval:3});
+const deep31Attacks={
+ mid:move=>[deep31Move(move),c7Attack('homing',{count:14,mult:.17,countdown:1,interval:2}),c7Attack('dropBomb',{count:5,radius:120,mult:.2,countdown:2,interval:3}),c7Attack('reflectCross',{bounces:3,mult:.19,countdown:2,interval:2})],
+ boss:[
+  move=>[deep31Move(move),c7Attack('spread',{ways:24,volleys:3,mult:.12,countdown:1,interval:2}),c7Attack('meteor',{count:8,mult:.19,countdown:2,interval:3}),c7Attack('scramble',{mult:.19,countdown:2,interval:2})],
+  ()=>[c7Attack('pierce',{count:14,mult:.19,countdown:1,interval:2}),c7Attack('wayLaser',{count:20,mult:.15,countdown:2,interval:2}),c7Attack('poisonBomb',{radius:230,maxHits:2,mult:.2,countdown:3,interval:3}),c7Attack('vibration',{radius:220,push:90,mult:.21,countdown:2,interval:3})]
+ ]
+};
+const deep31Layouts=[
+ {pink:[[265,69],[354,69],[307,203]],gray:[[150,306],[307,385],[560,558]],blue:[[307,456]],blocks:[[28,152,564,100]]},
+ {pink:[[152,133],[72,296],[548,467],[449,597]],gray:[],blue:[[525,102]],blocks:[[295,28,186,391],[28,419,323,195]]},
+ {pink:[[73,105],[214,135],[548,594]],gray:[[305,227],[63,327],[560,386]],blue:[[301,673]],mid:{at:[305,498],move:[451,156]},blocks:[[95,28,120,593],[278,293,314,196]]},
+ {pink:[[546,69],[547,267],[72,467],[72,673]],gray:[],blue:[[299,382]],boss:{at:[444,577],move:[170,170]},blocks:[[28,28,252,194],[344,518,248,194]]},
+ {pink:[[478,220],[478,299],[318,258],[548,596]],gray:[[63,401],[252,499],[445,589]],blue:[[189,69]],boss:{at:[189,258]},blocks:[[28,147,360,216],[129,497,360,215]]}
+];
+pushDeep({id:'31',category:'deep',floor:31,name:'第31層',directMultiplier:50,noWeakPoints:true,
+ gimmickOrder:['ブロック','ウィンド','貫通制限','レイヤーガード','全敵弱点なし','直殴り倍率アップ（50倍）'],
+ waves:deep31Layouts.map((a,i)=>{
+  const noWeak={weakEnabled:false,weakPoint:null},grayKeys=a.gray.map((_,j)=>'gray-'+j);
+  const enemies=a.pink.map(([x,y],j)=>c8Mob('pink-'+j,j,x,y,DEEP31_HP.pink,{...DEEP_SQUARE,r:DEEP3132_R.mob,tint:'#ff7c80',...noWeak,layerGuard:2,attacks:[deep31MobAttack(i*2+j)]}));
+  enemies.push(...a.gray.map(([x,y],j)=>({...c7Restrict(grayKeys[j],'pierce',j,x,y,[],DEEP31_HP.gray,{r:DEEP3132_R.small}),
+   attacks:[{kind:'revive',targets:grayKeys.filter(k=>k!==grayKeys[j]),limit:2,countdown:2,interval:2},deep31MobAttack(i*2+j+3)]})));
+  enemies.push(...a.blue.map(([x,y],j)=>c8Mob('blue-'+j,j,x,y,1e12,{...DEEP_SQUARE,r:DEEP3132_R.mob,tint:'#2e75b6',...noWeak,cannotBeDefeated:true,retreatWhenAlone:true,
+   attacks:[c7Attack('poisonFog',{countdown:1,interval:1})]})));
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,DEEP31_HP.mid,[],deep31Attacks.mid(a.mid.move),{...DEEP_SQUARE,r:DEEP3132_R.boss,tint:'#4472c4',...noWeak,layerGuard:2}));
+  if(a.boss)enemies.push(c7Boss('第31層の守護者',...a.boss.at,DEEP31_HP.boss[i-3],'#c00000',deep31Attacks.boss[i-3](a.boss.move),{...DEEP_SQUARE,r:DEEP3132_R.boss,...noWeak,layerGuard:3}));
+  return deepArea(i,31,{enemies,gimmicks:{blocks:a.blocks.map(([x,y,w,h])=>({x,y,w,h}))}});
+ })});
+
+// ---- 第32層：重力バリア・減速壁（4面）・貫通制限・ハート無し・カウントブーストウォール（黄色＝各壁2回スタート）・ブロック（青文字）・ハートパネル・直殴り倍率アップ（80） ----
+// 制限敵（灰・貫通制限）以外は四角。制限敵も含めて全ての敵が硬化状態（300000以下のダメージは1）。
+// ハート無し（新ギミック・ステージキー noHeart:true）：ハートフルーツが湧かない。図のハートパネル（ピンクの四角）は使える。
+// 外周の4面はカウントブーストウォールと減速壁を兼ねる。触れた合計回数で1触れ2倍・2触れ3倍…8触れ9倍（第25層と同じ）。
+// 図の薄い青の円＝重力バリア（107。ボス2の下の濃紫だけ220）。
+// 薄紫＝蘇生敵：毎ターン、倒れた他の敵（中ボス・ボス以外。制限敵・濃紫も含む）から2体を蘇生。
+// 濃紫＝倒すとドクロでホーミング36発。他の敵が全滅すると撤退する（撤退の時は撃たない）。
+// 中ボス・ボスの弱点は図の黄色の位置（2か所はターンごとに交互）。HP：直殴り80倍×カウントブーストの火力から決めた仮の値。
+// pink／gray／light（薄紫）／dark（濃紫）=[x,y,重力バリアの半径（なし＝0）]、hearts=[x,y]、mid／boss={at,weak}、blocks=[x,y,幅,高さ]。
+const DEEP32_G=107,DEEP32_HARDEN=300000,DEEP32_SKULL_SHOTS=36;
+const DEEP32_HP={pink:2000000,light:4000000,dark:9000000,gray:6000000,mid:10000000,boss:[16000000,24000000]};
+const deep32MobAttack=n=>[
+ ()=>c7Attack('reflectCross',{bounces:2,mult:.16,countdown:2,interval:2}),
+ ()=>c7Attack('homing',{count:8,mult:.16,countdown:1,interval:3}),
+ ()=>c7Attack('dropBomb',{count:3,radius:110,mult:.18,countdown:2,interval:3}),
+ ()=>c7Attack('poisonSpread',{ways:14,volleys:2,mult:.11,countdown:3,interval:3}),
+ ()=>c7Attack('plusLaser',{hits:2,mult:.17,countdown:1,interval:2}),
+ ()=>c7Attack('meteor',{count:4,mult:.17,countdown:2,interval:2}),
+ ()=>c7Attack('crossLaser',{bounces:2,mult:.17,countdown:1,interval:3})
+][n%7]();
+const deep32Attacks={
+ mid:()=>[c7Attack('wayLaser',{count:18,mult:.15,countdown:1,interval:2}),c7Attack('explosion',{radius:180,maxHits:4,mult:.21,countdown:2,interval:3}),c7Attack('poisonMeteor',{count:7,mult:.18,countdown:3,interval:3}),c7Attack('pierce',{count:12,mult:.18,countdown:2,interval:2})],
+ boss:[
+  ()=>[c7Attack('scramble',{mult:.19,countdown:1,interval:2}),c7Attack('spread',{ways:24,volleys:3,mult:.12,countdown:2,interval:2}),c7Attack('dropBomb',{count:6,radius:130,mult:.21,countdown:3,interval:3}),c7Attack('reflectLaser',{bounces:4,mult:.2,countdown:2,interval:3})],
+  ()=>[c7Attack('homing',{count:18,mult:.17,countdown:1,interval:2}),c7Attack('meteor',{count:9,mult:.19,countdown:2,interval:3}),c7Attack('vibration',{radius:220,push:90,mult:.21,countdown:3,interval:3}),c7Attack('crossLaser',{bounces:3,mult:.21,countdown:2,interval:2})]
+ ]
+};
+const deep32Layouts=[
+ {pink:[[305,201,DEEP32_G]],gray:[[305,61]],light:[[305,467,DEEP32_G]],dark:[[305,326]],hearts:[[217,154],[398,154]],blocks:[[213,232,185,62]]},
+ {pink:[[61,384],[61,528,DEEP32_G],[557,186,DEEP32_G],[559,339]],gray:[[369,273,DEEP32_G],[245,445,DEEP32_G]],light:[[174,237,DEEP32_G]],dark:[[434,445]],hearts:[[306,101],[306,358]],
+  blocks:[[140,272,71,225],[397,221,75,225]]},
+ {pink:[],gray:[[306,570],[235,634],[377,638]],light:[[306,218,DEEP32_G]],dark:[[306,638]],mid:{at:[306,365],weak:['L','R']},hearts:[[448,259],[155,659]],
+  blocks:[[269,251,71,226],[267,641,76,71]]},
+ {pink:[[127,297,DEEP32_G],[481,295,DEEP32_G]],gray:[[302,327,DEEP32_G],[302,676,DEEP32_G]],light:[],dark:[[184,556]],boss:{at:[302,554],weak:['U','D']},hearts:[[302,188],[236,678]],
+  blocks:[[165,191,66,154],[377,191,67,154]]},
+ {pink:[],gray:[[63,331],[426,334]],light:[[183,331,DEEP32_G],[557,337,DEEP32_G]],dark:[[303,208],[305,679,220]],boss:{at:[305,331],weak:['L','R']},hearts:[[121,289],[467,656]],
+  blocks:[[269,214,71,226],[267,641,76,71]]}
+];
+pushDeep({id:'32',category:'deep',floor:32,name:'第32層',directMultiplier:80,noHeart:true,countBoost:{count:2,multipliers:[2,3,4,5,6,7,8,9]},
+ gimmickOrder:['重力バリア','減速壁','貫通制限','ハート無し','カウントブーストウォール','ブロック','ハートパネル','直殴り倍率アップ（80倍）'],
+ waves:deep32Layouts.map((a,i)=>{
+  const common=g=>({hardenThreshold:DEEP32_HARDEN,...(g?{gravity:g}:{})});
+  const weakOf=sides=>({weakEnabled:true,weakAngles:sides.map(side=>c9Ang[side]),weakPoint:{angle:c9Ang[sides[0]],radius:16}});
+  const mob=(key,j,[x,y,g],hp,extra)=>c8Mob(key+'-'+j,j,x,y,hp,{...DEEP_SQUARE,r:DEEP3132_R.small,weakEnabled:false,...common(g),...extra});
+  const enemies=a.pink.map((p,j)=>mob('pink',j,p,DEEP32_HP.pink,{tint:'#ff7c80',attacks:[deep32MobAttack(i*2+j)]}));
+  enemies.push(...a.light.map((p,j)=>mob('light',j,p,DEEP32_HP.light,{tint:'#cc99ff',attacks:[{kind:'revive',targets:'others',limit:2,countdown:1,interval:1},deep32MobAttack(i*2+j+2)]})));
+  enemies.push(...a.dark.map((p,j)=>mob('dark',j,p,DEEP32_HP.dark,{tint:'#7030a0',retreatWhenAlone:true,skullEffects:[{type:'homing',count:DEEP32_SKULL_SHOTS,mult:.16,notOnRetreat:true}],
+   attacks:[deep32MobAttack(i*2+j+4)]})));
+  enemies.push(...a.gray.map(([x,y,g],j)=>({...c7Restrict('gray-'+j,'pierce',j,x,y,[],DEEP32_HP.gray,{r:DEEP3132_R.small,...common(g)}),attacks:[deep32MobAttack(i*2+j+5)]})));
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,DEEP32_HP.mid,a.mid.weak.map(side=>c9Ang[side]),deep32Attacks.mid(),{...DEEP_SQUARE,r:DEEP3132_R.boss,tint:'#4472c4',...common(),...weakOf(a.mid.weak)}));
+  if(a.boss)enemies.push(c7Boss('第32層の守護者',...a.boss.at,DEEP32_HP.boss[i-3],'#1f4e79',deep32Attacks.boss[i-3](),{...DEEP_SQUARE,r:DEEP3132_R.boss,...common(),...weakOf(a.boss.weak)}));
+  return deepArea(i,32,{enemies,gimmicks:{blocks:a.blocks.map(([x,y,w,h])=>({x,y,w,h})),hearts:a.hearts.map(([x,y])=>({x,y,r:26})),
+   slowWalls:['left','right','top','bottom'].map(c6Slow)}});
+ })});
+
+// 第33・34層：敵の半径は図の円を盤面へ換算した値（図に合わせる・ユーザー指定）。
+// ---- 第33層：ワープ・減速床・反射制限・パワーバトン（100）・直殴り倍率アップ（10）・弱点倍率アップ（6） ----
+// 制限敵（水色・反射制限＝円）以外は6角形（ユーザー指定）。パワーバトンは simulation.js 末尾（ステージキー batonMultiplier）。
+// 図の小さい紫・青・紺の円＝ワープ（同じ色どうしがつながる）、黄色の楕円「床」＝減速床。
+// 中ボス・ボス2は内部弱点、ボス1は右と下の弱点（ターンごとに交互）。
+// HP：バトン（100倍）を持ったキャラの直殴り・友情が通る前提の仮の値。
+// pink／cyan／floor=[x,y]、warps=[紫の組,青の組,紺の組]（各[[x,y],[x,y]]）、mid／boss={at,weak（'in'＝内部弱点）}。
+const DEEP33_R={mob:42,mid:90,boss:109},DEEP33_HEXAGON={shape:'polygon',sides:6};
+const DEEP33_HP={pink:3000000,cyan:6000000,mid:32000000,boss:[65000000,74000000]};
+const deep33MobAttack=n=>[
+ ()=>c7Attack('homing',{count:8,mult:.16,countdown:1,interval:2}),
+ ()=>c7Attack('reflectCross',{bounces:2,mult:.17,countdown:2,interval:3}),
+ ()=>c7Attack('meteor',{count:4,mult:.17,countdown:2,interval:2}),
+ ()=>c7Attack('spread',{ways:18,volleys:2,mult:.12,countdown:1,interval:3}),
+ ()=>c7Attack('explosion',{radius:150,maxHits:3,mult:.19,countdown:3,interval:2}),
+ ()=>c7Attack('poisonSpread',{ways:14,volleys:2,mult:.11,countdown:2,interval:3}),
+ ()=>c7Attack('plusLaser',{hits:2,mult:.17,countdown:1,interval:2})
+][n%7]();
+const deep33Attacks={
+ mid:()=>[c7Attack('scramble',{mult:.18,countdown:1,interval:2}),c7Attack('dropBomb',{count:5,radius:120,mult:.2,countdown:2,interval:3}),c7Attack('homing',{count:14,mult:.17,countdown:2,interval:2}),c7Attack('poisonBomb',{radius:220,maxHits:2,mult:.2,countdown:3,interval:3})],
+ boss:[
+  ()=>[c7Attack('wayLaser',{count:20,mult:.15,countdown:1,interval:2}),c7Attack('meteor',{count:8,mult:.19,countdown:2,interval:3}),c7Attack('reflectLaser',{bounces:4,mult:.2,countdown:3,interval:3}),c7Attack('vibration',{radius:230,push:90,mult:.21,countdown:2,interval:2})],
+  ()=>[c7Attack('pierce',{count:14,mult:.19,countdown:1,interval:2}),c7Attack('crossLaser',{bounces:3,mult:.21,countdown:2,interval:2}),c7Attack('spread',{ways:26,volleys:3,mult:.12,countdown:3,interval:3}),c7Attack('explosion',{radius:210,maxHits:4,mult:.22,countdown:2,interval:3})]
+ ]
+};
+const deep33Layouts=[
+ {pink:[[187,68],[423,68]],cyan:[[306,68],[227,463],[375,463]],warps:[[[301,243],[301,463]],[[102,184],[408,329]],[[499,184],[186,329]]],
+  floor:[[81,89],[529,89],[228,167],[360,166],[297,354],[89,441],[524,437]]},
+ {pink:[[547,198],[305,370],[72,524]],cyan:[[211,68],[72,227],[547,513],[408,670]],warps:[[[86,59],[515,402]],[[168,297],[532,681]],[[418,101],[203,642]]],
+  floor:[[111,122],[261,195],[429,265],[191,453],[338,535],[503,607]]},
+ {pink:[[280,190],[102,363],[278,528]],cyan:[[531,127],[531,614]],mid:{at:[453,370],weak:['in']},warps:[[[148,222],[525,502]],[[337,84],[323,661]],[[525,233],[147,546]]],
+  floor:[[105,89],[414,156],[246,281],[246,430],[414,573],[102,658]]},
+ {pink:[[464,167],[547,489],[149,601],[359,670]],cyan:[[314,84],[86,312],[530,656]],boss:{at:[157,151],weak:['R','D']},warps:[[[362,227],[269,581]],[[210,324],[427,510]],[[530,89],[77,661]]],
+  floor:[[540,283],[431,338],[320,399],[201,453],[88,508]]},
+ {pink:[[187,68],[448,68],[251,310],[362,310]],cyan:[[318,68],[72,410],[548,410]],boss:{at:[301,603],weak:['in']},warps:[[[316,150],[310,439]],[[113,225],[537,502]],[[502,225],[65,502]]],
+  floor:[[84,136],[532,135],[316,231],[206,403],[415,402],[113,618],[490,618]]}
+];
+pushDeep({id:'33',category:'deep',floor:33,name:'第33層',directMultiplier:10,weakMultiplier:6,batonMultiplier:100,
+ gimmickOrder:['ワープ','減速床','反射制限','パワーバトン（100倍）','内部弱点','直殴り倍率アップ（10倍）','弱点倍率アップ（6倍）'],
+ waves:deep33Layouts.map((a,i)=>{
+  const weakOf=w=>w[0]==='in'?{weakEnabled:true,internalWeak:true,weakPoint:null,weakRadius:16}:{weakEnabled:true,weakAngles:w.map(side=>c9Ang[side]),weakPoint:{angle:c9Ang[w[0]],radius:16}};
+  const enemies=a.pink.map(([x,y],j)=>c8Mob('pink-'+j,j,x,y,DEEP33_HP.pink,{...DEEP33_HEXAGON,r:DEEP33_R.mob,tint:'#ff7c80',weakEnabled:false,attacks:[deep33MobAttack(i*2+j)]}));
+  enemies.push(...a.cyan.map(([x,y],j)=>({...c7Restrict('cyan-'+j,'reflect',j,x,y,[],DEEP33_HP.cyan,{r:DEEP33_R.mob}),attacks:[deep33MobAttack(i*2+j+4)]})));
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,DEEP33_HP.mid,[],deep33Attacks.mid(),{...DEEP33_HEXAGON,r:DEEP33_R.mid,tint:'#4472c4',...weakOf(a.mid.weak)}));
+  if(a.boss)enemies.push(c7Boss('第33層の守護者',...a.boss.at,DEEP33_HP.boss[i-3],'#385723',deep33Attacks.boss[i-3](),{...DEEP33_HEXAGON,r:DEEP33_R.boss,...weakOf(a.boss.weak)}));
+  return deepArea(i,33,{enemies,gimmicks:{warps:c7Warps(...a.warps),slowFloors:a.floor.map(([x,y])=>({x,y,r:32}))}});
+ })});
+
+// ---- 第34層：重力バリア・フレアピラー・パワーエリアショット（120）・ドクロ（防御ダウン5）・直殴り倍率アップ（30） ----
+// 全ての敵が四角（ユーザー指定）。パワーエリアショットは simulation.js 末尾（ステージキー powerAreaShot）。エリアの大きさは中ぐらい＝半径115。
+// 青＝毎ターンフレアピラー（図の大きい円＝重力バリア230）。倒せず、他の敵が全滅すると撤退する。
+// 黄色＝倒すとドクロで中ボス・ボスの防御ダウン（5倍・2ターン継続）。撤退の時は発動しない。
+// 召喚敵（召）＝毎ターン黄色敵を蘇生する。黄色敵がいないエリアでは何もしない（ユーザー指定）。黄色・召喚敵も、他の敵が全滅すると撤退する。
+// 中ボスは上と左の弱点（ターンごとに交互）、ボス1は下、ボス2は上の弱点。
+// HP：パワーエリア（120倍）の中からの攻撃が通る前提の仮の値。
+// blue／yellow／summon=[x,y]、pink=[x,y,重力バリアの半径（なし＝0）]、mid／boss={at,weak}。
+const DEEP34_R={mob:42,yellow:33,summon:24,mid:82,boss:88},DEEP34_G=107;
+const DEEP34_HP={pink:3000000,yellow:100000,mid:94000000,boss:[144000000,200000000]};
+const deep34Flare=()=>({kind:'flarePillar',minCount:3,maxCount:5,aimed:2,radius:140,pillarCount:1,flareDamage:1500,countdown:1,interval:1});
+const deep34MobAttack=n=>[
+ ()=>c7Attack('crossLaser',{bounces:2,mult:.17,countdown:1,interval:2}),
+ ()=>c7Attack('homing',{count:9,mult:.16,countdown:2,interval:2}),
+ ()=>c7Attack('dropBomb',{count:3,radius:110,mult:.18,countdown:1,interval:3}),
+ ()=>c7Attack('wayLaser',{count:12,mult:.14,countdown:2,interval:3}),
+ ()=>c7Attack('pierce',{count:7,mult:.16,countdown:1,interval:2}),
+ ()=>c7Attack('poisonMeteor',{count:4,mult:.16,countdown:3,interval:3})
+][n%6]();
+const deep34Attacks={
+ mid:()=>[c7Attack('spread',{ways:24,volleys:2,mult:.13,countdown:1,interval:2}),c7Attack('reflectCross',{bounces:3,mult:.19,countdown:2,interval:3}),c7Attack('meteor',{count:7,mult:.18,countdown:2,interval:2}),c7Attack('explosion',{radius:190,maxHits:4,mult:.21,countdown:3,interval:3})],
+ boss:[
+  ()=>[c7Attack('homing',{count:18,mult:.17,countdown:1,interval:2}),c7Attack('scramble',{mult:.19,countdown:2,interval:3}),c7Attack('dropBomb',{count:6,radius:130,mult:.21,countdown:3,interval:3}),c7Attack('wayLaser',{count:20,mult:.15,countdown:2,interval:2})],
+  ()=>[c7Attack('reflectLaser',{bounces:4,mult:.2,countdown:1,interval:2}),c7Attack('poisonSpread',{ways:22,volleys:3,mult:.11,countdown:2,interval:3}),c7Attack('vibration',{radius:230,push:90,mult:.21,countdown:3,interval:3}),c7Attack('pierce',{count:16,mult:.19,countdown:2,interval:2})]
+ ]
+};
+const deep34Layouts=[
+ {blue:[[75,70]],pink:[[520,88,DEEP34_G],[442,330,0],[548,497,0]],yellow:[],summon:[[357,423]]},
+ {blue:[[546,665]],pink:[[428,507,0]],yellow:[[348,436]],summon:[[54,58],[320,192],[205,308]],mid:{at:[204,191],weak:['U','L'],g:158}},
+ {blue:[[75,670]],pink:[[149,135,DEEP34_G],[233,215,DEEP34_G],[444,489,0],[444,670,0]],yellow:[],summon:[[360,457]]},
+ {blue:[[546,70]],pink:[[207,175,0]],yellow:[[378,255]],summon:[[207,318],[336,521]],boss:{at:[207,520],weak:['D']}},
+ {blue:[[550,75]],pink:[[245,507,DEEP34_G],[160,599,DEEP34_G]],yellow:[[366,244],[471,586]],summon:[[125,124],[181,345]],boss:{at:[233,226],weak:['U']}}
+];
+pushDeep({id:'34',category:'deep',floor:34,name:'第34層',directMultiplier:15,powerAreaShot:{multiplier:120,radius:115},
+ gimmickOrder:['重力バリア','フレアピラー','パワーエリアショット（120倍）','防御ダウン（5倍）','直殴り倍率アップ（15倍）'],
+ waves:deep34Layouts.map((a,i)=>{
+  const weakOf=sides=>({weakEnabled:true,weakAngles:sides.map(side=>c9Ang[side]),weakPoint:{angle:c9Ang[sides[0]],radius:16}});
+  const mob=(key,j,x,y,hp,extra)=>c8Mob(key+'-'+j,j,x,y,hp,{...DEEP_SQUARE,r:DEEP34_R.mob,weakEnabled:false,...extra});
+  const target=a.mid?'mid':'boss',yellowKeys=a.yellow.map((_,j)=>'yellow-'+j);
+  const enemies=a.pink.map(([x,y,g],j)=>mob('pink',j,x,y,DEEP34_HP.pink,{tint:'#ff7c80',...(g?{gravity:g}:{}),attacks:[deep34MobAttack(i*2+j)]}));
+  enemies.push(...a.yellow.map(([x,y],j)=>mob('yellow',j,x,y,DEEP34_HP.yellow,{r:DEEP34_R.yellow,tint:'#fadd06',retreatWhenAlone:true,
+   skullEffects:[{type:'defenseDown',targets:[target],multiplier:5,durationTurns:2,notOnRetreat:true}],attacks:[deep34MobAttack(i*2+j+3)]})));
+  enemies.push(...a.blue.map(([x,y],j)=>mob('blue',j,x,y,1e12,{tint:'#2e75b6',gravity:230,cannotBeDefeated:true,retreatWhenAlone:true,attacks:[deep34Flare()]})));
+  enemies.push(...a.summon.map(([x,y],j)=>mob('summon',j,x,y,1e12,{r:DEEP34_R.summon,tint:'#c7ae31',summoner:true,retreatWhenAlone:true,
+   attacks:yellowKeys.length?[{kind:'revive',targets:yellowKeys,countdown:1,interval:1}]:[]})));
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,DEEP34_HP.mid,a.mid.weak.map(side=>c9Ang[side]),deep34Attacks.mid(),{...DEEP_SQUARE,r:DEEP34_R.mid,tint:'#4472c4',gravity:a.mid.g,...weakOf(a.mid.weak)}));
+  if(a.boss)enemies.push(c7Boss('第34層の守護者',...a.boss.at,DEEP34_HP.boss[i-3],'#bf9000',deep34Attacks.boss[i-3](),{...DEEP_SQUARE,r:DEEP34_R.boss,...weakOf(a.boss.weak)}));
+  return deepArea(i,34,{enemies,gimmicks:{}});
+ })});
+
+// 第35〜37層（12/23・ユーザーの設計図どおり。敵の半径は図の円を盤面へ換算した値）。
+// ---- 第35層：地雷・ウィンド（毒霧）・透明パネル・防御ダウン（3）・直殴り倍率アップ（25） ----
+// 全ての敵が四角（ユーザー指定）。図の枠付きの敵＝開幕から透明。透明パネルを踏むと、全ての敵の透明／不透明が入れ替わる。
+// 召喚敵（召）＝毎ターン地雷を6つ撒く。倒せず、他の敵が全滅すると撤退する。中ボス・ボス＝毎ターン毒霧（攻撃パターン4つのうち1つ）。どちらも弱点なし。
+// 薄紫＝蘇生敵（図の黄色の位置に弱点）：毎ターン、倒れた他の蘇生敵から1体を蘇生。ボス戦では全て倒すとクロスドクロでボスの防御が3倍ダウン。
+// HP：直殴り25倍（ボス戦は防御ダウン3倍も）の火力から決めた仮の値。
+// pink=[x,y,透明]、purple=[x,y,弱点の向き,透明]、trans／summon=[x,y]、mid／boss={at}。
+const DEEP35_R={mob:42,summon:24,mid:86,boss:107};
+const DEEP35_HP={pink:80000,purple:150000,mid:800000,boss:[3600000,4500000]};
+const deep35Fog=()=>c7Attack('poisonFog',{countdown:1,interval:1});
+const deep35MobAttack=n=>[
+ ()=>c7Attack('reflectLaser',{bounces:3,mult:.17,countdown:1,interval:3}),
+ ()=>c7Attack('homing',{count:9,mult:.16,countdown:2,interval:2}),
+ ()=>c7Attack('explosion',{radius:150,maxHits:3,mult:.19,countdown:3,interval:3}),
+ ()=>c7Attack('spread',{ways:18,volleys:2,mult:.12,countdown:1,interval:2}),
+ ()=>c7Attack('meteor',{count:4,mult:.17,countdown:2,interval:3}),
+ ()=>c7Attack('plusLaser',{hits:2,mult:.17,countdown:2,interval:2}),
+ ()=>c7Attack('pierce',{count:7,mult:.16,countdown:1,interval:3})
+][n%7]();
+const deep35Attacks={
+ mid:()=>[deep35Fog(),c7Attack('crossLaser',{bounces:3,mult:.19,countdown:1,interval:2}),c7Attack('dropBomb',{count:5,radius:120,mult:.2,countdown:2,interval:3}),c7Attack('homing',{count:14,mult:.17,countdown:2,interval:2})],
+ boss:[
+  ()=>[deep35Fog(),c7Attack('wayLaser',{count:20,mult:.15,countdown:1,interval:2}),c7Attack('meteor',{count:8,mult:.19,countdown:2,interval:3}),c7Attack('scramble',{mult:.19,countdown:2,interval:2})],
+  ()=>[deep35Fog(),c7Attack('pierce',{count:15,mult:.19,countdown:1,interval:2}),c7Attack('vibration',{radius:240,push:90,mult:.21,countdown:3,interval:3}),c7Attack('reflectCross',{bounces:4,mult:.2,countdown:2,interval:2})]
+ ]
+};
+const deep35Layouts=[
+ {pink:[[224,98],[370,98],[224,219],[370,219],[224,341,1],[370,341,1]],purple:[],trans:[[130,154],[467,154],[131,284],[467,284]],summon:[[568,58]]},
+ {pink:[],purple:[[303,195,'U',1],[114,670,'U'],[303,670,'U',1],[491,670,'U']],trans:[[303,86],[221,281],[385,281]],summon:[[55,58]]},
+ {pink:[],purple:[[309,180,'D',1],[112,361,'R',1],[505,361,'L',1],[309,545,'U',1]],trans:[[157,219],[456,219],[157,505],[456,505]],summon:[[565,677]],mid:{at:[309,361]}},
+ {pink:[[309,417]],purple:[[72,365,'U',1],[545,365,'U',1],[309,513,'D']],trans:[[73,119],[545,119],[309,676]],summon:[[59,688]],boss:{at:[309,219]}},
+ {pink:[[369,468,1],[369,589,1]],purple:[[73,156,'R',1],[244,156,'L']],trans:[[161,73],[506,104],[159,241],[562,627]],summon:[[564,58]],boss:{at:[209,541]}}
+];
+pushDeep({id:'35',category:'deep',floor:35,name:'第35層',directMultiplier:25,
+ gimmickOrder:['地雷','ウィンド','透明パネル','ボス弱点なし','防御ダウン（3倍）','直殴り倍率アップ（25倍）'],extraGimmicks:['ボス弱点なし'],hideGimmicks:['一部のボスは弱点なし'],
+ waves:deep35Layouts.map((a,i)=>{
+  const purpleKeys=a.purple.map((_,j)=>'purple-'+j),noWeak={weakEnabled:false,weakPoint:null,noWeak:true};
+  const mob=(key,j,x,y,hp,extra)=>c8Mob(key+'-'+j,j,x,y,hp,{...DEEP_SQUARE,r:DEEP35_R.mob,weakEnabled:false,...extra});
+  const hide=on=>on?{startTransparent:true,stealthManaged:true}:{};
+  const enemies=a.pink.map(([x,y,t],j)=>mob('pink',j,x,y,DEEP35_HP.pink,{tint:'#ff7c80',...hide(t),attacks:[deep35MobAttack(i*2+j)]}));
+  enemies.push(...a.purple.map(([x,y,side,t],j)=>mob('purple',j,x,y,DEEP35_HP.purple,{tint:'#cc99ff',weakEnabled:true,weakPoint:{angle:c9Ang[side],radius:15},...hide(t),...(a.boss?{crossSkull:'deep35Def'}:{}),
+   attacks:[{kind:'revive',targets:purpleKeys.filter(k=>k!==purpleKeys[j]),limit:1,countdown:1,interval:1},deep35MobAttack(i*2+j+3)]})));
+  enemies.push(...a.summon.map(([x,y],j)=>mob('summon',j,x,y,1e12,{r:DEEP35_R.summon,tint:'#c7ae31',summoner:true,cannotBeDefeated:true,retreatWhenAlone:true,attacks:[deep17Mines(6,1)]})));
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,DEEP35_HP.mid,[],deep35Attacks.mid(),{...DEEP_SQUARE,r:DEEP35_R.mid,tint:'#4472c4',...noWeak}));
+  if(a.boss)enemies.push(c7Boss('第35層の守護者',...a.boss.at,DEEP35_HP.boss[i-3],'#7030a0',deep35Attacks.boss[i-3](),{...DEEP_SQUARE,r:DEEP35_R.boss,...noWeak}));
+  return deepArea(i,35,{enemies,...(a.boss?{crossSkulls:[{id:'deep35Def',members:purpleKeys,effects:[{type:'defenseDown',targets:['boss'],multiplier:3}]}]}:{}),
+   gimmicks:{transPanels:c8Panels(a.trans)}});
+ })});
+
+// ---- 第36層：ダメージライン・フレアピラー・ブロック（青文字）・パワーチェンジウォール（1／15／30）・直殴り倍率アップ（40）・弱点倍率アップ（6） ----
+// 全ての敵が四角（ユーザー指定）。赤い十字敵だけは図どおり十字形で、毎ターン太い十字レーザーのみ放つ。
+// 青＝常に透明。毎ターンフレアピラー2〜4本（1本はキャラを狙う・大きさは中＝半径125）。倒せず、他の敵が全滅すると撤退する。
+// オレンジ・中ボス・ボスの弱点は図の黄色の位置（2か所はターンごとに交互）。ダメージラインの端は灰色＝銀（奇数ターン）。
+// HP：直殴り40倍×PCW（最大30倍）×弱点の火力から決めた仮の値。
+// blue／pink／cross=[x,y]、orange=[x,y,弱点の向き]、mid／boss={at,weak}、blocks=[x,y,幅,高さ]、lines=[x1,y1,x2,y2]。
+const DEEP36_R={mob:42,orange:75,mid:79,boss:92};
+const DEEP36_HP={pink:4000000,cross:5400000,orange:16000000,mid:84000000,boss:[143000000,225000000]};
+const deep36Flare=()=>({kind:'flarePillar',minCount:2,maxCount:4,aimed:1,radius:125,pillarCount:1,flareDamage:1500,countdown:1,interval:1});
+const deep36MobAttack=n=>[
+ ()=>c7Attack('homing',{count:9,mult:.16,countdown:1,interval:2}),
+ ()=>c7Attack('crossLaser',{bounces:2,mult:.17,countdown:2,interval:3}),
+ ()=>c7Attack('poisonMeteor',{count:4,mult:.16,countdown:2,interval:3}),
+ ()=>c7Attack('spread',{ways:18,volleys:2,mult:.12,countdown:1,interval:3}),
+ ()=>c7Attack('dropBomb',{count:3,radius:110,mult:.18,countdown:2,interval:2})
+][n%5]();
+const deep36OrangeAttacks=n=>[
+ ()=>[c7Attack('wayLaser',{count:14,mult:.15,countdown:1,interval:2}),c7Attack('meteor',{count:5,mult:.18,countdown:2,interval:3})],
+ ()=>[c7Attack('homing',{count:12,mult:.16,countdown:2,interval:2}),c7Attack('explosion',{radius:180,maxHits:3,mult:.2,countdown:3,interval:3})],
+ ()=>[c7Attack('reflectLaser',{bounces:3,mult:.18,countdown:1,interval:2}),c7Attack('spread',{ways:20,volleys:2,mult:.12,countdown:2,interval:3})]
+][n%3]();
+const deep36Attacks={
+ mid:()=>[c7Attack('pierce',{count:12,mult:.18,countdown:1,interval:2}),c7Attack('reflectCross',{bounces:3,mult:.19,countdown:2,interval:3}),c7Attack('poisonBomb',{radius:220,maxHits:2,mult:.2,countdown:3,interval:3}),c7Attack('homing',{count:14,mult:.17,countdown:2,interval:2})],
+ boss:[
+  ()=>[c7Attack('scramble',{mult:.19,countdown:1,interval:2}),c7Attack('dropBomb',{count:6,radius:130,mult:.21,countdown:2,interval:3}),c7Attack('spread',{ways:26,volleys:3,mult:.12,countdown:2,interval:2}),c7Attack('crossLaser',{bounces:3,mult:.21,countdown:3,interval:3})],
+  ()=>[c7Attack('wayLaser',{count:22,mult:.15,countdown:1,interval:2}),c7Attack('homing',{count:18,mult:.17,countdown:2,interval:2}),c7Attack('meteor',{count:9,mult:.19,countdown:3,interval:3}),c7Attack('explosion',{radius:210,maxHits:4,mult:.22,countdown:2,interval:3})]
+ ]
+};
+const deep36Layouts=[
+ {blue:[[310,70]],pink:[[73,134],[547,134],[326,257],[547,670]],cross:[],orange:[],blocks:[[28,28,564,65],[28,302,65,179]],lines:[[37,190,583,190],[37,503,583,503]]},
+ {blue:[[548,670]],pink:[],cross:[[548,73],[123,203]],orange:[],mid:{at:[178,569],weak:['L','D']},blocks:[[28,28,182,56],[534,352,58,360]],lines:[[133,32,133,668],[488,32,488,668]]},
+ {blue:[[74,70]],pink:[],cross:[],orange:[[515,103,'D'],[515,637,'U']],blocks:[[28,28,179,55],[206,657,126,55]],lines:[[397,36,397,674],[37,359,583,359]]},
+ {blue:[[72,670]],pink:[[131,123],[219,214],[266,552]],cross:[],orange:[],boss:{at:[415,551],weak:['R','D']},blocks:[[527,160,65,177],[28,367,65,179],[28,657,195,55]],lines:[[37,353,583,353]]},
+ {blue:[[257,670]],pink:[],cross:[[296,375],[73,666]],orange:[[107,111,'D']],boss:{at:[445,371],weak:['U','D']},blocks:[[28,28,105,54],[284,28,124,54],[529,177,63,380],[166,658,184,54]],lines:[[209,37,209,675]]}
+];
+pushDeep({id:'36',category:'deep',floor:36,name:'第36層',directMultiplier:40,weakMultiplier:6,powerChangeMultipliers:[1,8,40],
+ gimmickOrder:['ダメージライン','フレアピラー','ブロック','パワーチェンジウォール','直殴り倍率アップ（40倍）','弱点倍率アップ（6倍）'],
+ waves:deep36Layouts.map((a,i)=>{
+  const weakOf=sides=>({weakEnabled:true,weakAngles:sides.map(side=>c9Ang[side]),weakPoint:{angle:c9Ang[sides[0]],radius:16}});
+  const mob=(key,j,x,y,hp,extra)=>c8Mob(key+'-'+j,j,x,y,hp,{...DEEP_SQUARE,r:DEEP36_R.mob,weakEnabled:false,...extra});
+  const enemies=a.pink.map(([x,y],j)=>mob('pink',j,x,y,DEEP36_HP.pink,{tint:'#ff7c80',attacks:[deep36MobAttack(i*2+j)]}));
+  enemies.push(...a.cross.map(([x,y],j)=>mob('cross',j,x,y,DEEP36_HP.cross,{shape:'cruciform',sides:4,tint:'#c00000',attacks:[c7Attack('plusLaser',{hits:2,width:84,mult:.18,countdown:1,interval:1})]})));
+  enemies.push(...a.orange.map(([x,y,side],j)=>mob('orange',j,x,y,DEEP36_HP.orange,{r:DEEP36_R.orange,tint:'#ed7d31',weakEnabled:true,weakPoint:{angle:c9Ang[side],radius:16},attacks:deep36OrangeAttacks(i+j)})));
+  enemies.push(...a.blue.map(([x,y],j)=>mob('blue',j,x,y,1e12,{tint:'#2e75b6',startTransparent:true,stealthManaged:true,cannotBeDefeated:true,retreatWhenAlone:true,attacks:[deep36Flare()]})));
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,DEEP36_HP.mid,a.mid.weak.map(side=>c9Ang[side]),deep36Attacks.mid(),{...DEEP_SQUARE,r:DEEP36_R.mid,tint:'#4472c4',...weakOf(a.mid.weak)}));
+  if(a.boss)enemies.push(c7Boss('第36層の守護者',...a.boss.at,DEEP36_HP.boss[i-3],'#c00000',deep36Attacks.boss[i-3](),{...DEEP_SQUARE,r:DEEP36_R.boss,...weakOf(a.boss.weak)}));
+  return deepArea(i,36,{enemies,gimmicks:{blocks:a.blocks.map(([x,y,w,h])=>({x,y,w,h})),damageLines:a.lines.map(([x1,y1,x2,y2])=>({...damageLine(x1,y1,x2,y2),damage:1000}))}});
+ })});
+
+// ---- 第37層：ダメージウォール・減速壁（各2面・位置はエリアごとに変わる）・貫通制限・ブロック（青文字）・ランチャーパネル・弱点移動・直殴り倍率アップ（30）・弱点倍率アップ（10） ----
+// 制限敵（灰・貫通制限＝円。自己蘇生なし）以外は四角（12/23 ユーザー指定）。図の制限敵の後ろの濃い灰色＝ブロック（第36層のブロックと同じ色）。ピンクの四角＝ランチャーパネル。
+// 薄紫＝蘇生敵：毎ターン、倒れた他の敵（制限敵も含む。中ボス・ボス以外）から1体を蘇生。
+// 道中3・ボス戦は蘇生敵を全て倒すとクロスドクロで中ボス・ボスに弱点を付与。弱点は図の番号の順（1が最初）で、弱点に当てるたびに次の位置へ移る。ボス2は図の弱点が1か所だけなので移動しない。
+// HP：直殴り30倍×弱点10倍の火力から決めた仮の値。
+// purple／gray／launch=[x,y]、mid／boss={at,weak=番号順の向き}、blocks=[x,y,幅,高さ]、wall＝ダメージウォールの2面（残りの2面が減速壁）。
+const DEEP37_R={mob:42,mid:89,boss:92};
+const DEEP37_HP={purple:120000,gray:120000,mid:5000000,boss:[8000000,9000000]};
+const deep37MobAttack=n=>[
+ ()=>c7Attack('spread',{ways:18,volleys:2,mult:.12,countdown:2,interval:2}),
+ ()=>c7Attack('reflectCross',{bounces:2,mult:.17,countdown:1,interval:3}),
+ ()=>c7Attack('homing',{count:8,mult:.16,countdown:1,interval:2}),
+ ()=>c7Attack('dropBomb',{count:3,radius:110,mult:.18,countdown:2,interval:3}),
+ ()=>c7Attack('wayLaser',{count:10,mult:.14,countdown:3,interval:3}),
+ ()=>c7Attack('poisonSpread',{ways:14,volleys:2,mult:.11,countdown:2,interval:3}),
+ ()=>c7Attack('meteor',{count:4,mult:.17,countdown:1,interval:3})
+][n%7]();
+const deep37Attacks={
+ mid:()=>[c7Attack('explosion',{radius:200,maxHits:4,mult:.21,countdown:2,interval:3}),c7Attack('wayLaser',{count:18,mult:.15,countdown:1,interval:2}),c7Attack('poisonMeteor',{count:7,mult:.18,countdown:3,interval:3}),c7Attack('homing',{count:14,mult:.17,countdown:2,interval:2})],
+ boss:[
+  ()=>[c7Attack('reflectLaser',{bounces:4,mult:.2,countdown:1,interval:2}),c7Attack('dropBomb',{count:6,radius:130,mult:.21,countdown:2,interval:3}),c7Attack('spread',{ways:26,volleys:3,mult:.12,countdown:2,interval:2}),c7Attack('poisonBomb',{radius:230,maxHits:2,mult:.2,countdown:3,interval:3})],
+  ()=>[c7Attack('homing',{count:18,mult:.17,countdown:1,interval:2}),c7Attack('scramble',{mult:.2,countdown:2,interval:2}),c7Attack('vibration',{radius:230,push:90,mult:.21,countdown:2,interval:3}),c7Attack('meteor',{count:9,mult:.19,countdown:3,interval:3})]
+ ]
+};
+const deep37Layouts=[
+ {purple:[[123,127],[476,127],[300,356]],gray:[],blocks:[],launch:[[301,132],[133,270],[473,270]],wall:['top','bottom']},
+ {purple:[[500,146],[119,592]],gray:[[306,178],[306,257],[306,336],[306,416],[306,496],[306,575]],blocks:[[276,126,61,498]],launch:[[501,68],[120,669]],wall:['left','right']},
+ {purple:[[120,121],[512,632]],gray:[[300,237],[300,504]],mid:{at:[300,370],weak:['L','R']},blocks:[[269,184,62,373]],launch:[[474,172],[151,569]],wall:['top','right']},
+ {purple:[[309,127],[309,614]],gray:[[169,386],[449,386]],boss:{at:[309,386],weak:['D','U']},blocks:[[115,357,389,55]],launch:[[107,87],[419,211],[196,551],[524,650]],wall:['left','bottom']},
+ {purple:[[308,378],[81,457],[538,457],[308,670]],gray:[],boss:{at:[310,187],weak:['U']},blocks:[],launch:[[310,62],[79,567],[543,567]],wall:['bottom','right']}
+];
+pushDeep({id:'37',category:'deep',floor:37,name:'第37層',directMultiplier:30,weakMultiplier:12,
+ gimmickOrder:['ダメージウォール','減速壁','貫通制限','ブロック','ランチャーパネル','弱点移動','直殴り倍率アップ（30倍）','弱点倍率アップ（12倍）'],
+ waves:deep37Layouts.map((a,i)=>{
+  const purpleKeys=a.purple.map((_,j)=>'purple-'+j),holder=a.mid||a.boss,target=a.mid?'mid':'boss';
+  const big={weakEnabled:false,weakPoint:null,...(holder?.weak.length>1?{weakMoveOnHit:true}:{})};
+  const enemies=a.purple.map(([x,y],j)=>c8Mob(purpleKeys[j],j,x,y,DEEP37_HP.purple,{...DEEP_SQUARE,r:DEEP37_R.mob,tint:'#cc99ff',weakEnabled:false,...(holder?{crossSkull:'deep37Weak'}:{}),
+   attacks:[{kind:'revive',targets:'others',limit:1,countdown:1,interval:1},deep37MobAttack(i*2+j)]}));
+  enemies.push(...a.gray.map(([x,y],j)=>({...c7Restrict('gray-'+j,'pierce',j,x,y,[],DEEP37_HP.gray,{r:DEEP37_R.mob}),attacks:[deep37MobAttack(i+j+3)]})));
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,DEEP37_HP.mid,[],deep37Attacks.mid(),{...DEEP_SQUARE,r:DEEP37_R.mid,tint:'#4472c4',...big}));
+  if(a.boss)enemies.push(c7Boss('第37層の守護者',...a.boss.at,DEEP37_HP.boss[i-3],'#1f4e79',deep37Attacks.boss[i-3](),{...DEEP_SQUARE,r:DEEP37_R.boss,...big}));
+  const angles=holder?.weak.map(side=>c9Ang[side]);
+  return deepArea(i,37,{enemies,...(holder?{crossSkulls:[{id:'deep37Weak',members:purpleKeys,effects:[{type:'grantWeak',targets:[target],angle:angles[0],angles,radius:16}]}]}:{}),
+   gimmicks:{blocks:a.blocks.map(([x,y,w,h])=>({x,y,w,h})),launchers:c8Panels(a.launch),walls:a.wall.map(side=>c6Wall(side)),slowWalls:['top','right','bottom','left'].filter(side=>!a.wall.includes(side)).map(c6Slow)}});
+ })});
+
+// 第38〜40層（12/23・ユーザーの設計図どおり。敵の半径は図の円を盤面へ換算した値）。
+// ---- 第38層：地雷・減速壁（4面）・リング（青1／黄5／赤20）・ハート無し・ボス弱点なし・HP共有・防御ダウン（4）・直殴り倍率アップ（60） ----
+// 全ての敵が四角（ユーザー指定）。中ボス・ボスは弱点なし。ピンクの四角＝回復パネル。
+// 道中2・ボス戦は、雑魚（ピンク・オレンジ）を全て倒すとクロスドクロで緑（HP共有）を召喚。緑が受けたダメージは中ボス・ボスにもそのまま入る。緑は倒せる。
+// 召喚敵（召）＝毎ターン地雷を5つ撒き、緑がいる間は緑の防御を4倍ダウンさせる。倒せず、他の敵が全滅すると撤退する。
+// HP：直殴り60倍×リング（最大20倍）×緑の防御ダウンの火力から決めた仮の値。
+// pink／green／heart／summon=[x,y]、orange=[x,y,弱点の向き]、mid／boss={at}。
+const DEEP38_R={mob:42,orange:67,summon:24,mid:82,boss:112};
+const DEEP38_HP={pink:6000000,orange:20000000,green:[40000000,45000000,50000000],mid:120000000,boss:[200000000,300000000]}; // green＝道中2／ボス1／ボス2
+const deep38MobAttack=n=>[
+ ()=>c7Attack('homing',{count:9,mult:.16,countdown:1,interval:2}),
+ ()=>c7Attack('reflectLaser',{bounces:3,mult:.17,countdown:2,interval:3}),
+ ()=>c7Attack('spread',{ways:18,volleys:2,mult:.12,countdown:2,interval:2}),
+ ()=>c7Attack('explosion',{radius:150,maxHits:3,mult:.19,countdown:3,interval:3}),
+ ()=>c7Attack('pierce',{count:7,mult:.16,countdown:1,interval:3}),
+ ()=>c7Attack('poisonMeteor',{count:4,mult:.16,countdown:2,interval:3})
+][n%6]();
+const deep38OrangeAttacks=n=>[
+ ()=>[c7Attack('wayLaser',{count:14,mult:.15,countdown:1,interval:2}),c7Attack('dropBomb',{count:4,radius:115,mult:.19,countdown:2,interval:3})],
+ ()=>[c7Attack('homing',{count:12,mult:.16,countdown:2,interval:2}),c7Attack('crossLaser',{bounces:2,mult:.18,countdown:1,interval:3})]
+][n%2]();
+const deep38Attacks={
+ mid:()=>[c7Attack('meteor',{count:7,mult:.18,countdown:1,interval:2}),c7Attack('spread',{ways:24,volleys:2,mult:.13,countdown:2,interval:2}),c7Attack('reflectCross',{bounces:3,mult:.19,countdown:2,interval:3}),c7Attack('poisonBomb',{radius:220,maxHits:2,mult:.2,countdown:3,interval:3})],
+ boss:[
+  ()=>[c7Attack('homing',{count:18,mult:.17,countdown:1,interval:2}),c7Attack('dropBomb',{count:6,radius:130,mult:.21,countdown:2,interval:3}),c7Attack('wayLaser',{count:22,mult:.15,countdown:2,interval:2}),c7Attack('explosion',{radius:210,maxHits:4,mult:.22,countdown:3,interval:3})],
+  ()=>[c7Attack('scramble',{mult:.2,countdown:1,interval:2}),c7Attack('pierce',{count:16,mult:.19,countdown:2,interval:2}),c7Attack('vibration',{radius:240,push:90,mult:.21,countdown:3,interval:3}),c7Attack('poisonSpread',{ways:22,volleys:3,mult:.11,countdown:2,interval:3})]
+ ]
+};
+const deep38Layouts=[
+ {pink:[],orange:[[524,95,'D'],[97,268,'R']],green:[],heart:[[388,380]],summon:[[525,243],[246,268]]},
+ {pink:[[312,122],[312,258]],orange:[],green:[[131,525],[492,525]],heart:[[124,186],[492,186]],summon:[[313,678]],mid:{at:[312,524]}},
+ {pink:[[302,172],[302,585]],orange:[[150,370,'R'],[455,370,'L']],green:[],heart:[[126,126],[479,598]],summon:[[303,369]]},
+ {pink:[[130,468],[483,468],[130,625],[483,625]],orange:[],green:[[174,70],[462,316]],heart:[[308,418],[308,650]],summon:[[57,57],[564,57]],boss:{at:[308,211]}},
+ {pink:[[470,444],[143,444],[307,615]],orange:[[310,95,'D']],green:[[310,241],[457,364],[171,553]],heart:[[114,220],[502,220]],summon:[[308,688]],boss:{at:[308,443]}}
+];
+pushDeep({id:'38',category:'deep',floor:38,name:'第38層',directMultiplier:60,noHeart:true,ringMultipliers:[1,10,30],
+ gimmickOrder:['地雷','減速壁','リング','ハート無し','ボス弱点なし','防御ダウン（4倍）','直殴り倍率アップ（60倍）'],extraGimmicks:['ボス弱点なし'],hideGimmicks:['一部のボスは弱点なし'],
+ waves:deep38Layouts.map((a,i)=>{
+  const target=a.mid?'mid':'boss',noWeak={weakEnabled:false,weakPoint:null,noWeak:true},greenKeys=a.green.map((_,j)=>'green-'+j),skull=a.green.length?{crossSkull:'deep38Share'}:{};
+  const mob=(key,j,x,y,hp,extra)=>c8Mob(key+'-'+j,j,x,y,hp,{...DEEP_SQUARE,r:DEEP38_R.mob,weakEnabled:false,...extra});
+  const enemies=a.pink.map(([x,y],j)=>mob('pink',j,x,y,DEEP38_HP.pink,{tint:'#ff7c80',...skull,attacks:[deep38MobAttack(i*2+j)]}));
+  enemies.push(...a.orange.map(([x,y,side],j)=>mob('orange',j,x,y,DEEP38_HP.orange,{r:DEEP38_R.orange,tint:'#ed7d31',weakEnabled:true,weakPoint:{angle:c9Ang[side],radius:16},...skull,attacks:deep38OrangeAttacks(i+j)})));
+  enemies.push(...a.summon.map(([x,y],j)=>mob('summon',j,x,y,1e12,{r:DEEP38_R.summon,tint:'#c7ae31',summoner:true,cannotBeDefeated:true,retreatWhenAlone:true,
+   attacks:[deep17Mines(5,1),...(greenKeys.length?[{kind:'effect',needs:greenKeys,countdown:1,interval:1,effects:[{type:'defenseDown',targets:greenKeys,multiplier:4}]}]:[])]})));
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,DEEP38_HP.mid,[],deep38Attacks.mid(),{...DEEP_SQUARE,r:DEEP38_R.mid,tint:'#4472c4',...noWeak}));
+  if(a.boss)enemies.push(c7Boss('第38層の守護者',...a.boss.at,DEEP38_HP.boss[i-3],'#385723',deep38Attacks.boss[i-3](),{...DEEP_SQUARE,r:DEEP38_R.boss,...noWeak}));
+  const members=[...a.pink.map((_,j)=>'pink-'+j),...a.orange.map((_,j)=>'orange-'+j)];
+  return deepArea(i,38,{enemies,...(greenKeys.length?{crossSkulls:[{id:'deep38Share',members,effects:[{type:'summon',keys:greenKeys}]}],
+   reserves:a.green.map(([x,y],j)=>mob('green',j,x,y,DEEP38_HP.green[a.mid?0:i-2],{tint:'#548235',hpShare:[target],retreatWhenShareDead:true,attacks:[deep38MobAttack(i+j+2)]}))}:{}),
+   gimmicks:{slowWalls:['left','right','top','bottom'].map(c6Slow),hearts:a.heart.map(([x,y])=>({x,y,r:26}))}});
+ })});
+
+// ---- 第39層：ワープ・地雷・反射制限・バニッシュボックス・防御ダウン（5）・直殴り倍率アップ（40）・弱点倍率アップ（15） ----
+// 制限敵（水色・反射制限＝円）以外は八角形、青だけ五角形（ユーザー指定）。
+// 薄紫＝蘇生敵：2ターンごとに他の敵を1体ずつ蘇生（弱点は内部）。グレー＝毎ターン図の破線の位置と往復し、倒れた他のグレーを蘇生。
+// 青＝常に透明。毎ターン地雷を6つ撒き、黄色がいるエリアでは倒れた黄色を1〜2体ずつ蘇生。倒せず、他の敵が全滅すると撤退する。
+// 黄色＝ドクロ：倒すと中ボス・ボスの防御が5倍ダウン（倒したターン＋2ターン。第34層と同じ数え方）。
+// ボス戦は蘇生敵（グレー・薄紫）を全て倒すとクロスドクロでボスに弱点（内部）を付与し、黄色と青を召喚する。
+// HP：直殴り40倍×弱点15倍×防御ダウン5倍の火力から決めた仮の値。
+// cyan／blue／purple／yellow=[x,y]、gray=[x,y,弱点の向き,移動先x,移動先y]、mid／boss={at}、vanish=[x,y,幅,高さ]、warps=[[入口],[出口]]。
+const DEEP39_R={mob:42,gray:50,yellow:32,mid:76,boss:92};
+const DEEP39_HP={cyan:200000,purple:750000,gray:[800000,800000],yellow:50000,mid:14000000,boss:[22000000,34000000]}; // gray＝道中2／ボス1（ボス戦は同じターンに2体とも倒す必要があるので低め）
+const DEEP39_OCTAGON={shape:'polygon',sides:8};
+const deep39MobAttack=n=>[
+ ()=>c7Attack('spread',{ways:18,volleys:2,mult:.12,countdown:1,interval:2}),
+ ()=>c7Attack('homing',{count:9,mult:.16,countdown:2,interval:2}),
+ ()=>c7Attack('crossLaser',{bounces:2,mult:.17,countdown:2,interval:3}),
+ ()=>c7Attack('meteor',{count:4,mult:.17,countdown:1,interval:3}),
+ ()=>c7Attack('dropBomb',{count:3,radius:110,mult:.18,countdown:3,interval:3}),
+ ()=>c7Attack('wayLaser',{count:12,mult:.14,countdown:2,interval:3}),
+ ()=>c7Attack('plusLaser',{hits:2,mult:.17,countdown:1,interval:3})
+][n%7]();
+const deep39Attacks={
+ mid:()=>[c7Attack('homing',{count:14,mult:.17,countdown:1,interval:2}),c7Attack('explosion',{radius:200,maxHits:4,mult:.21,countdown:3,interval:3}),c7Attack('reflectLaser',{bounces:4,mult:.19,countdown:2,interval:2}),c7Attack('spread',{ways:24,volleys:2,mult:.13,countdown:2,interval:3})],
+ boss:[
+  ()=>[c7Attack('wayLaser',{count:22,mult:.15,countdown:1,interval:2}),c7Attack('meteor',{count:9,mult:.19,countdown:2,interval:3}),c7Attack('scramble',{mult:.2,countdown:2,interval:2}),c7Attack('dropBomb',{count:6,radius:130,mult:.21,countdown:3,interval:3})],
+  ()=>[c7Attack('pierce',{count:16,mult:.19,countdown:1,interval:2}),c7Attack('homing',{count:18,mult:.17,countdown:2,interval:2}),c7Attack('reflectCross',{bounces:4,mult:.2,countdown:3,interval:3}),c7Attack('poisonBomb',{radius:230,maxHits:2,mult:.2,countdown:2,interval:3})]
+ ]
+};
+const deep39Layouts=[
+ {cyan:[[305,103],[305,513]],blue:[[498,120]],purple:[[305,308]],gray:[],yellow:[],vanish:[[243,194,124,228],[107,284,124,64],[384,284,123,64]],warps:[[[182,104],[559,357]],[[61,370],[456,465]],[[469,204],[176,527]]]},
+ {cyan:[],blue:[[306,83]],purple:[],gray:[[484,128,'U',138,128],[138,604,'D',484,604]],yellow:[],vanish:[[271,129,75,473],[353,241,148,52],[116,438,148,53]],warps:[[[400,76],[213,662]],[[549,270],[197,395]],[[411,348],[68,468]]]},
+ {cyan:[[309,80],[92,650],[524,650]],blue:[[515,103]],purple:[],gray:[],yellow:[[310,211],[112,404],[499,405],[311,678]],mid:{at:[309,405]},vanish:[[275,28,68,285],[28,373,184,65],[407,373,185,65],[275,497,68,98]],warps:[[[219,319],[475,572]],[[393,313],[222,490]],[[141,229],[396,480]]]},
+ {cyan:[[310,212],[310,492]],blue:[[309,666]],purple:[],gray:[[98,111,'R',98,642],[518,631,'L',518,119]],yellow:[[119,78],[482,666]],boss:{at:[310,352]},vanish:[[172,28,69,136],[28,342,170,65],[424,300,168,66],[368,576,68,136]],warps:[[[444,208],[166,494]],[[167,289],[454,422]],[[310,123],[313,578]]]},
+ {cyan:[],blue:[[83,326]],purple:[[100,124],[524,125],[310,637]],gray:[],yellow:[[311,79],[78,662],[532,660]],boss:{at:[309,231]},vanish:[[274,28,76,96],[28,201,164,62],[425,200,167,62],[274,333,76,212]],warps:[[[63,394],[386,392]],[[147,395],[470,394]],[[231,398],[554,396]]]}
+];
+pushDeep({id:'39',category:'deep',floor:39,name:'第39層',directMultiplier:40,weakMultiplier:10,
+ gimmickOrder:['ワープ','地雷','反射制限','バニッシュボックス','防御ダウン（5倍）','直殴り倍率アップ（40倍）','弱点倍率アップ（10倍）'],
+ waves:deep39Layouts.map((a,i)=>{
+  const target=a.mid?'mid':'boss',inner={weakEnabled:true,internalWeak:true,weakPoint:null,weakRadius:15},hold=a.boss?{crossSkull:'deep39Weak'}:{},yellowKeys=a.yellow.map((_,j)=>'yellow-'+j),grayKeys=a.gray.map((_,j)=>'gray-'+j);
+  const mob=(key,j,x,y,hp,extra)=>c8Mob(key+'-'+j,j,x,y,hp,{...DEEP39_OCTAGON,r:DEEP39_R.mob,weakEnabled:false,...extra});
+  const enemies=a.cyan.map(([x,y],j)=>({...c7Restrict('cyan-'+j,'reflect',j,x,y,[],DEEP39_HP.cyan,{r:DEEP39_R.mob,tint:'#66ffff'}),attacks:[deep39MobAttack(i*2+j)]}));
+  enemies.push(...a.purple.map(([x,y],j)=>mob('purple',j,x,y,DEEP39_HP.purple,{tint:'#cc99ff',...inner,...hold,attacks:[{kind:'revive',targets:'others',limit:1,countdown:2,interval:2},deep39MobAttack(i+j+2)]})));
+  enemies.push(...a.gray.map(([x,y,side,mx,my],j)=>mob('gray',j,x,y,DEEP39_HP.gray[a.boss?1:0],{r:DEEP39_R.gray,tint:'#7f7f7f',weakEnabled:true,weakPoint:{angle:c9Ang[side],radius:15},...hold,
+   attacks:[{kind:'move',path:[{x:mx,y:my}],countdown:1,interval:1},{kind:'revive',targets:grayKeys.filter(k=>k!==grayKeys[j]),limit:1,countdown:1,interval:1},deep39MobAttack(i*2+j+1)]})));
+  // 黄色と青：道中は最初から、ボス戦はクロスドクロの召喚で出る
+  const helpers=a.yellow.map(([x,y],j)=>mob('yellow',j,x,y,DEEP39_HP.yellow,{r:DEEP39_R.yellow,tint:'#fadd06',retreatWhenAlone:true,
+   skullEffects:[{type:'defenseDown',targets:[target],multiplier:5,durationTurns:2,notOnRetreat:true}],attacks:[deep39MobAttack(i*2+j+3)]}));
+  helpers.push(...a.blue.map(([x,y],j)=>mob('blue',j,x,y,1e12,{sides:5,tint:'#2e75b6',startTransparent:true,stealthManaged:true,cannotBeDefeated:true,retreatWhenAlone:true,
+   attacks:[deep17Mines(6,1),...(yellowKeys.length?[{kind:'revive',targets:yellowKeys,limit:1,limitMax:2,countdown:1,interval:1}]:[])]})));
+  if(!a.boss)enemies.push(...helpers);
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,DEEP39_HP.mid,[],deep39Attacks.mid(),{...DEEP39_OCTAGON,r:DEEP39_R.mid,tint:'#4472c4',...inner}));
+  if(a.boss)enemies.push(c7Boss('第39層の守護者',...a.boss.at,DEEP39_HP.boss[i-3],'#bf9000',deep39Attacks.boss[i-3](),{...DEEP39_OCTAGON,r:DEEP39_R.boss,weakEnabled:false,weakPoint:null}));
+  return deepArea(i,39,{enemies,...(a.boss?{reserves:helpers,crossSkulls:[{id:'deep39Weak',members:[...grayKeys,...a.purple.map((_,j)=>'purple-'+j)],
+    effects:[{type:'grantWeak',targets:['boss'],internal:true,radius:16},{type:'summon',keys:helpers.map(e=>e.key)}]}]}:{}),
+   gimmicks:{warps:c7Warps(...a.warps),vanishBoxes:a.vanish.map(([x,y,w,h])=>({x,y,w,h}))}});
+ })});
+
+// ---- 第40層：重力バリア・減速床・反射制限・フォトンコンテナ・直殴り倍率アップ（20）・弱点倍率アップ（24）・フォトン倍率アップ（50） ----
+// 全ての敵が円（ユーザー指定）。水色＝反射制限：2ターンごとに他の制限敵を1体ずつ蘇生。制限敵の攻撃パターンは蘇生と通常攻撃の2つ。ピンク＝普通の雑魚（弱点は内部）。図の「床」＝減速床、数字＝フォトンコンテナ。
+// 道中3・ボス戦は雑魚を全て倒すとクロスドクロで中ボス・ボスに弱点を付与（図の黄色の位置。2か所はターンごとに交互）。ボス2では雑魚がボスを透明化し、クロスドクロ発動時に透明を解除する。
+// HP：直殴り20倍×弱点24倍×フォトン50倍の火力から決めた仮の値。
+// cyan／pink=[x,y,重力]、cont=[x,y,個数]、floor=[x,y]、mid／boss={at,weak:向きの配列か'in'（内部）,g:重力}。
+const DEEP40_R={cyan:31,pink:42,mid:91,boss:101};
+const DEEP40_HP={cyan:[5000000,5000000],pink:[30000000,30000000],mid:100000000,boss:[150000000,200000000]}; // cyan・pink＝道中1と2／クロスドクロを持つエリア
+const deep40MobAttack=n=>[
+ ()=>c7Attack('homing',{count:9,mult:.16,countdown:2,interval:2}),
+ ()=>c7Attack('plusLaser',{hits:2,mult:.17,countdown:1,interval:2}),
+ ()=>c7Attack('meteor',{count:4,mult:.17,countdown:1,interval:3}),
+ ()=>c7Attack('poisonSpread',{ways:14,volleys:2,mult:.11,countdown:2,interval:3}),
+ ()=>c7Attack('reflectCross',{bounces:2,mult:.17,countdown:3,interval:3}),
+ ()=>c7Attack('spread',{ways:18,volleys:2,mult:.12,countdown:1,interval:2}),
+ ()=>c7Attack('explosion',{radius:150,maxHits:3,mult:.19,countdown:2,interval:3})
+][n%7]();
+const deep40Attacks={
+ mid:()=>[c7Attack('wayLaser',{count:18,mult:.15,countdown:1,interval:2}),c7Attack('poisonMeteor',{count:7,mult:.18,countdown:2,interval:3}),c7Attack('homing',{count:14,mult:.17,countdown:2,interval:2}),c7Attack('dropBomb',{count:5,radius:120,mult:.2,countdown:3,interval:3})],
+ boss:[
+  ()=>[c7Attack('spread',{ways:26,volleys:3,mult:.12,countdown:1,interval:2}),c7Attack('reflectLaser',{bounces:4,mult:.2,countdown:2,interval:2}),c7Attack('meteor',{count:9,mult:.19,countdown:2,interval:3}),c7Attack('vibration',{radius:240,push:90,mult:.21,countdown:3,interval:3})],
+  ()=>[c7Attack('homing',{count:20,mult:.17,countdown:1,interval:2}),c7Attack('scramble',{mult:.2,countdown:2,interval:2}),c7Attack('explosion',{radius:220,maxHits:4,mult:.22,countdown:3,interval:3}),c7Attack('wayLaser',{count:24,mult:.15,countdown:2,interval:3})]
+ ]
+};
+const deep40Layouts=[
+ {cyan:[[62,69,1],[560,69],[62,410],[560,410,1]],pink:[],cont:[[309,338,6]],floor:[[309,261],[209,341],[411,341],[309,415]]},
+ {cyan:[[417,114,1],[513,72],[200,629,1],[104,671]],pink:[[159,315,1],[159,436,1]],cont:[[312,182,3],[312,563,3]],floor:[[136,87],[312,274],[312,375],[312,474],[449,639]]},
+ {cyan:[],pink:[[309,124],[309,345]],cont:[[131,598,4],[481,598,4]],floor:[[309,234],[104,375],[524,375],[309,483],[90,675],[526,675]],mid:{at:[307,621],weak:['U'],g:192}},
+ {cyan:[[66,278,1],[66,348],[477,670],[555,670,1]],pink:[],cont:[[143,353,2],[269,454,2],[556,575,2]],floor:[[231,78],[300,336],[521,272],[92,451],[444,596],[194,625]],boss:{at:[399,131],weak:['L','D'],g:250}},
+ {cyan:[],pink:[[106,91,1],[515,657,1]],cont:[[431,226,4],[163,514,4]],floor:[[324,198],[163,263],[484,321],[137,398],[452,462],[284,523]],boss:{at:[306,366],weak:'in'}}
+];
+pushDeep({id:'40',category:'deep',floor:40,name:'第40層',directMultiplier:20,weakMultiplier:24,photonMultiplier:50,
+ gimmickOrder:['重力バリア','減速床','反射制限','フォトンコンテナ','直殴り倍率アップ（20倍）','弱点倍率アップ（24倍）','フォトン倍率アップ（50倍）'],
+ waves:deep40Layouts.map((a,i)=>{
+  const holder=a.mid||a.boss,skull=holder?{crossSkull:'deep40Weak'}:{},pull=on=>on?{gravity:DEEP11_GRAVITY}:{},cyanKeys=a.cyan.map((_,j)=>'cyan-'+j);
+  const enemies=a.cyan.map(([x,y,g],j)=>({...c7Restrict(cyanKeys[j],'reflect',j,x,y,[],DEEP40_HP.cyan[holder?1:0],{r:DEEP40_R.cyan,tint:'#66ffff',...pull(g),...skull}),
+   attacks:[{kind:'revive',targets:cyanKeys.filter(k=>k!==cyanKeys[j]),limit:1,countdown:2,interval:2},deep40MobAttack(i*2+j)]}));
+  enemies.push(...a.pink.map(([x,y,g],j)=>c8Mob('pink-'+j,j,x,y,DEEP40_HP.pink[holder?1:0],{r:DEEP40_R.pink,tint:'#ff7c80',weakEnabled:true,internalWeak:true,weakPoint:null,weakRadius:15,...pull(g),...skull,
+   attacks:i===4?[{kind:'effect',countdown:1,interval:1,effects:[{type:'transparent',targets:['boss'],keep:true}]},deep40MobAttack(i*2+j+3)]:[deep40MobAttack(i*2+j+3)]})));
+  const big={weakEnabled:false,weakPoint:null,...(holder?.g?{gravity:holder.g}:{})};
+  if(a.mid)enemies.push(c7Mid('mid',...a.mid.at,DEEP40_HP.mid,[],deep40Attacks.mid(),{r:DEEP40_R.mid,tint:'#4472c4',...big}));
+  if(a.boss)enemies.push(c7Boss('第40層の守護者',...a.boss.at,DEEP40_HP.boss[i-3],'#7030a0',deep40Attacks.boss[i-3](),{r:DEEP40_R.boss,...big}));
+  const grant=holder&&{type:'grantWeak',targets:[a.mid?'mid':'boss'],radius:16,...(holder.weak==='in'?{internal:true}:{angle:c9Ang[holder.weak[0]],angles:holder.weak.map(side=>c9Ang[side])})};
+  const crossEffects=i===4?[grant,{type:'reveal',targets:['boss']}]:[grant];
+  return deepArea(i,40,{enemies,...(holder?{crossSkulls:[{id:'deep40Weak',members:[...cyanKeys,...a.pink.map((_,j)=>'pink-'+j)],effects:crossEffects}]}:{}),
+   gimmicks:{containers:c8Containers(a.cont),slowFloors:a.floor.map(([x,y])=>({x,y,r:32}))}});
+ })});

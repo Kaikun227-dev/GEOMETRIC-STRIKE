@@ -45,7 +45,7 @@ const ULTIMATE_CHARACTERS={
     shot:{name:'約束の盾',text:'ショット中は無敵となる（移動中のみ無敵バリアが付与される）'},
     support:{name:'泡沫の調べ',text:'味方は各エリア開始時、4ターンの間バブリー状態となる'}},
   plumeria:{
-    shot:{name:'花冠の一撃',text:'HPが40/80%以上の時、最初の敵に与えるダメージが2/3倍になる'},
+    shot:{name:'花冠の一撃',text:'HPが40/80%以上の時、初撃の攻撃のみが2/3倍になる'},
     support:{name:'咲き誇る闘志',text:'敵を倒す度に、そのターンの間攻撃力（直殴り）が5%アップする'}},
   // v26：無量大数のスキル（スキル名は Claude の仮決め）。v34（ユーザー指定）：不可思議へ移動（不可思議がアルティメット・メダル交換、無量大数は通常キャラに）
   mysterious:{
@@ -112,6 +112,14 @@ const ULTIMATE_CHARACTERS={
   tsukumo:{
     shot:{name:'百鬼の写し身',text:'最初に敵に触れた時、その位置に分身をセットする。分身に触れると、ツクモの友情コンボが分身の位置から発動する（2ターン継続）'},
     support:{name:'九十九の加護',text:'撃種が反射のキャラの与えるダメージが20%アップする'}},
+  // v59：カエサル（S-6 の初クリア報酬）。スキル内容はユーザー指定、スキル名は Claude の仮決め
+  caesar:{
+    shot:{name:'覇王の進軍',text:'味方に触れると一度だけ加速する'},
+    support:{name:'皇帝の号令',text:'このキャラに触れると一度だけ加速する'}},
+  // v64：イゾルデ（ディープ第40層の初クリア報酬）。スキル内容はユーザー指定、スキル名は Claude の仮決め
+  isolde:{
+    shot:{name:'癒し手の献身',text:'触れた味方の毒状態（猛毒も含む）を解除する。解除した場合、自身はアイテム「剣」の効果を獲得する'},
+    support:{name:'白き手の庇護',text:'受けるダメージを10%軽減する'}},
 };
 const ULTIMATE_MEBIUS={atk:1.2}; // ショットスキルの剣は simulation.js のステージアイテム「剣」と同じ効果（そのキャラの次の手番が終わるまで）
 const ULTIMATE_BOMB={power:320,radius:140,maxHits:3};
@@ -147,6 +155,8 @@ const ULTIMATE_ALPHA={fieldTurns:3};
 const ULTIMATE_BIGCRUNCH={atk:50,max:5,heal:200};
 // v45：ツクモ（ショット：最初に敵に触れた位置に分身（処理・描画は friendship3.js の (14) TSUKUMO_CLONE）／サポート：アルティメット以外の反射キャラの与えるダメージ×support）
 const ULTIMATE_TSUKUMO={support:1.2};
+// v64：イゾルデ（サポート：アルティメット以外の味方が受ける全てのダメージ×taken）
+const ULTIMATE_ISOLDE={taken:.9};
 // 風神＆雷神（v26e）：ショットスキルの電撃は friendship2.js の FUJIN_STORM / spawnFujinStorm
 const POWER_FIELD={radius:210,mult:1.5};
 // 友情フィールド（v26r・友情コンボ）：パワーフィールドと同じ仕組みで、範囲内のキャラ（発動キャラ自身も含む）の友情の威力×1.5
@@ -176,7 +186,7 @@ function ultimateHeal(unit,amount,label,color){const heal=Math.min(amount,state.
 // ショット開始時：1ショットごとの状態をリセット（state.skillShot は確定済み）
 function ultimateOnLaunch(unit){
   for(const u of state.units)u.ultAtkUp=1;
-  state.ult={eruChance:ULTIMATE_ERU.chance,maxwellChance:ULTIMATE_MAXWELL.chance,nightmareChance:ULTIMATE_NIGHTMARE.chance,touched:new Set(),bombFired:false,wallHealed:false,supportHealed:false,supportAccel:false,aegisChance:ULTIMATE_AEGIS.chance,invincibleNote:0,lastAlly:null,yakumoAccel:false,omegaAccel:false,fujinAccel:false,fujinShotAccel:false,mebiusSword:false,mebiusAtk:false,nosAtk:false,nosTouched:new Set(),nosStars:null,nosMineAccel:false,anemoneAccel:0,anemoneHealed:false,giltySword:false,carmillaBlast:false,alphaAccel:false};
+  state.ult={eruChance:ULTIMATE_ERU.chance,maxwellChance:ULTIMATE_MAXWELL.chance,nightmareChance:ULTIMATE_NIGHTMARE.chance,touched:new Set(),bombFired:false,wallHealed:false,supportHealed:false,supportAccel:false,aegisChance:ULTIMATE_AEGIS.chance,invincibleNote:0,lastAlly:null,yakumoAccel:false,omegaAccel:false,fujinAccel:false,fujinShotAccel:false,mebiusSword:false,mebiusAtk:false,nosAtk:false,nosTouched:new Set(),nosStars:null,nosMineAccel:false,anemoneAccel:0,anemoneHealed:false,giltySword:false,carmillaBlast:false,alphaAccel:false,plumeriaUsed:false};
 }
 const ultState=unit=>state.ult||(ultimateOnLaunch(unit),state.ult);
 // 発射速度の倍率（オメガのサポート：アルティメット以外の味方は、HP50%以上でスピード1.3倍）
@@ -290,6 +300,14 @@ function ultimateEachAllyTouch(unit,ally){
   if(unit.launching||unit!==activeMover())return;
   const s=ultState(unit);
   if(ultimateSkillOn(unit,'yakumo')&&!s.yakumoAccel&&state.units.length>1&&(state.touchedAllies?.size||0)>=state.units.length-1){s.yakumoAccel=true;superAccelerate(unit);floatingText(unit.x,unit.y-84,'ALL TOUCH','#d3a90f',13);}
+  // カエサル（v59）：ショットスキル＝味方に触れると1ショットに1度だけ加速。サポート＝アルティメット以外の手番キャラがカエサルに触れると1ショットに1度だけ加速
+  if(ultimateSkillOn(unit,'caesar')&&!s.caesarAccel){s.caesarAccel=true;superAccelerate(unit);}
+  if(isUltimateUnit(ally)&&ally.charId==='caesar'&&supportTarget(unit)&&!s.caesarSupport){s.caesarSupport=true;superAccelerate(unit);}
+  // イゾルデのショットスキル（v64）：触れた味方の毒・猛毒を解除。解除できた時だけ自身がアイテム「剣」の効果を獲得（そのキャラの次の手番が終わるまで）
+  if(ultimateSkillOn(unit,'isolde')&&ally.poisonTurns>0){
+    ally.poisonTurns=0;ally.poisonDamage=ALLY_POISON_DAMAGE;floatingText(ally.x,ally.y-ally.r-28,'毒 解除','#3f9e6a',14);ring(ally.x,ally.y,'#8fe0b0',ally.r+18,.45);
+    unit.itemSword={turn:state.turn};floatingText(unit.x,unit.y-70,'SWORD ×'+STAGE_ITEMS.sword.mult,'#bc8130',15);ring(unit.x,unit.y,'#e0a84a',70,.45);
+  }
   if(supportActive('maestro')&&supportTarget(unit))ultimateHeal(unit,ULTIMATE_MAESTRO_NEW.allyHeal,'MAESTRO HEAL','#f579b3');
 }
 // チームがダメージを受けた後（v19）：ヤクモのサポート。HPが30%以下になった時、アルティメット以外の味方にバリア1000（30%を超えるまで再発動しない）
@@ -376,6 +394,8 @@ function ultimateMineTouch(unit){
 }
 // インフィニティのサポート（v26）：アルティメット以外の味方が受ける毒・猛毒の継続ダメージを半減（friendship.js の tickAllyPoison から呼ばれる）
 const ultimatePoisonMultiplier=u=>supportActive('mysterious')&&supportTarget(u)?ULTIMATE_INFINITY.poison:1;
+// イゾルデのサポート（v64）：アルティメット以外の味方が受けるダメージ×0.9（敵の攻撃・ギミック・毒の全て。battle.js の damageTeam から呼ばれる）
+const ultimateDamageTaken=u=>supportActive('isolde')&&supportTarget(u)?ULTIMATE_ISOLDE.taken:1;
 // ハートの出現確率（ソナタのサポート（v19 まではマエストロ、v21 まではマサムネ）：+15%）
 const ultimateHeartBonus=()=>supportActive('sonata')?ULTIMATE_MAESTRO.heart:0;
 // マサムネのサポート（v21 まではソナタ）：各エリア開始から4ターン、アルティメット以外の味方はバブリー状態
@@ -420,9 +440,12 @@ function philosophiaSupportMultiplier(owner,enemy,friendship){
   if(owner?supportTarget(owner)===false:!friendship)return 1;
   return enemy&&(enemy.poisonTurns>0||enemy.shockTurns>0)?ULTIMATE_PHILO.support:1;
 }
-// プルメリアのショットスキル（v19）：自身のショット中、そのショットで最初に触れた敵へ与えるダメージ（直殴り・自身の友情）がHP40%以上で2倍、80%以上で3倍
+// プルメリアのショットスキル（v19）：自身のショット中、そのショットで最初に触れた敵への初回ヒット（直殴り・自身の友情）がHP40%以上で2倍、80%以上で3倍
 function plumeriaFirstMultiplier(owner,enemy){
   if(!enemy||!ultimateSkillOn(owner,'plumeria')||owner!==activeMover()||state.phase!=='moving'||state.firstTouchId==null||state.firstTouchId!==enemy.id)return 1;
+  const s=ultState(owner);
+  if(s.plumeriaUsed)return 1;
+  s.plumeriaUsed=true;
   const r=state.maxHp>0?state.hp/state.maxHp:0;
   return r>=ULTIMATE_PLUMERIA.highRatio?ULTIMATE_PLUMERIA.highMult:r>=ULTIMATE_PLUMERIA.lowRatio?ULTIMATE_PLUMERIA.lowMult:1;
 }

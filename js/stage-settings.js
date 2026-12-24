@@ -1,5 +1,5 @@
 'use strict';
-// ステージ設定の一括管理（v24）：各ステージの難易度区分と、ボス・中ボスの画像差し替え。
+// ステージ設定の一括管理（v24）：各ステージの難易度区分、固定の背景、ボス・中ボスの画像差し替え。
 // 全ステージ（stages.js・stage-sp.js・stage-ex.js）の読み込み後に読み込む。新しいステージを追加したら、ここに難易度（と画像）を書き足す。
 
 // ===== 難易度区分 =====
@@ -17,21 +17,42 @@ const STAGE_DIFFICULTIES={
  '9-1':3,'9-2':4,'9-3':3,'9-4':6,'9-5':4,'9-6':5,'9-EX':6,
  '10-1':5,'10-2':5,'10-3':5,'10-4':6,'10-5':6,'10-6':6,'10-EX':6,
  // スペシャル（stage-sp.js）
- 'S-1':6,'S-2':7,'S-3':6,'S-4':7,'S-5':6,'S-6':7,
+ 'S-1':6,'S-2':7,'S-3':6,'S-4':7,'S-5':6,'S-6':7,'S-???':7,
  // ディープ（stage-ex.js。id は層番号）
  '1':2,'2':2,'3':3,'4':4,'5':3,'6':3,'7':3,'8':3,'9':3,'10':3,
  '11':3,'12':4,'13':4,'14':4,'15':5,'16':5,'17':3,'18':4,'19':4,'20':4,
- '21':4,'22':4,'23':4,'24':4,'25':5,'26':5,'27':6,'28':4,'29':4,'30':4
+ '21':4,'22':4,'23':4,'24':4,'25':4,'26':5,'27':6,'28':4,'29':4,'30':4,
+ '31':4,'32':4,'33':4,'34':5,'35':5,'36':4,'37':4,'38':5,'39':5,'40':5
+};
+
+// ===== 固定の背景（12/22）=====
+// 共通ステージ設定「固定の背景」がオン（最初からオン）のとき、ここに書いたステージは「背景」の設定に関係なくこの背景になる。書いていないステージは「背景」の設定どおり。
+// 書式：'ステージid':'背景のキー'。キーは次のとおり（背景を足した時は js/stage-backgrounds.js の STAGE_BACKGROUNDS を参照）
+//   starTomb 星墓の遺跡／nebula 銀河と星雲／dreamcore ドリームコア／backrooms バックルーム／mecha 機械の空間／hell 地獄の部屋／glacier 氷河
+//   forest 森林／sky 雲の上の青空／kinki 禁忌の獄／wafu 和風の木造／church 古い教会／cyber サイバー／geoTemple 幾何学な神殿／ruins 朽ちた都市
+//   requiem 鎮魂場／nocturne 夜想空間／garden 庭園／nightTown 夜の繁華街／sea 海中／lab ラボ／shiningCity 輝く街／abyss 禁忌の深淵
+//   tombDepths 星墓の深層／graffiti ラクガキストリート／mirror 鏡面／volcano 火山／disco ディスコ／mine 鉱山／mansion 廃墟の御屋敷
+//   casino カジノ／darkCastle 闇の城／temple 寺院／tatami 畳屋敷／graveyard 墓地／crimson 紅の電脳／paddy 田んぼとあぜ道／hospital 夜の廃病院
+//   white シンプルホワイト／black シンプルブラック／random ランダム
+const STAGE_FIXED_BACKGROUNDS={
+ // ノーマル
+ '9-EX':'geoTemple',
+ '10-1':'mine','10-2':'nebula','10-3':'nocturne','10-4':'casino','10-5':'mansion','10-6':'lab','10-EX':'kinki',
+ // スペシャル
+ 'S-1':'kinki','S-2':'church','S-3':'requiem','S-4':'nightTown','S-5':'abyss','S-6':'darkCastle','S-???':'hell',
+ // ディープ（id は層番号）
+ '14':'sky','20':'garden','21':'crimson','22':'sea','26':'starTomb','27':'glacier','28':'shiningCity','29':'wafu','30':'nebula',
+ '32':'cyber','33':'paddy','34':'graffiti','35':'mecha','37':'temple','38':'ruins','39':'tatami','40':'hospital'
 };
 
 // ===== ボス・中ボスの画像差し替え =====
 // 見た目だけを差し替える（形・半径・弱点の位置は元のまま）。共通ステージ設定「画像差し替え」がオンのときに表示。
 // 書式：'ステージid':[中ボスの画像, ボスの画像]（ファイル名のみ、拡張子 .png なし。null は差し替えなし）
-// 画像は images 内のサブフォルダから読む：ノーマル＝stages、ディープ＝deep1、スペシャル＝sp（STAGE_IMAGE_FOLDERS）。キャラのボール絵は images/ball1（data.js）。
+// 画像は images 内のサブフォルダから読む：ノーマル＝stages、ディープ＝deep1（第31層からは deep2）、スペシャル＝sp（STAGE_IMAGE_FOLDERS）。キャラのボール絵は images/ball1（data.js）。
 const STAGE_ENEMY_IMAGES={
  'S-1':['setuna1','setuna2'],'S-2':['philo1','philo2'],
  'S-3':['reku1','reku2'],'S-4':['hurai1','hurai2'],
- 'S-5':[null,'fukashigi'],
+ 'S-5':[null,'fukashigi'],'S-6':['kaesal1','kaesal2'],'S-???':[null,'enma'],
  '10-1':[null,'suta'],'10-2':['idea1','idea2'],'10-3':['noku1','noku2'],
  '10-4':['dijen1','dijen2'],'10-5':['fogi1','fogi2'],
  '10-6':['buta1','buta2'],'10-EX':[null,'naraku4'],'5-EX':[null,'lagu'],
@@ -46,22 +67,28 @@ const STAGE_ENEMY_IMAGES={
 '19':['abi1','abi2'],'20':['teine1','teine2'],'21':['tera1','tera2'],
 '22':['kairi1','kairi2'],'23':['garon1','garon2'],'24':['femt1','femt2'],
 '25':['kandera1','kandera2'],'26':['dhies1','dhies2'],'27':['kari1','kari2'],
-'28':['doom1','doom2'],'29':['mappou1','mappou2'],'30':['big1','big2']
+'28':['doom1','doom2'],'29':['mappou1','mappou2'],'30':['big1','big2'],
+'31':['divi1','divi2'],'32':['dau1','dau2'],'33':['erimi1','erimi2'],
+'34':['ignore1','ignore2'],'35':['unfear1','unfear2'],'36':['avini1','avini2'],
+'37':['sama1','sama2'],'38':['kaushi1','kaushi2'],'39':['kusya1','kusya2'],
+'40':['mura1','mura2']
 
 };
 // ステージ区分（category）ごとの画像フォルダ。category なし＝ノーマル。
 const STAGE_IMAGE_FOLDERS={normal:'stages',deep:'deep1',special:'sp'};
-// エリアごとの例外（S-1 道中1の中ボスは差し替えなし、S-5 道中2〜5は名前順の画像、10-5 の中ボスは道中3のみ、10-EX の中ボスはエリア順に naraku1〜3）
+const DEEP2_IMAGE_FLOOR=31; // ディープはこの層から images/deep2
+// エリアごとの例外（S-1 道中1の中ボスは差し替えなし、S-5 道中2〜5は名前順の画像、10-5 の中ボスは道中3のみ、10-EX の中ボスはエリア順に naraku1〜3、S-??? の中ボスはモチーフのステージのボス＝S-1〜S-4・S-6 の順）
 // game.js の起動処理で呼ぶ。
 function initializeStageEnemyImages(){
  for(const [id,[mid,boss]] of Object.entries(STAGE_ENEMY_IMAGES)){
   if(!STAGE_BY_ID[id])continue;
-  const folder=STAGE_IMAGE_FOLDERS[STAGE_BY_ID[id].category||'normal']||'sp';
+  const folder=STAGE_BY_ID[id].floor>=DEEP2_IMAGE_FLOOR?'deep2':STAGE_IMAGE_FOLDERS[STAGE_BY_ID[id].category||'normal']||'sp';
   STAGE_BY_ID[id].waves.forEach((wave,index)=>{
    for(const enemy of [...wave.enemies,...(wave.reserves||[])]){
     let image=enemy.boss?boss:enemy.midBoss?mid:null;
     if(enemy.midBoss&&id==='S-1'&&index===0)image=null;
      if(enemy.midBoss&&id==='S-5')image=['','nayuta','araya','muryo','nehan'][index]||null;
+    if(enemy.midBoss&&id==='S-???')image=['S-1','S-2','S-3','S-4','S-6'].map(key=>STAGE_ENEMY_IMAGES[key][1])[index]||null;
     if(enemy.midBoss&&id==='10-5'&&index!==2)image=null;
     if(enemy.midBoss&&id==='10-EX'&&index<3)image='naraku'+(index+1);
     if(image)enemy.replacementImage='images/'+folder+'/'+image+'.png';

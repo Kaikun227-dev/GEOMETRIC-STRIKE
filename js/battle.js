@@ -10,9 +10,7 @@
   const CHAPTER_EIGHT_BEST_RESET_KEY = 'geometric-strike-migration-reset-best-8-1-8-2-v1';
   const STAGE_SETTINGS_KEY = 'geometric-strike-stage-settings-v1';
 
-  // 背景（ステージ共通設定）：白・黒・ランダムとステージ背景（12/21。描画は rendering.js 末尾の STAGE_BACKGROUNDS）
-  // random＝バトルごとに白・黒以外の背景から1つ選ぶ（rendering.js の currentBackgroundTheme）
-  const BACKGROUND_THEME_KEYS=['white','black','random','starTomb','space','nebula','dreamcore','backrooms','mecha','hell','glacier','forest','sky','kinki','wafu','church','cyber','geoTemple','ruins','requiem','nocturne','garden','nightTown','sea','lab'];
+  // 背景（ステージ共通設定）：白・黒・ランダムとステージ背景（12/21。描画は js/stage-backgrounds.js）
   function loadStageSettings() {
     try {
       const saved = JSON.parse(localStorage.getItem(STAGE_SETTINGS_KEY));
@@ -23,17 +21,18 @@
         cube: saved?.cube === true,
         heartFruitDisabled: saved?.heartFruitDisabled === true,
         imageReplacement: saved?.imageReplacement === true,
+        fixedBackground: saved?.fixedBackground !== false, // 固定の背景（12/22）：最初からオン
         backgroundColor: BACKGROUND_THEME_KEYS.includes(saved?.backgroundColor) ? saved.backgroundColor : 'white',
       };
     } catch (error) {
       console.error('ステージ設定を読み込めませんでした。', error);
-      return { invincible: false, powerBonus: false, laserGenerator: false, cube: false, heartFruitDisabled: false, imageReplacement: false, backgroundColor: 'white' };
+      return { invincible: false, powerBonus: false, laserGenerator: false, cube: false, heartFruitDisabled: false, imageReplacement: false, fixedBackground: true, backgroundColor: 'white' };
     }
   }
   const stageSettings = loadStageSettings();
   function getStageSettings() { return { ...stageSettings }; }
   function setStageSetting(key, enabled) {
-    if (key==='backgroundColor' ? !BACKGROUND_THEME_KEYS.includes(enabled) : !['invincible', 'powerBonus', 'laserGenerator', 'cube', 'heartFruitDisabled', 'imageReplacement'].includes(key) || typeof enabled !== 'boolean') return false;
+    if (key==='backgroundColor' ? !BACKGROUND_THEME_KEYS.includes(enabled) : !['invincible', 'powerBonus', 'laserGenerator', 'cube', 'heartFruitDisabled', 'imageReplacement', 'fixedBackground'].includes(key) || typeof enabled !== 'boolean') return false;
     const previous = stageSettings[key];
     stageSettings[key] = enabled;
     try {
@@ -52,7 +51,8 @@
   }
   function commonLaserGeneratorActive() { return stageSettings.laserGenerator && !stageHasLaserGenerator(); }
   function scoreDisabled() { return currentStage.maker || stageSettings.invincible || stageSettings.powerBonus || commonLaserGeneratorActive(); }
-  function heartFruitDisabled() { return stageSettings.heartFruitDisabled; }
+  // ハートフルーツが湧かない：共通ステージ設定、またはギミック「ハート無し」（ステージキー noHeart:true。第32層〜）
+  function heartFruitDisabled() { return stageSettings.heartFruitDisabled || !!state?.stage?.noHeart; }
 
   function resetChapterEightIntroBestOnce() {
     try {
@@ -260,7 +260,7 @@
       soundButton.setAttribute('aria-label', muted ? 'サウンドをオン' : 'サウンドをオフ');
       soundButton.title = muted ? 'サウンドをオン' : 'サウンドをオフ';
     }
-    canvas.setAttribute('aria-label', `幾何学アクションゲーム。ウェーブ${state.wave + 1}、残りHP${Math.ceil(state.hp)}。${unit.name}をひっぱってはなすとショット。矢印キーで角度と強さを調整、スペースキーで発射。`);
+    canvas.setAttribute('aria-label', `幾何学アクションゲーム。ウェーブ${state.wave + 1}、残りHP${Math.ceil(state.hp)}。${unit.name}をひっぱってはなすとショット。矢印キーで角度と矢印の長さを調整、スペースキーで発射。`);
   }
 
   function rememberBest() {
@@ -306,15 +306,15 @@
     [523.25, 659.25, 783.99].forEach((frequency, i) => tone(frequency, 0.24, 'sine', 0.035, i * 0.1));
   }
 
-  function polygon(x, y, radius, sides, rotation = -Math.PI / 2) {
-    ctx.beginPath();
+  function polygon(x, y, radius, sides, rotation = -Math.PI / 2, g = ctx) {
+    g.beginPath();
     for (let i = 0; i < sides; i++) {
       const angle = rotation + i * TAU / sides;
       const px = x + Math.cos(angle) * radius;
       const py = y + Math.sin(angle) * radius;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
     }
-    ctx.closePath();
+    g.closePath();
   }
 
   function ring(x, y, color, radius = 40, life = 0.5) {
@@ -394,7 +394,7 @@
     queueEffect({type:'friendshipActivation',side:'ally',x,y,color,label,age:0,life:.55});
   }
   function powerAreaValue(area){const wave=state.waves[state.wave];return area.multiplier??wave.powerAreaMultiplier??state.stage.powerAreaMultiplier??4;}
-  function powerAreaMultiplier(unit){if(!unit)return 1;const a=(state.waves[state.wave].gimmicks?.powerAreas||[]).find(a=>unit.x>=a.x&&unit.x<=a.x+a.w&&unit.y>=a.y&&unit.y<=a.y+a.h);return a?powerAreaValue(a):1;}
+  function powerAreaMultiplier(unit){if(!unit)return 1;if(powerShotAreaAt(unit))return powerAreaShotSettings()?.multiplier??1;const a=(state.waves[state.wave].gimmicks?.powerAreas||[]).find(a=>unit.x>=a.x&&unit.x<=a.x+a.w&&unit.y>=a.y&&unit.y<=a.y+a.h);return a?powerAreaValue(a):1;}
   // 触れた味方の数に応じて手番キャラの攻撃力アップ：0人=1倍、1人=4倍、2人=8倍、3人以上=30倍
   // touchPower に倍率の配列（[1人,2人,3人]）を渡すとその倍率を使う（第22層＝[3,9,27]）
   const TOUCH_POWER_TABLE=[1,4,8,30];
@@ -404,6 +404,7 @@
   function powerSwitchMultiplier(){return state.powerSwitchActive?(state.waves[state.wave].switchMultiplier??state.stage.switchMultiplier??1):1;}
   function inPowerArea(unit) {
     if(!unit)return false;
+    if(powerShotAreaAt(unit))return true; // パワーエリアショット（第34層・simulation.js 末尾）
     return (state.waves[state.wave].gimmicks?.powerAreas||[]).some(a=>unit.x>=a.x&&unit.x<=a.x+a.w&&unit.y>=a.y&&unit.y<=a.y+a.h);
   }
   // キラー系アビリティ：重力バリアを持つ敵／そのショットで最初に触れた敵へのダメージ倍率（直殴り・友情コンボの両方に乗る）。
@@ -468,6 +469,8 @@
     if(!shared)amount*=ultimateDamageMultiplier(owner,enemy,friendship);
     if(!shared)amount*=stageItemSwordMultiplier(owner); // ステージアイテム「剣」（v26・simulation.js）：取ったキャラの直殴り・友情×1.5
     if(!shared&&friendship)amount*=friendFieldMultiplier(owner); // 友情フィールド（v26r・ultimate.js）：範囲内のキャラの友情×1.5
+    if(!shared)amount*=batonMultiplier(owner); // パワーバトン（第33層・simulation.js 末尾）：持っているキャラの与えるダメージ×倍率
+    if(!shared)amount*=ringMultiplier(owner); // リング（第38層・simulation.js 末尾）：キャラごとのリングの色の倍率
     if(!shared)amount*=powerChangeMultiplier(); // パワーチェンジウォール（v31・simulation.js 末尾）：味方全員の与えるダメージ×Lv の倍率
     const killer=shared?{mult:1,kind:null}:killerMultiplier(owner,enemy);
     if(!shared&&!friendship&&owner?.powerUpWalls?.size){
@@ -530,7 +533,9 @@
     }
     resolveRetreats();
     if(!state.enemies.some(e=>e.alive))state.friendshipCleanupTimer=0;
-    if(weak&&!friendship&&enemy.convergenceWeak)consumeConvergenceWeakPoint(enemy,options.hit);
+    if(weak&&!friendship&&enemy.convergenceWeak){
+      if(!options.visionClone)consumeConvergenceWeakPoint(enemy,options.hit);
+    }
     else if((weak&&!friendship)||(!enemy.alive&&enemy.weakPoint?.routeId))advanceWeakPoint(enemy);
   }
 
@@ -541,7 +546,8 @@
     if (ultimateInvincible(target)) return;
     // ダメージ耐性（v33）：敵の攻撃のみ軽減。ギミック（options.gimmick：ダメージウォール・地雷・ダメージライン・フレアピラー）と毒の継続ダメージは対象外
     const resist = !options.poisonTick && !options.gimmick ? damageResistMultiplier(target) : 1;
-    const damage = Math.max(1, Math.round(amount * (!options.poisonTick&&target?.battleStyle === 'balance' ? .8 : 1) * resist));
+    // ultimateDamageTaken：イゾルデのサポート（v64。ギミック・毒も含む全てのダメージ）
+    const damage = Math.max(1, Math.round(amount * (!options.poisonTick&&target?.battleStyle === 'balance' ? .8 : 1) * resist * ultimateDamageTaken(target)));
     if(target?.barrierHp>0){
       target.barrierHp=Math.max(0,target.barrierHp-damage);
       if(!target.barrierHp)burst(target.x,target.y,target.color,20,190);
@@ -586,7 +592,7 @@ const friendshipHitStatusRoll=()=>Math.random()<FRIENDSHIP_STATUS_CHANCE;
 // ターン数は敵の攻撃が終わった後（readyNextTurn）に減るので、付与したターンを含めて2回の継続ダメージと2回の攻撃に効く。
 const BURN={turns:2,hpRatio:.005,enemyDamage:.8};
 // 火炎を付与する友情（v39：当たったら必ず火炎）
-const BURN_KINDS=new Set(['eruption','blazePillar','multiLock','spinningBlade','flameThrower','burningMeteor','molotov','fireBlade']);
+const BURN_KINDS=new Set(['eruption','blazePillar','multiLock','spinningBlade','flameThrower','burningMeteor','molotov','fireBlade','hellFlame']);
 function applyBurn(enemy){
  if(!enemy?.alive||enemy.sword||enemy.transparent)return;
  const fresh=!(enemy.burnTurns>0);enemy.burnTurns=BURN.turns;

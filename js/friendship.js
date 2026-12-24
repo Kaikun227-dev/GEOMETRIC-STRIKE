@@ -135,8 +135,8 @@ function noteWallTouch(unit){
 // 桜型：花びら5枚の外形（先端は軸上でR、花びらの間で約0.55R）。a は花びらの軸（rot）からの角度。
 function sakuraBoundary(R,a){const seg=TAU/5;let d=((a%seg)+seg)%seg;d=Math.min(d,seg-d);return R*(1-.45*Math.pow(d/(seg/2),1.4));}
 // 花びら1枚（先端に切れ込み）。(0,0)から-y方向へ len。
-function sakuraPetalPath(len,wid){
-  ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-wid,-len*.25,-wid*1.1,-len*.85,-wid*.28,-len);ctx.lineTo(0,-len*.88);ctx.lineTo(wid*.28,-len);ctx.bezierCurveTo(wid*1.1,-len*.85,wid,-len*.25,0,0);ctx.closePath();
+function sakuraPetalPath(len,wid,g=ctx,fresh=true){
+  if(fresh)g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-wid,-len*.25,-wid*1.1,-len*.85,-wid*.28,-len);g.lineTo(0,-len*.88);g.lineTo(wid*.28,-len);g.bezierCurveTo(wid*1.1,-len*.85,wid,-len*.25,0,0);g.closePath();
 }
 // 手番キャラが敵に触れたとき（simulation.js の onEnemyTouch から）：サクラバーストのカウンターを進めて桜型爆発を起こす。
 function sakuraTouch(unit,enemy){
@@ -501,15 +501,16 @@ function drawNewFriendship(e){
       if(b.delay>0||b.head<=0)continue;const n=b.cum.findIndex(c=>c>=b.head);const last=n<0?b.pts.length-1:n;
       const path=()=>{ctx.beginPath();ctx.moveTo(b.pts[0].x,b.pts[0].y);for(let i=1;i<last;i++)ctx.lineTo(b.pts[i].x,b.pts[i].y);const h=pointOnBeam(b,b.head);ctx.lineTo(h.x,h.y);};
       ctx.globalAlpha=.35*fade;ctx.lineWidth=e.width+8;path();ctx.stroke();
-      ctx.globalAlpha=fade;ctx.shadowColor=e.color;ctx.shadowBlur=12;ctx.lineWidth=e.width*.55;path();ctx.stroke();ctx.shadowBlur=0;
-      ctx.strokeStyle='#ffffff';ctx.lineWidth=2.5;path();ctx.stroke();ctx.strokeStyle=e.color;
+      ctx.globalAlpha=fade;strokeGlow(e.width*.55,e.color,12);ctx.lineWidth=e.width*.55;ctx.stroke();
+      ctx.strokeStyle='#ffffff';ctx.lineWidth=2.5;ctx.stroke();ctx.strokeStyle=e.color;
     }
   }
   else if(e.type==='counterRing'){
     const o=e.owner;if(e.phase==='count'){ctx.globalAlpha=.9;ctx.lineWidth=3;ctx.beginPath();ctx.arc(o.x,o.y,40,0,TAU);ctx.stroke();ctx.setLineDash([6,5]);ctx.beginPath();ctx.arc(o.x,o.y,46,e.age*2,e.age*2+TAU*e.count/e.max);ctx.stroke();ctx.setLineDash([]);ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillText(e.count+'/'+e.max,o.x,o.y-52);}
     for(const r of e.rings){
       ctx.globalAlpha=.35;ctx.lineWidth=r.r*.9;ctx.beginPath();ctx.moveTo(r.x-r.vx*.045,r.y-r.vy*.045);ctx.lineTo(r.x,r.y);ctx.stroke();
-      ctx.globalAlpha=1;ctx.shadowColor=e.color;ctx.shadowBlur=14;ctx.lineWidth=9;ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,TAU);ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,TAU);ctx.stroke();ctx.strokeStyle=e.color;
+      const R=r.r,half=R+20;ctx.save();ctx.globalAlpha=1;ctx.translate(r.x,r.y);
+      pasteBody('counter-ring'+R+e.color,[-half,-half,half*2,half*2],c=>{c.beginPath();c.arc(0,0,R,0,TAU);c.shadowColor=c.strokeStyle=e.color;c.shadowBlur=14;c.lineWidth=9;c.stroke();c.shadowBlur=0;c.strokeStyle='#fff';c.lineWidth=2;c.stroke();});ctx.restore();
     }
   }
   else if(e.type==='wheel'){
@@ -534,11 +535,16 @@ function drawNewFriendship(e){
     // 桜型爆発
     for(const b of e.bursts){
       const p=clamp(b.age/SAKURA_BURST_LIFE,0,1),s=Math.min(1,p*6),R=b.radius*(.35+.65*(1-Math.pow(1-s,3)));
-      ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rot+p*.4);ctx.globalAlpha=Math.max(0,1-p*p);ctx.lineWidth=3;ctx.strokeStyle=e.color;ctx.shadowColor=e.color;ctx.shadowBlur=18*(1-p);
-      for(let i=0;i<5;i++){ctx.save();ctx.rotate(i*seg+Math.PI/2);sakuraPetalPath(R*.98,R*.42);
-        const g=ctx.createLinearGradient(0,-R,0,R*.25);g.addColorStop(0,'#ffffff');g.addColorStop(.24,'#ffe7f1');g.addColorStop(.58,e.color);g.addColorStop(.82,'#fff5fa');g.addColorStop(1,e.color);
-        ctx.fillStyle=g;ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#fff7fb';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();}
-      ctx.shadowBlur=0;ctx.globalAlpha*=.8;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(0,0,R*.12,0,TAU);ctx.fill();
+      ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rot+p*.4);ctx.globalAlpha=Math.max(0,1-p*p);
+      // 花の形・グラデーション・発光は、色と半径ごとに1度だけ描いた画像を、広がりに合わせて拡大して貼る（12/23）
+      const full=b.radius,half=full+24;ctx.scale(R/full,R/full);
+      ctx.fillStyle=e.color;ctx.beginPath();for(let i=0;i<5;i++){ctx.save();ctx.rotate(i*seg+Math.PI/2);sakuraPetalPath(full*.98,full*.42,ctx,false);ctx.restore();}ctx.fill(); // 消えていく間も花びらの下にキャラの色が透ける
+      pasteBody('sakura-burst'+full+e.color,[-half,-half,half*2,half*2],c=>{
+        for(let i=0;i<5;i++){c.save();c.rotate(i*seg+Math.PI/2);sakuraPetalPath(full*.98,full*.42,c);
+          const g=c.createLinearGradient(0,-full,0,full*.25);g.addColorStop(0,'#ffffff');g.addColorStop(.24,'#ffe7f1');g.addColorStop(.58,e.color);g.addColorStop(.82,'#fff5fa');g.addColorStop(1,e.color);
+          c.shadowColor=e.color;c.shadowBlur=15;c.fillStyle=g;c.fill();c.shadowBlur=0;c.strokeStyle='#fff7fb';c.lineWidth=1.5;c.stroke();c.restore();}
+        c.globalAlpha=.8;c.fillStyle='#ffffff';c.beginPath();c.arc(0,0,full*.12,0,TAU);c.fill();
+      },{stretch:true});
       ctx.restore();
     }
     // フィナーレ：画面全体に舞う花びら
@@ -551,7 +557,7 @@ function drawNewFriendship(e){
   else if(e.type==='pierceHoming')for(const b of e.bullets){
     if(b.delay>0||!b.trail.length)continue;
     ctx.globalAlpha=.45;ctx.lineWidth=6;ctx.beginPath();b.trail.forEach((p,i)=>{if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);});ctx.stroke();
-    ctx.globalAlpha=1;ctx.shadowColor=e.color;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(b.x,b.y,7,0,TAU);ctx.fill();ctx.shadowBlur=0;
+    ctx.globalAlpha=1;glowDot(b.x,b.y,7,e.color,12);ctx.beginPath();ctx.arc(b.x,b.y,7,0,TAU);ctx.fill();
     ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(b.x,b.y,3,0,TAU);ctx.fill();ctx.fillStyle=e.color;
     // 残り貫通回数のピップ
     for(let i=0;i<PIERCE_HOMING_HITS-b.hits;i++){ctx.beginPath();ctx.arc(b.x-6+i*6,b.y-13,1.8,0,TAU);ctx.fill();}
@@ -615,7 +621,7 @@ function tickAllyPoison(){
   for(const u of state.units){if(!(u.poisonTurns>0))continue;u.poisonTurns--;damageTeam(Math.round((u.poisonDamage??ALLY_POISON_DAMAGE)*ultimatePoisonMultiplier(u)),u.x,u.y,u,{poisonTick:true});if(!u.poisonTurns)u.poisonDamage=ALLY_POISON_DAMAGE;if(state.phase==='gameover')break;}
 }
 function spawnPoisonAttack(side,source,f,damage){
-  const o={...f,damage,color:'#a561d4',poison:true};
+  const o={...f,damage,color:side==='ally'&&f.kind==='poisonMeteor'?source.color:'#a561d4',poison:true}; // 友情の毒メテオはキャラカラー（紫は描画側で残す）。ほかは紫
   if(f.kind==='poisonSpread')spawnSpread(side,source,o);
   else if(f.kind==='poisonMeteor')spawnMeteor(side,source,o);
   else queueEffect({type:'dropBomb',side,x:source.x,y:source.y,poison:true,bombs:Array.from({length:2},(_,i)=>({x:FIELD.left+Math.random()*(FIELD.right-FIELD.left),y:FIELD.top+Math.random()*(FIELD.bottom-FIELD.top),delay:i*.35,elapsed:0})),radius:f.radius??240,maxHits:f.maxHits??3,damage,color:o.color,age:0});
@@ -686,14 +692,13 @@ function updateResonance(e,dt){
 }
 function drawResonance(e){
  if(e.type==='blastHoming'||e.type==='oathSwords'){drawRevisedFriendship(e);return;}
- const t=e.age,fade=clamp((e.life-t)/.35,0,1);ctx.save();ctx.strokeStyle=e.color;ctx.fillStyle=e.color;ctx.shadowColor=e.color;ctx.shadowBlur=14;ctx.globalAlpha=fade;
- const line=(a,b,w)=>{ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();};
- const circle=(p,r,w=3)=>{ctx.lineWidth=w;ctx.beginPath();ctx.arc(p.x,p.y,Math.max(.1,r),0,TAU);ctx.stroke();};
- const shards=(p,r)=>{for(let i=0;i<12;i++){const a=i*TAU/12+t,rr=r*(.3+(i%3)*.2);ctx.save();ctx.translate(p.x+Math.cos(a)*rr,p.y+Math.sin(a)*rr);ctx.rotate(a+t);ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(5,4);ctx.lineTo(-3,8);ctx.closePath();ctx.fill();ctx.restore();}};
+ const t=e.age,fade=clamp((e.life-t)/.35,0,1);ctx.save();ctx.strokeStyle=e.color;ctx.fillStyle=e.color;ctx.globalAlpha=fade;
+ const circle=(p,r,w=3)=>{ctx.beginPath();ctx.arc(p.x,p.y,Math.max(.1,r),0,TAU);strokeGlow(w,e.color,14,{layers:5});ctx.lineWidth=w;ctx.stroke();};
+ const shards=(p,r)=>{ctx.beginPath();for(let i=0;i<12;i++){const a=i*TAU/12+t,rr=r*(.3+(i%3)*.2);ctx.save();ctx.translate(p.x+Math.cos(a)*rr,p.y+Math.sin(a)*rr);ctx.rotate(a+t);ctx.moveTo(0,-10);ctx.lineTo(5,4);ctx.lineTo(-3,8);ctx.closePath();ctx.restore();}strokeGlow(0,e.color,14,{fill:true});ctx.fill();}; // 12片を1つのパスにまとめて塗る
  if(e.type==='interference'){const g=interferenceGeometry(e);e.points.forEach((p,i)=>{ctx.globalAlpha=fade*(i?.65:.9);circle(p,i?g.s:g.r,12);circle(p,(i?g.s:g.r)+9,2);});ctx.globalAlpha=fade;for(const p of g.cross){circle(p,43+Math.sin(t*40)*6,9);shards(p,54);}if(g.resonant)circle(e.points[0],g.r,23);}
  else if(e.type==='dimensionRift'&&e.points.length){drawCosmicRift(e);}
  else for(const [i,p] of e.points.entries()){
-  if(e.type==='astralPress'){const gap=90*(1-clamp(t,0,1));ctx.globalAlpha=fade*.12;ctx.fillRect(p.x-100,p.y-gap,200,gap*2);ctx.globalAlpha=fade;for(const sign of [-1,1]){ctx.save();ctx.translate(p.x,p.y+sign*gap);ctx.scale(1,.38);circle({x:0,y:0},110,5);circle({x:0,y:0},86,2);for(let j=0;j<8;j++){const a=j*TAU/8+t*sign;line({x:Math.cos(a)*65,y:Math.sin(a)*65},{x:Math.cos(a+.4)*100,y:Math.sin(a+.4)*100},3);}ctx.restore();}if(t>=1){circle(p,(t-1)*280,12);shards(p,(t-1)*240);}}
+  if(e.type==='astralPress'){const gap=90*(1-clamp(t,0,1));ctx.globalAlpha=fade*.22;ctx.fillRect(p.x-100,p.y-gap,200,gap*2);ctx.globalAlpha=fade;for(const sign of [-1,1]){ctx.save();ctx.translate(p.x,p.y+sign*gap);ctx.scale(1,.38);pasteBody('astral-ring'+e.color,[-130,-130,260,260],c=>{c.strokeStyle=c.shadowColor=e.color;c.shadowBlur=14;for(const [r,w] of [[110,5],[86,2]]){c.lineWidth=w;c.beginPath();c.arc(0,0,r,0,TAU);c.stroke();}},{stretch:true});ctx.beginPath();for(let j=0;j<8;j++){const a=j*TAU/8+t*sign;ctx.moveTo(Math.cos(a)*65,Math.sin(a)*65);ctx.lineTo(Math.cos(a+.4)*100,Math.sin(a+.4)*100);}strokeGlow(3,e.color,14,{layers:2});ctx.lineWidth=3;ctx.stroke();ctx.restore();}if(t>=1){circle(p,(t-1)*280,12);shards(p,(t-1)*240);}}
  }
  ctx.restore();
 }
@@ -734,23 +739,24 @@ function updateRevisedFriendship(e,dt){
  }
  return e.shots.length>0||e.bursts.length>0;
 }
-function revisedLightning(a,b,color,seed=0,width=2){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(a.x,a.y);const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;for(let j=1;j<9;j++){const z=Math.sin(j*71+seed)*12;ctx.lineTo(a.x+dx*j/9-dy/d*z,a.y+dy*j/9+dx/d*z);}ctx.lineTo(b.x,b.y);ctx.stroke();}
-function drawJavelinBlade(color,time,seed=0,lightning=true){const e={color,age:time},i=seed;
-   ctx.fillStyle='#172032';ctx.strokeStyle=e.color;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,6);ctx.lineTo(-12,-24);ctx.lineTo(-9,-78);ctx.lineTo(-17,-90);ctx.lineTo(-7,-86);ctx.lineTo(0,-103);ctx.lineTo(7,-86);ctx.lineTo(17,-90);ctx.lineTo(9,-78);ctx.lineTo(12,-24);ctx.closePath();ctx.fill();ctx.stroke();
-   ctx.fillStyle=e.color;ctx.beginPath();ctx.moveTo(0,2);ctx.lineTo(-4,-27);ctx.lineTo(0,-82);ctx.lineTo(4,-27);ctx.closePath();ctx.fill();
-   ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-26,-87);ctx.lineTo(-17,-77);ctx.lineTo(0,-82);ctx.lineTo(17,-77);ctx.lineTo(26,-87);ctx.stroke();ctx.fillRect(-4,-117,8,29);ctx.beginPath();ctx.arc(0,-121,6,0,TAU);ctx.fill();
+function revisedLightning(a,b,color,seed=0,width=2,blur=0,glow=color){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(a.x,a.y);const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;for(let j=1;j<9;j++){const z=Math.sin(j*71+seed)*12;ctx.lineTo(a.x+dx*j/9-dy/d*z,a.y+dy*j/9+dx/d*z);}ctx.lineTo(b.x,b.y);if(blur)strokeGlow(width,glow,blur,{layers:3});ctx.stroke();}
+function drawJavelinBlade(color,time,seed=0,lightning=true,g=ctx){const e={color,age:time},i=seed;
+   g.fillStyle='#172032';g.strokeStyle=e.color;g.lineWidth=2;g.beginPath();g.moveTo(0,6);g.lineTo(-12,-24);g.lineTo(-9,-78);g.lineTo(-17,-90);g.lineTo(-7,-86);g.lineTo(0,-103);g.lineTo(7,-86);g.lineTo(17,-90);g.lineTo(9,-78);g.lineTo(12,-24);g.closePath();g.fill();g.stroke();
+   g.fillStyle=e.color;g.beginPath();g.moveTo(0,2);g.lineTo(-4,-27);g.lineTo(0,-82);g.lineTo(4,-27);g.closePath();g.fill();
+   g.lineWidth=5;g.beginPath();g.moveTo(-26,-87);g.lineTo(-17,-77);g.lineTo(0,-82);g.lineTo(17,-77);g.lineTo(26,-87);g.stroke();g.fillRect(-4,-117,8,29);g.beginPath();g.arc(0,-121,6,0,TAU);g.fill();
    if(lightning)revisedLightning({x:-15,y:-120},{x:8,y:5},e.color,Math.floor(e.age*30)+i,2);
 }
 
 function drawRevisedFriendship(e){
- ctx.save();ctx.strokeStyle=e.color;ctx.fillStyle=e.color;ctx.shadowColor=e.color;ctx.shadowBlur=16;
- for(const b of e.bursts){const p=b.age/.4;ctx.globalAlpha=1-p;ctx.lineWidth=8*(1-p)+1;ctx.beginPath();ctx.arc(b.x,b.y,Math.max(1,b.r*(.2+p*.8)),0,TAU);ctx.stroke();ctx.globalAlpha=(1-p)*.2;ctx.fill();for(let i=0;i<10;i++){const a=i*TAU/10;ctx.beginPath();ctx.moveTo(b.x+Math.cos(a)*b.r*p,b.y+Math.sin(a)*b.r*p);ctx.lineTo(b.x+Math.cos(a)*b.r*(p+.2),b.y+Math.sin(a)*b.r*(p+.2));ctx.stroke();}}
- if(e.type==='blastHoming'){for(const s of e.shots){ctx.globalAlpha=.5;ctx.lineWidth=s.level*3;ctx.beginPath();s.trail.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();ctx.globalAlpha=1;ctx.beginPath();ctx.arc(s.x,s.y,5+s.level*4,0,TAU);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.x,s.y,2+s.level*2,0,TAU);ctx.stroke();ctx.strokeStyle=e.color;}}
+ ctx.save();ctx.strokeStyle=e.color;ctx.fillStyle=e.color;
+ for(const b of e.bursts){const p=b.age/.4;ctx.globalAlpha=1-p;const w=8*(1-p)+1,q=(1-p)*.2;ctx.beginPath();ctx.arc(b.x,b.y,Math.max(1,b.r*(.2+p*.8)),0,TAU);strokeGlow(w,e.color,16);ctx.lineWidth=w;ctx.stroke();ctx.globalAlpha=1-(1-q)*(1-q);ctx.fill();ctx.globalAlpha=q;ctx.beginPath();for(let i=0;i<10;i++){const a=i*TAU/10;ctx.moveTo(b.x+Math.cos(a)*b.r*p,b.y+Math.sin(a)*b.r*p);ctx.lineTo(b.x+Math.cos(a)*b.r*(p+.2),b.y+Math.sin(a)*b.r*(p+.2));}strokeGlow(w,e.color,16,{layers:2});ctx.stroke();}
+ if(e.type==='blastHoming'){for(const s of e.shots){ctx.globalAlpha=.5;ctx.beginPath();s.trail.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));strokeGlow(s.level*3,e.color,16,{layers:3});ctx.lineWidth=s.level*3;ctx.stroke();ctx.globalAlpha=1;glowDot(s.x,s.y,5+s.level*4,e.color,16);ctx.beginPath();ctx.arc(s.x,s.y,5+s.level*4,0,TAU);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.x,s.y,2+s.level*2,0,TAU);ctx.stroke();ctx.strokeStyle=e.color;}}
  else{
   const fade=e.resonated?clamp(1-(e.age-e.resonanceAt)/.6,0,1):1;ctx.globalAlpha=fade;
   for(const [i,s] of e.shots.entries()){const fall=clamp((s.land-e.age)/.1,0,1);ctx.save();ctx.translate(s.x,s.y-fall*220);ctx.rotate(-.12+(i%3)*.12);
-   drawJavelinBlade(e.color,e.age,i);ctx.restore();
-   if(e.resonated){const other=e.shots[(i+1)%e.shots.length];if(other&&other!==s)revisedLightning(s,other,e.color,Math.floor(e.age*45)+i,4);revisedLightning({x:s.x-30,y:s.y-100},{x:s.x+25,y:s.y+25},'#ffffff',e.age*40+i,1.5);}
+   ctx.globalAlpha=1-(1-fade)*(1-fade);pasteBody('oath-blade'+e.color,[-50,-150,100,180],c=>{c.shadowColor=e.color;c.shadowBlur=16;drawJavelinBlade(e.color,0,0,false,c);}); // 剣は1度だけ描いた画像、稲妻だけ毎フレーム
+   ctx.globalAlpha=fade;   revisedLightning({x:-15,y:-120},{x:8,y:5},e.color,Math.floor(e.age*30)+i,2,16);ctx.restore();
+   if(e.resonated){const other=e.shots[(i+1)%e.shots.length];if(other&&other!==s)revisedLightning(s,other,e.color,Math.floor(e.age*45)+i,4,16);revisedLightning({x:s.x-30,y:s.y-100},{x:s.x+25,y:s.y+25},'#ffffff',e.age*40+i,1.5,16,e.color);}
   }
  }
  ctx.restore();

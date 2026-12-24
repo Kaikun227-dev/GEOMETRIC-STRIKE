@@ -1,7 +1,7 @@
 'use strict';
 // Clear flags and first-clear rewards share one save with the inventory so they
 // cannot be persisted separately (and grant a reward twice after a reload).
-const CHARACTER_UNLOCKS = {eclipse:'5-EX', blossom:'6-EX', sonata:'7-EX', aegisblade:'8-EX', omega:'9-EX', neo:'10-EX', maestro:'S-1', philosophia:'S-2', arcana:'S-3', plumeria:'10', fujin:'S-4', anemone:'20', alpha:'S-5', bigcrunch:'30'}; // plumeria：ディープ第10層（id '10'）の初クリア報酬。anemone：ディープ第20層（id '20'）の初クリア報酬（v35）。bigcrunch：ディープ第30層（id '30'）の初クリア報酬（v45）
+const CHARACTER_UNLOCKS = {eclipse:'5-EX', blossom:'6-EX', sonata:'7-EX', aegisblade:'8-EX', omega:'9-EX', neo:'10-EX', maestro:'S-1', philosophia:'S-2', arcana:'S-3', plumeria:'10', fujin:'S-4', anemone:'20', alpha:'S-5', bigcrunch:'30', caesar:'S-6', isolde:'40', enma:'S-???'}; // plumeria：ディープ第10層（id '10'）の初クリア報酬。anemone：ディープ第20層（id '20'）の初クリア報酬（v35）。bigcrunch：ディープ第30層（id '30'）の初クリア報酬（v45）。isolde：ディープ第40層（id '40'）の初クリア報酬（v64）
 MY_CHARACTER_IDS.forEach((id,i)=>CHARACTER_UNLOCKS[id]=(i+1)+'-EX');
 const savedClears = chipSave.progress?.cleared;
 const savedPhiloBonus = chipSave.progress?.specialWeakL === true;
@@ -20,25 +20,32 @@ function isChapterUnlocked(chapter) {
   const n = Number(chapter);
   return Number.isInteger(n) && n >= 1 && n <= 10 && totalClearCount() >= (n - 1) * 4;
 }
+// 隠しステージ（secretCode のあるステージ）：「受け取り・コード」でそのコードを一度でも入力するまで、一覧にもステージメーカーの複製元にも出さない
+function isStageListed(stage) { return !stage.secretCode || chipSave.progress.rewards?.codes?.[stage.secretCode] === true; }
 function isStageUnlocked(id) {
   if (!STAGE_BY_ID[id]) return false;
   const stage=STAGE_BY_ID[id];
+  if(stage.secretCode)return isStageListed(stage); // 章の解放に関係なく、コード入力だけで挑戦できる
   if(stage.category==='special')return isChapterUnlocked(9);
   if(stage.category==='deep')return isChapterUnlocked(6)&&(stage.floor===1||isStageCleared(String(stage.floor-1)));
   const chapter = id.split('-')[0];
   return isChapterUnlocked(chapter) && (!id.endsWith('-EX') || chapterClearCount(chapter) === chapterStages(chapter).length);
 }
 function isCharacterUnlocked(id) { return !!CHAR_BY_ID[id] && (isMedalExchangeCharacter(id) ? chipSave.gacha.medalExchanged.includes(id) : isChipExchangeCharacter(id) ? chipSave.gacha.exchanged.includes(id) : isGachaCharacter(id) ? (chipSave.gacha.owned[id]||0) > 0 : (!CHARACTER_UNLOCKS[id] || isStageCleared(CHARACTER_UNLOCKS[id]))); }
-function characterUnlockText(id) { return isMedalExchangeCharacter(id) ? 'メダル'+MEDAL_EXCHANGE_COSTS[id]+'枚で交換' : isChipExchangeCharacter(id) ? 'チップの欠片'+CHIP_EXCHANGE_COSTS[id]+'で交換' : isGachaCharacter(id) ? 'ガチャで入手' : STAGE_BY_ID[CHARACTER_UNLOCKS[id]]?.category==='deep' ? 'ディープ'+STAGE_BY_ID[CHARACTER_UNLOCKS[id]].name+'クリアで解放' : CHARACTER_UNLOCKS[id] + 'クリアで解放'; }
+// 隠しステージの報酬キャラ（閻魔大王）はステージ名を出さず、ユーザー指定の言葉で示す
+function characterUnlockText(id) { return STAGE_BY_ID[CHARACTER_UNLOCKS[id]]?.secretCode ? '地獄で私は待つ' : isMedalExchangeCharacter(id) ? 'メダル'+MEDAL_EXCHANGE_COSTS[id]+'枚で交換' : isChipExchangeCharacter(id) ? 'チップの欠片'+CHIP_EXCHANGE_COSTS[id]+'で交換' : isGachaCharacter(id) ? 'ガチャで入手' : STAGE_BY_ID[CHARACTER_UNLOCKS[id]]?.category==='deep' ? 'ディープ'+STAGE_BY_ID[CHARACTER_UNLOCKS[id]].name+'クリアで解放' : CHARACTER_UNLOCKS[id] + 'クリアで解放'; }
 function stageReward(id) {
   // スペシャル（×10）・第10層（×50）の初クリアストーンはこの報酬欄とは別の共通枠（gacha.js の firstClearStones）
+  if(id==='S-???'&&STAGE_BY_ID[id])return {expansions:0,character:'enma',stones:100,shards:500,medals:5}; // 12/24 ユーザー指定：隠しステージ。閻魔大王も
+  if(id==='S-6'&&STAGE_BY_ID[id])return {expansions:0,character:'caesar'}; // v59：カエサル
   if(id==='S-5'&&STAGE_BY_ID[id])return {expansions:0,character:'alpha',medals:10}; // v39（12/15 ユーザー指定）：アルファ＋メダル10枚
   if(id==='S-4'&&STAGE_BY_ID[id])return {expansions:0,character:'fujin',stones:50}; // v23：ストーン×30 → 12/09 ユーザー指定で×50。v26e：風神＆雷神も
   if(id==='S-3'&&STAGE_BY_ID[id])return {expansions:0,character:'arcana',shards:300}; // 12/09 ユーザー指定：魂吸収L×3 → チップの欠片×300
   if(id==='S-2'&&STAGE_BY_ID[id])return {expansions:0,character:'philosophia',chips:{'weak:2':3}};
   if(id==='S-1'&&STAGE_BY_ID[id])return {expansions:0,character:'maestro',chips:{'friend:2':3}};
   // v34：報酬欄に medals:n を書くと初クリアでメダルn枚（クリア済みでもガチャ画面の「ストーンを一括習得」で受け取れる）
-  if(['5','15','25'].includes(id)&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,medals:3}; // v42（12/16 ユーザー指定）：ディープ第5・15・25層の初クリアでメダル×3（クリア済みは一括習得で受け取り）
+  if(['5','15','25','35'].includes(id)&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,medals:3}; // v42（12/16 ユーザー指定）：ディープ第5・15・25層の初クリアでメダル×3。第35層は12/23追加（クリア済みは一括習得で受け取り）
+  if(id==='40'&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,character:'isolde'}; // v64：イゾルデ
   if(id==='30'&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,character:'bigcrunch'}; // v45：ビッグクランチ
   if(id==='20'&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,character:'anemone'}; // v35：アネモネ
   if(id==='10'&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,character:'plumeria'}; // ストーン×50は12/10に共通の初クリアストーン枠へ移動（STONE_FIRST_CLEAR_DEEP10）

@@ -755,3 +755,353 @@ function drawTsukumoClones(){
     ctx.restore();
   }
 }
+
+// ===========================================================================
+// (15) v59：キングランページ／ヘビースナイパーショット（12/23）
+// ===========================================================================
+// 定義（名前・説明）は data.js の FRIENDSHIP_KINDS。色はどちらも発動キャラの色（12/23 ユーザー指定）。
+// キングランページ：近くの敵へ特殊なスピナーを回転させながら投げる。敵に当たるとその位置で止まり（当たらなければ壁で止まる）、
+//   dirs 方向のうち毎回ランダムな方向（重複あり）へ、敵を貫通する線を shots 回放つ。1本につき経路上の各敵へ1回ダメージ。
+//   敵に1体以上当たった線の本数を数え、撃ち終わるとスピナーが爆発（spawnExplosion・味方の友情も誘発）。爆発の威力＝友情の威力×blastRate×（1＋当たった本数）。
+const KING_RAMPAGE={speed:820,r:36,bite:.5,windup:.18,dirs:64,shots:64,gap:.022,width:15,core:5,beam:.13,hold:.16,blast:230,blastRate:1,spin:11,fireSpin:24};
+// ヘビースナイパーショット（スナイパーショットとは別物）：発動キャラの位置に対物ライフルが現れ、ボス（いなければ一番遠い敵）に照準を合わせる。
+//   lock 秒で照準が合い、fire 秒で発射。弱点が出ている敵は弱点を狙う。狙った敵が先に倒れたら次の対象へ狙い直す。
+//   弾は壁まで全ての敵を貫通し、敵の中を spacing px 進むごとに1回ヒット（最初の接触でも1回。1体につき minHits〜maxHits 回。雑魚敵は5回前後、大きいボスで12回。12/23 ユーザー指定）。
+//   弾の跡は trail 秒残る：白熱→キャラの色の余熱→煙 の3枚の画像を伸ばして重ねるだけ（毎フレームのぼかしやグラデーションは使わない）。
+const HEAVY_SNIPER={move:.9,lock:1.9,fire:2.5,speed:3600,radius:20,spacing:21,minHits:4,maxHits:12,trail:1.1,muzzle:138,trailWidth:62};
+const V59_KINDS=['kingRampage','heavySniper'];
+NEW_COMBOS.push(...V59_KINDS);
+// 色を白（k>0）・黒（k<0）へ k の割合だけ寄せる
+const v59Mix=(hex,k)=>'#'+[1,3,5].map(i=>{const v=parseInt(hex.slice(i,i+2),16);return Math.round(k>0?v+(255-v)*k:v*(1+k)).toString(16).padStart(2,'0');}).join('');
+// 照準の対象：ボス優先、いなければ全ての敵のうち、発動キャラから一番遠い敵
+function heavySniperTarget(from){
+  const living=v19Living(),bosses=living.filter(en=>en.boss);
+  return (bosses.length?bosses:living).reduce((best,en)=>!best||Math.hypot(en.x-from.x,en.y-from.y)>Math.hypot(best.x-from.x,best.y-from.y)?en:best,null);
+}
+const v59SpawnPrevious=spawnNewFriendship;
+spawnNewFriendship=function(owner,f,carrier,damage){
+  if(!V59_KINDS.includes(f.kind))return v59SpawnPrevious(owner,f,carrier,damage);
+  const base={type:f.kind,side:'ally',owner,ownerId:owner.id,color:owner.color,damage,age:0,x:owner.x,y:owner.y};
+  if(f.kind==='kingRampage'){
+    const t=v37Nearest(owner);if(!t)return true;
+    const d=Math.hypot(t.x-owner.x,t.y-owner.y)||1;
+    queueEffect({...base,dx:(t.x-owner.x)/d,dy:(t.y-owner.y)/d,phase:'fly',t:0,wait:0,fired:0,hits:0,spin:0,beams:[],pop:0});
+    tone(420,.25,'triangle',.03,0,1100);
+  }else{
+    const target=heavySniperTarget(owner);if(!target)return true;
+    queueEffect({...base,target,aim:{x:target.x,y:target.y},from:null,phase:'aim',t:0,ang:Math.atan2(target.y-owner.y,target.x-owner.x),locked:false,contacts:new Map(),marks:[]});
+    tone(180,.3,'square',.018,0,320);
+  }
+  return true;
+};
+function fireKingRampageLine(e){
+  const C=KING_RAMPAGE,a=Math.floor(Math.random()*C.dirs)*TAU/C.dirs,from={x:e.x,y:e.y},to=rayEnd(e.x,e.y,Math.cos(a),Math.sin(a));
+  let hit=false;
+  for(const en of v19Living()){if(enemyGap(en,from,to)>C.width/2)continue;hit=true;damageEnemy(en,e.damage,true,{owner:e.owner,charge:.2,hit:{from,to,radius:C.width/2}});}
+  if(hit){e.hits++;e.pop=1;}
+  e.fired++;e.beams.push({x:to.x,y:to.y,t:0});
+  if(e.fired%4===1)tone(700+e.fired*22,.05,'sawtooth',.012,0,260);
+}
+// ヘビースナイパーショットの弾：細かく進めて、敵の中を spacing px 進むごとにヒット
+function moveHeavyBullet(e,dist){
+  const C=HEAVY_SNIPER,b=e.bullet,left=Math.hypot(e.end.x-b.x,e.end.y-b.y),travel=Math.min(dist,left),steps=Math.max(1,Math.ceil(travel/7)),step=travel/steps,dx=Math.cos(e.ang),dy=Math.sin(e.ang);
+  for(let i=0;i<steps;i++){
+    b.x+=dx*step;b.y+=dy*step;
+    for(const en of v19Living()){
+      const inside=enemyGap(en,b,b)<=C.radius;let c=e.contacts.get(en.id);
+      if(!inside){
+        if(c)leaveHeavyBullet(e,en,c);
+        continue;
+      }
+      if(c){c.d+=step;if(c.d<C.spacing||c.n>=C.maxHits)continue;c.d-=C.spacing;}
+      else{c={d:0,n:0,last:{x:b.x,y:b.y},weak:false,out:false};e.contacts.set(en.id,c);}
+      const hit={from:c.last,to:{x:b.x,y:b.y},radius:C.radius};c.weak=c.weak||hitsWeak(en,hit);c.last={x:b.x,y:b.y};c.n++;
+      damageEnemy(en,e.damage,true,{owner:e.owner,charge:.5,hit});
+      e.marks.push({x:b.x,y:b.y,s:.8+Math.random()*.5});
+      state.shake=Math.max(state.shake||0,9);
+    }
+  }
+  if(travel<left-1e-6)return false;
+  for(const en of v19Living()){const c=e.contacts.get(en.id);if(c)leaveHeavyBullet(e,en,c);} // 壁際の敵の中で弾が止まった時
+  return true;
+}
+// 弾が敵を抜けた時：端をかすめてヒットが minHits 回に足りなければ、残りをその場で当てる。
+// まだ弱点に当たっていなくて最後のヒットの後に弱点を通っていたら、弱点ぶんを一度だけ追加（他の貫通する友情と同じ）
+function leaveHeavyBullet(e,en,c){
+  if(c.out)return;c.out=true;
+  const C=HEAVY_SNIPER,b=e.bullet,hit={from:c.last,to:{x:b.x,y:b.y},radius:C.radius};
+  if(!c.weak&&hitsWeak(en,hit))damageEnemy(en,e.damage,true,{owner:e.owner,charge:0,hit,weakBonusOnly:true});
+  for(;c.n<C.minHits;c.n++)damageEnemy(en,e.damage,true,{owner:e.owner,charge:.5});
+}
+const v59UpdatePrevious=updateNewFriendship;
+updateNewFriendship=function(e,dt){
+  if(!V59_KINDS.includes(e.type))return v59UpdatePrevious(e,dt);
+  e.t+=dt;
+  if(e.type==='kingRampage'){
+    const C=KING_RAMPAGE;e.spin+=dt*(e.phase==='fire'?C.fireSpin:C.spin);e.pop=Math.max(0,e.pop-dt*9);
+    for(const b of e.beams)b.t+=dt;
+    if(e.beams.length&&e.beams[0].t>=C.beam)e.beams=e.beams.filter(b=>b.t<C.beam);
+    if(e.phase==='fly'){
+      const steps=Math.max(1,Math.ceil(C.speed*dt/8)),step=C.speed*dt/steps,F=v33Field();
+      for(let i=0;i<steps&&e.phase==='fly';i++){
+        e.x+=e.dx*step;e.y+=e.dy*step;
+        const wall=e.x<=F.l+C.r||e.x>=F.r-C.r||e.y<=F.t+C.r||e.y>=F.b-C.r;
+        if(v19Living().some(en=>enemyGap(en,e,e)<=C.r*C.bite)||wall&&e.t>.12){e.phase='windup';e.t=0;}
+      }
+      e.x=clamp(e.x,F.l+4,F.r-4);e.y=clamp(e.y,F.t+4,F.b-4);
+      if(e.phase==='windup'){ring(e.x,e.y,e.color,62,.3);burst(e.x,e.y,'#cfd6dc',12,220);tone(240,.12,'square',.03,0,90);}
+    }else if(e.phase==='windup'){if(e.t>=C.windup){e.phase='fire';e.wait=0;}}
+    else if(e.phase==='fire'){
+      e.wait-=dt;
+      while(e.wait<=0&&e.fired<C.shots){e.wait+=C.gap;fireKingRampageLine(e);}
+      state.shake=Math.max(state.shake||0,3);
+      if(e.fired>=C.shots){e.phase='hold';e.t=0;}
+    }else if(e.t>=C.hold){
+      const mult=1+e.hits;
+      withDamageOwner(e.owner,()=>spawnExplosion('ally',{x:e.x,y:e.y},v19Living(),{radius:C.blast,maxHits:1,damage:e.damage*C.blastRate*mult,color:e.color}));
+      floatingText(e.x,e.y-52,'BLAST ×'+mult,e.color,14+Math.min(12,mult*.4));
+      ring(e.x,e.y,e.color,C.blast,.45);burst(e.x,e.y,'#b8c0c8',22,420);burst(e.x,e.y,v59Mix(e.color,.4),18,360);
+      state.shake=Math.max(state.shake||0,6+mult*.3);tone(110,.5,'sawtooth',.06,0,35);
+      return false;
+    }
+    return true;
+  }
+  const C=HEAVY_SNIPER,o=e.owner;
+  if(e.phase==='aim'){
+    if(!targetable(e.target))e.target=heavySniperTarget(o);
+    if(!e.target)return false;
+    const p=weakPositions(e.target)[0]||e.target;e.aim={x:p.x,y:p.y};e.ang=Math.atan2(p.y-o.y,p.x-o.x);
+    if(!e.locked&&e.t>=C.lock){e.locked=true;floatingText(p.x,p.y-52,'LOCK ON',e.color,15);ring(p.x,p.y,e.color,58,.3);tone(1500,.07,'square',.025,0,1500);}
+    if(e.t>=C.fire){
+      e.phase='shot';e.t=0;e.from={x:o.x,y:o.y};e.bullet={x:o.x,y:o.y};e.end=rayEnd(o.x,o.y,Math.cos(e.ang),Math.sin(e.ang));
+      const mx=o.x+Math.cos(e.ang)*C.muzzle,my=o.y+Math.sin(e.ang)*C.muzzle;
+      ring(mx,my,e.color,90,.35);burst(mx,my,v59Mix(e.color,.55),18,460);burst(mx,my,e.color,12,340);
+      state.shake=Math.max(state.shake||0,16);tone(70,.6,'sawtooth',.08,0,28);tone(900,.16,'square',.04,0,120);
+    }
+    return true;
+  }
+  if(e.phase==='shot'&&moveHeavyBullet(e,C.speed*dt)){
+    e.phase='trail';e.t=0;ring(e.end.x,e.end.y,e.color,80,.35);burst(e.end.x,e.end.y,v59Mix(e.color,.5),18,380);
+  }
+  return e.phase==='shot'||e.t<C.trail;
+};
+// 見た目 ---------------------------------------------------------------------
+// どれも一度だけ描いた画像（発動キャラの色ごと）を、回す・伸ばす・薄くするだけで使い回す。
+const V59_SPRITES=new Map();
+function v59Sprite(key,w,h,paint){
+  let c=V59_SPRITES.get(key);if(c)return c;
+  if(V59_SPRITES.size>80)V59_SPRITES.clear();c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'));V59_SPRITES.set(key,c);return c;
+}
+// スピナー（ユーザーの参考画像）：切り欠きと鋲のある灰色の金属リング＋発動キャラの色の照準模様の円盤
+const kingSpinnerSprite=color=>v59Sprite('kingSpinner'+color,160,160,g=>{
+  g.translate(80,80);
+  const circle=r=>{g.beginPath();g.arc(0,0,r,0,TAU);};
+  circle(74);g.fillStyle='#24272b';g.fill();
+  const m=g.createLinearGradient(-60,-60,60,60);m.addColorStop(0,'#b9bdc1');m.addColorStop(.45,'#6d7277');m.addColorStop(1,'#3a3e43');
+  circle(70);g.fillStyle=m;g.fill();
+  for(let i=0;i<8;i++){g.save();g.rotate(i*TAU/8+Math.PI/8);g.fillStyle='#1d2023';g.fillRect(55,-9,18,18);g.fillStyle=i%2?'#e3e6e8':'#a4a9ad';g.fillRect(57,-6,13,12);g.restore();}
+  circle(53);g.fillStyle=v59Mix(color,-.82);g.fill();
+  const d=g.createRadialGradient(-10,-12,4,0,0,50);d.addColorStop(0,v59Mix(color,.72));d.addColorStop(.55,v59Mix(color,.3));d.addColorStop(1,v59Mix(color,-.25));
+  circle(49);g.fillStyle=d;g.fill();
+  g.strokeStyle=pfRgba(v59Mix(color,-.6),.85);g.lineWidth=3;for(const r of [40,26,12]){circle(r);g.stroke();}
+  g.lineWidth=4;for(let i=0;i<4;i++){g.save();g.rotate(i*Math.PI/2);g.beginPath();g.moveTo(17,0);g.lineTo(46,0);g.stroke();g.restore();}
+  g.strokeStyle='rgba(255,255,255,.65)';g.lineWidth=3;g.beginPath();g.arc(0,0,45,Math.PI*1.05,Math.PI*1.5);g.stroke();
+});
+const v59GlowSprite=(key,stops)=>v59Sprite('v59glow'+key,96,96,g=>{const r=g.createRadialGradient(48,48,0,48,48,48);for(const [p,c] of stops)r.addColorStop(p,c);g.fillStyle=r;g.fillRect(0,0,96,96);});
+// 対物ライフル（銃口が右向き）
+const heavyRifleSprite=color=>v59Sprite('heavyRifle'+color,300,90,g=>{
+  const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+  g.lineJoin='round';
+  g.fillStyle='#24272c';g.beginPath();g.moveTo(6,36);g.lineTo(70,34);g.lineTo(70,52);g.lineTo(30,64);g.lineTo(6,66);g.closePath();g.fill(); // 銃床
+  box(60,30,104,24,'#3b4047');box(60,30,104,6,'#7b828b');box(66,42,92,5,color); // 機関部（帯は発動キャラの色）
+  g.fillStyle='#24272c';g.beginPath();g.moveTo(84,54);g.lineTo(100,54);g.lineTo(92,82);g.lineTo(76,82);g.closePath();g.fill();box(116,54,26,22,'#1c1f23'); // 握り・弾倉
+  box(160,34,112,12,'#4a5058');box(160,34,112,3,'#a9b0b8');for(let i=0;i<5;i++)box(170+i*14,38,7,4,'#1b1e22'); // 銃身
+  box(268,28,28,24,'#2b2f35');box(274,28,4,24,'#8d949c');box(284,28,4,24,'#8d949c'); // マズルブレーキ
+  box(88,10,62,14,'#1f2226');box(94,24,8,7,'#1f2226');box(134,24,8,7,'#1f2226');box(144,8,10,18,'#30353b');box(152,11,3,12,'#7fe3ff'); // スコープ
+});
+// 照準：外側（回る）と内側（十字）
+const heavyReticleSprite=(part,color)=>v59Sprite('heavyReticle'+part+color,160,160,g=>{
+  g.translate(80,80);const line=(w,c)=>{g.lineWidth=w;g.strokeStyle=c;g.stroke();},two=(w=5)=>{line(w+4,'rgba(255,255,255,.85)');line(w,color);};
+  if(part==='outer')for(let i=0;i<4;i++){g.save();g.rotate(i*Math.PI/2);g.beginPath();g.arc(0,0,66,.18,1.39);two();g.beginPath();g.moveTo(74,0);g.lineTo(56,-9);g.lineTo(56,9);g.closePath();g.fillStyle=color;g.fill();g.restore();}
+  else{g.beginPath();g.arc(0,0,38,0,TAU);two(3);for(let i=0;i<4;i++){g.save();g.rotate(i*Math.PI/2);g.beginPath();g.moveTo(12,0);g.lineTo(54,0);two(3);g.restore();}g.beginPath();g.arc(0,0,5,0,TAU);g.fillStyle=color;g.fill();}
+});
+// 弾の跡：heat=白熱 / ember=キャラの色の余熱 / smoke=煙。横に伸ばして使う
+const heavyTrailSprite=(part,color)=>v59Sprite('heavyTrail'+part+color,512,96,g=>{
+  const band=(h,stops)=>{const l=g.createLinearGradient(0,48-h,0,48+h);for(const [p,c] of stops){l.addColorStop(.5-p/2,c);if(p)l.addColorStop(.5+p/2,c);}g.fillStyle=l;g.fillRect(0,48-h,512,h*2);};
+  if(part==='heat')band(40,[[1,pfRgba(color,0)],[.6,pfRgba(color,.6)],[.34,pfRgba(v59Mix(color,.35),.95)],[.2,v59Mix(color,.82)],[0,'#ffffff']]);
+  else if(part==='ember')band(30,[[1,pfRgba(v59Mix(color,-.2),0)],[.55,pfRgba(v59Mix(color,-.2),.6)],[.22,pfRgba(color,.95)],[0,v59Mix(color,.6)]]);
+  else for(let i=0;i<90;i++){const x=i*512/90,y=48+Math.sin(i*2.4)*15+Math.sin(i*.9)*6,r=13+(i*7)%15,s=g.createRadialGradient(x,y,0,x,y,r);s.addColorStop(0,'rgba(84,72,68,.34)');s.addColorStop(1,'rgba(84,72,68,0)');g.fillStyle=s;g.fillRect(x-r,y-r,r*2,r*2);}
+});
+const heavyBulletSprite=color=>v59Sprite('heavyBullet'+color,220,90,g=>{
+  const c=g.createLinearGradient(0,0,200,0);c.addColorStop(0,pfRgba(color,0));c.addColorStop(.7,pfRgba(v59Mix(color,.35),.75));c.addColorStop(1,'#ffffff');
+  g.fillStyle=c;g.beginPath();g.moveTo(214,45);g.quadraticCurveTo(170,14,0,4);g.lineTo(70,45);g.lineTo(0,86);g.quadraticCurveTo(170,76,214,45);g.fill(); // 衝撃波の円すい
+  g.fillStyle=v59Mix(color,-.75);g.beginPath();g.moveTo(208,45);g.quadraticCurveTo(186,33,150,33);g.lineTo(134,33);g.lineTo(134,57);g.lineTo(150,57);g.quadraticCurveTo(186,57,208,45);g.fill();
+  g.fillStyle=v59Mix(color,.65);g.beginPath();g.moveTo(208,45);g.quadraticCurveTo(186,36,160,37);g.lineTo(160,45);g.closePath();g.fill();
+});
+const heavyFlashSprite=color=>v59Sprite('heavyFlash'+color,240,200,g=>{
+  g.translate(50,100);
+  for(const [k,c] of [[1,pfRgba(color,.85)],[.72,v59Mix(color,.5)],[.44,'#ffffff']]){g.fillStyle=c;g.beginPath();
+    for(const [a,l,w] of [[0,185,20],[-.95,105,13],[.95,105,13],[-2.2,62,11],[2.2,62,11],[-.42,120,11],[.42,120,11]]){const x=Math.cos(a),y=Math.sin(a);g.moveTo(-y*w*k,x*w*k);g.lineTo(x*l*k,y*l*k);g.lineTo(y*w*k,-x*w*k);g.closePath();}
+    g.fill();g.beginPath();g.arc(0,0,26*k,0,TAU);g.fill();}
+});
+const v59Paste=(c,w,h)=>ctx.drawImage(c,-w/2,-h/2,w,h);
+function drawKingRampage(e){
+  const C=KING_RAMPAGE;
+  for(const b of e.beams){const k=1-b.t/C.beam;ctx.globalAlpha=k;drawFriendLaser(e.x,e.y,b.x,b.y,C.width*(.45+.55*k),C.core*(.45+.55*k),e.color,12);}
+  const swell=e.phase==='hold'?1+.35*e.t/C.hold:e.phase==='windup'?1.12-.12*e.t/C.windup:1,R=C.r*swell*(1+e.pop*.08);
+  ctx.translate(e.x,e.y);
+  ctx.globalAlpha=e.phase==='fly'?.5:.9;v59Paste(v59GlowSprite('king'+e.color,[[0,pfRgba(v59Mix(e.color,.7),.95)],[.5,pfRgba(e.color,.45)],[1,pfRgba(e.color,0)]]),R*4,R*4);
+  ctx.globalAlpha=1;ctx.save();ctx.rotate(e.spin);v59Paste(kingSpinnerSprite(e.color),R*2.16,R*2.16);ctx.restore();
+  if(e.phase==='hold'){ctx.globalAlpha=e.t/C.hold*.8;v59Paste(v59GlowSprite('white',[[0,'#ffffff'],[.6,'rgba(255,255,255,.8)'],[1,'rgba(255,255,255,0)']]),R*2.4,R*2.4);}
+  if(e.fired){ // 当たった回数
+    ctx.globalAlpha=1;ctx.font='900 '+Math.round(20+e.pop*5)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+    ctx.strokeStyle=v59Mix(e.color,-.6);ctx.lineWidth=6;ctx.strokeText(e.hits,0,0);ctx.fillStyle='#ffffff';ctx.fillText(e.hits,0,0);
+  }
+}
+function drawHeavySniper(e){
+  const C=HEAVY_SNIPER,o=e.owner,shot=e.phase!=='aim',since=!shot?0:e.phase==='shot'?e.t:e.t+Math.hypot(e.end.x-e.from.x,e.end.y-e.from.y)/C.speed;
+  if(shot){
+    // 弾の跡（発射位置→弾の位置）。白熱→余熱→煙へ移り変わる
+    const p=e.bullet,len=Math.hypot(p.x-e.from.x,p.y-e.from.y),k=e.phase==='shot'?0:clamp(e.t/C.trail,0,1),W=C.trailWidth;
+    ctx.save();ctx.beginPath();ctx.rect(FIELD.left,FIELD.top,FIELD.right-FIELD.left,FIELD.bottom-FIELD.top);ctx.clip();
+    ctx.translate(e.from.x,e.from.y);ctx.rotate(e.ang);
+    const x0=Math.min(len,C.muzzle),strip=(part,alpha,w)=>{if(alpha<=.01||len-x0<1)return;ctx.globalAlpha=alpha;ctx.drawImage(heavyTrailSprite(part,e.color),x0,-w/2,len-x0,w);};
+    strip('smoke',Math.min(1,k*4)*(1-k),W*(1+k*.9));
+    strip('ember',clamp(1.25-k*1.45,0,1),W*(.85-k*.35));
+    strip('heat',clamp(1-k*3.2,0,1),W*(1.15-k));
+    // 弾が突き抜けた空気の輪
+    if(since<.4){const q=since/.4;ctx.strokeStyle='#ffffff';ctx.lineWidth=3*(1-q);ctx.globalAlpha=(1-q)*.8;for(let i=0;i<3;i++){const x=C.muzzle+60+i*120;if(x>len)break;ctx.beginPath();ctx.ellipse(x,0,(7+q*10),(16+q*(44-i*8)),0,0,TAU);ctx.stroke();}}
+    if(e.phase==='shot'){ctx.globalAlpha=1;ctx.drawImage(heavyBulletSprite(e.color),len-104,-22,108,44);}
+    ctx.restore();
+    // 弾が通った所に残る熱を帯びた穴
+    const hole=v59GlowSprite('hole'+e.color,[[0,pfRgba(v59Mix(e.color,-.85),.95)],[.2,pfRgba(v59Mix(e.color,-.75),.95)],[.3,v59Mix(e.color,.8)],[.45,pfRgba(v59Mix(e.color,.15),.9)],[1,pfRgba(e.color,0)]]);
+    ctx.globalAlpha=clamp(1.2-k*1.3,0,1);for(const m of e.marks){const s=44*m.s*(1-k*.3);ctx.drawImage(hole,m.x-s/2,m.y-s/2,s,s);}
+    // 発射の瞬間の閃光（画面全体・ごく短く）
+    if(since<.12){ctx.globalAlpha=.4*(1-since/.12);ctx.fillStyle=v59Mix(e.color,.85);ctx.fillRect(FIELD.left,FIELD.top,FIELD.right-FIELD.left,FIELD.bottom-FIELD.top);}
+  }else{
+    // 照準線
+    const aimed=clamp(e.t/C.move,0,1),end=rayEnd(o.x,o.y,Math.cos(e.ang),Math.sin(e.ang));
+    ctx.globalAlpha=aimed*(e.locked?.85:.4);ctx.strokeStyle=e.color;ctx.lineWidth=e.locked?2.4:1.4;ctx.setLineDash(e.locked?[]:[9,7]);ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(end.x,end.y);ctx.stroke();ctx.setLineDash([]);
+    // 照準：発動キャラから対象へ滑り、大きい状態から絞り込む
+    const m=1-Math.pow(1-aimed,3),x=o.x+(e.aim.x-o.x)*m,y=o.y+(e.aim.y-o.y)*m,z=clamp(e.t/C.lock,0,1),s=(150-70*z*z)*(e.locked?1+.12*Math.max(0,1-(e.t-C.lock)/.12):1);
+    ctx.save();ctx.translate(x,y);ctx.globalAlpha=Math.min(1,e.t/.15);v59Paste(heavyReticleSprite('inner',e.color),s*.86,s*.86);ctx.rotate((1-z)*(1-z)*5);v59Paste(heavyReticleSprite('outer',e.color),s,s);ctx.restore();
+  }
+  // ライフル本体：発射の反動で後ろへ下がり、消えていく
+  const gone=shot?clamp(1-(since-.45)/.3,0,1):Math.min(1,e.t/.2);
+  if(gone>0){
+    const kick=shot?22*Math.exp(-since*7):0,at=shot?e.from:o;
+    ctx.save();ctx.translate(at.x,at.y);ctx.rotate(e.ang);if(Math.cos(e.ang)<0)ctx.scale(1,-1);
+    ctx.globalAlpha=gone;ctx.drawImage(heavyRifleSprite(e.color),C.muzzle-158-kick,-21,160,48);
+    if(shot&&since<.16){const q=since/.16;ctx.globalAlpha=1-q*q;const s=1+q*.35;ctx.drawImage(heavyFlashSprite(e.color),C.muzzle-30*s,-60*s,144*s,120*s);}
+    ctx.restore();
+  }
+}
+const v59DrawPrevious=drawNewFriendship;
+drawNewFriendship=function(e){
+  if(!V59_KINDS.includes(e.type))return v59DrawPrevious(e);
+  ctx.save();if(e.type==='kingRampage')drawKingRampage(e);else drawHeavySniper(e);ctx.restore();
+};
+
+// ===========================================================================
+// (16) ヘルフレイム（閻魔大王・12/24）
+// ===========================================================================
+// 定義（名前・説明）は data.js の FRIENDSHIP_KINDS。色は発動キャラの色。火炎友情（battle.js の BURN_KINDS）。
+// 一番近い敵の方向へ、横向きの火柱（フレアピラー・ブレイズピラーの炎を寝かせたもの）をレーザー砲のように画面端まで放ち続ける。
+//   charge 秒の溜めの後、太さ width の範囲の全ての敵へ gap 秒ごとに hits 回ダメージ（貫通）。向きは発動した瞬間に決まり、途中で変わらない。
+// 描画：炎の帯（外側・内側・白い芯）を発動キャラの色ごとに1枚ずつ作り、違う速さで横へ流して重ねるだけ（shadowBlur や毎フレームのグラデーションは使わない）。
+const HELL_FLAME={charge:.35,hits:16,gap:.075,width:76,grow:.09,fade:.38,period:384,band:150,taper:110};
+NEW_COMBOS.push('hellFlame');
+const hellFlameSpawnPrevious=spawnNewFriendship;
+spawnNewFriendship=function(owner,f,carrier,damage){
+  if(f.kind!=='hellFlame')return hellFlameSpawnPrevious(owner,f,carrier,damage);
+  const target=v37Nearest(owner);if(!target)return true;
+  const ang=Math.atan2(target.y-owner.y,target.x-owner.x),end=rayEnd(owner.x,owner.y,Math.cos(ang),Math.sin(ang));
+  queueEffect({type:'hellFlame',side:'ally',owner,ownerId:owner.id,color:owner.color,damage,age:0,x:owner.x,y:owner.y,ang,end,len:Math.hypot(end.x-owner.x,end.y-owner.y),phase:'charge',t:0,flow:0,ticks:0,wait:0});
+  tone(90,.35,'sawtooth',.03,0,260);
+  return true;
+};
+const hellFlameUpdatePrevious=updateNewFriendship;
+updateNewFriendship=function(e,dt){
+  if(e.type!=='hellFlame')return hellFlameUpdatePrevious(e,dt);
+  const C=HELL_FLAME;e.t+=dt;
+  if(e.phase==='charge'){if(e.t<C.charge)return true;e.phase='fire';e.t=0;state.shake=Math.max(state.shake||0,8);tone(60,1.3,'sawtooth',.06,0,42);}
+  else e.flow+=dt;
+  if(e.phase==='fire'){
+    e.wait-=dt;
+    while(e.wait<=0&&e.ticks<C.hits){
+      e.ticks++;e.wait+=C.gap;
+      for(const en of v19Living())if(enemyGap(en,e,e.end)<=C.width/2)damageEnemy(en,e.damage,true,{owner:e.owner,charge:.2,hit:{from:{x:e.x,y:e.y},to:e.end,radius:C.width/2}});
+      state.shake=Math.max(state.shake||0,3);
+      if(e.ticks%2)tone(150+(e.ticks%4)*25,.09,'sawtooth',.016,0,60);
+    }
+    if(e.ticks>=C.hits&&e.wait<=0){e.phase='fade';e.t=0;}
+    return true;
+  }
+  return e.t<C.fade;
+};
+// 炎の舌（先が +x 方向の雫形。先へ行くほど透ける）
+function hellTongue(g,x,y,a,l,w,color){
+  g.save();g.translate(x,y);g.rotate(a);const fill=g.createLinearGradient(-l*.18,0,l,0);fill.addColorStop(0,pfRgba(color,.25));fill.addColorStop(.3,color);fill.addColorStop(.62,pfRgba(color,.85));fill.addColorStop(1,pfRgba(color,0));g.fillStyle=fill;g.beginPath();g.moveTo(-l*.18,0);
+  g.bezierCurveTo(-l*.1,-w,l*.3,-w*1.05,l*.55,-w*.35);g.bezierCurveTo(l*.7,-w*.05,l*.85,w*.05,l,-w*.12);
+  g.bezierCurveTo(l*.8,w*.5,l*.45,w*1.05,l*.1,w*.8);g.bezierCurveTo(-l*.1,w*.6,-l*.18,w*.3,-l*.18,0);g.fill();g.restore();
+}
+// 炎の帯。左右がつながる絵（period px で1周）。part：outer＝外側の揺らぐ炎／inner＝内側の明るい炎／core＝白い芯
+const hellBandSprite=(part,color)=>v59Sprite('hellBand'+part+color,HELL_FLAME.period*2,HELL_FLAME.band*2,g=>{
+  const P=HELL_FLAME.period,H=HELL_FLAME.band,W=HELL_FLAME.width,rnd=(i,k)=>flareRand(part.length+k*7,i);
+  g.scale(2,2);g.translate(0,H/2);
+  const wave=(x,s)=>Math.sin(x/P*TAU*3+s)*.5+Math.sin(x/P*TAU*7+s*2.3)*.3+Math.sin(x/P*TAU*13+s*1.7)*.2;
+  const body=(half,sway,seed,fill)=>{g.fillStyle=fill;g.beginPath();for(let x=0;x<=P;x+=4)g.lineTo(x,-half-sway*wave(x,seed));for(let x=P;x>=0;x-=4)g.lineTo(x,half+sway*wave(x,seed+2.1));g.closePath();g.fill();};
+  const tongues=(n,spread,lean,len,wide,colors,alpha)=>{for(let i=0;i<n;i++){
+    const x=(i+rnd(i,1)*.9)*P/n,side=i%2?1:-1,y=side*spread*(.35+.65*rnd(i,2)),l=len*(.65+.7*rnd(i,3)),w=wide*(.7+.6*rnd(i,4)),a=side*lean*(.3+.7*rnd(i,5));
+    g.globalAlpha=alpha*(.7+.3*rnd(i,6));for(const k of [-P,0,P])hellTongue(g,x+k,y,a,l,side*w,colors[i%colors.length]);}g.globalAlpha=1;};
+  if(part==='outer'){
+    const glow=g.createLinearGradient(0,-H/2,0,H/2);for(const [p,a] of [[0,0],[.2,.16],[.5,.6],[.8,.16],[1,0]])glow.addColorStop(p,pfRgba(color,a));g.fillStyle=glow;g.fillRect(0,-H/2,P,H);
+    tongues(30,W*.4,.34,104,15,[v59Mix(color,-.5),v59Mix(color,-.3)],.85);
+    body(W*.36,8,.4,pfRgba(v59Mix(color,-.22),.8));
+    tongues(34,W*.35,.27,92,13,[color,v59Mix(color,.14),v59Mix(color,-.12)],.95);
+  }else if(part==='inner'){
+    body(W*.24,7,1.3,pfRgba(v59Mix(color,.2),.85));
+    tongues(32,W*.24,.2,96,11,[v59Mix(color,.42),v59Mix(color,.3),v59Mix(color,.58)],.9);
+  }else{
+    body(W*.155,3.5,2.2,pfRgba(v59Mix(color,.72),.95));
+    tongues(20,W*.12,.12,104,6.5,[v59Mix(color,.85)],.9);
+    body(W*.085,2.2,.9,'#ffffff');
+  }
+});
+// 砲口・着弾の炎：前（+x）へ広がる炎の舌の束
+const hellBurstSprite=color=>v59Sprite('hellBurst'+color,320,320,g=>{
+  g.translate(160,160);
+  const r=g.createRadialGradient(0,0,0,0,0,150);r.addColorStop(0,pfRgba(v59Mix(color,.5),.9));r.addColorStop(.4,pfRgba(color,.5));r.addColorStop(1,pfRgba(color,0));g.fillStyle=r;g.fillRect(-160,-160,320,320);
+  for(const [n,l,w,c] of [[15,135,20,v59Mix(color,-.35)],[15,112,17,color],[13,84,14,v59Mix(color,.42)],[11,56,12,'#ffffff']])for(let i=0;i<n;i++){const a=(i+.5-n/2)/n*TAU*.94;hellTongue(g,0,0,a,l*(1-.45*Math.abs(a)/Math.PI)*(.75+.5*flareRand(n+l,i)),w,c);}
+});
+function drawHellFlame(e){
+  const C=HELL_FLAME,color=e.color,flick=Math.floor(e.age*24),burst=hellBurstSprite(color);
+  const paste=(x,s,alpha,flip=1)=>{ctx.save();ctx.translate(x,0);ctx.scale(flip,flick%2?1:-1);ctx.globalAlpha=alpha;ctx.drawImage(burst,-s,-s,s*2,s*2);ctx.restore();};
+  ctx.beginPath();ctx.rect(FIELD.left,FIELD.top,FIELD.right-FIELD.left,FIELD.bottom-FIELD.top);ctx.clip();
+  ctx.translate(e.x,e.y);ctx.rotate(e.ang);
+  if(e.phase==='charge'){
+    const k=clamp(e.t/C.charge,0,1);
+    ctx.globalAlpha=.25+.35*k;ctx.strokeStyle=color;ctx.lineWidth=2+4*k;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(e.len,0);ctx.stroke();
+    ctx.fillStyle=v59Mix(color,.35);for(let i=0;i<18;i++){const a=flareRand(5,i)*TAU,q=(flareRand(6,i)+e.t*2.6)%1,d=95*(1-q);ctx.globalAlpha=q*k;ctx.fillRect(Math.cos(a)*d-2,Math.sin(a)*d-2,4,4);}
+    paste(0,24+44*k,k);return;
+  }
+  const fade=e.phase==='fade'?clamp(e.t/C.fade,0,1):0,L=e.len*(e.phase==='fire'?clamp(e.t/C.grow,.05,1):1),thick=(1-fade*fade*.75)*(1+.045*Math.sin(e.age*58)),alpha=1-fade*fade;
+  // 帯を流す：砲口の近く（taper px まで）は細い輪切りにして、だんだん太くする
+  const strip=(part,speed,h)=>{
+    const image=hellBandSprite(part,color),P=C.period,off=e.flow*speed;ctx.globalAlpha=alpha;
+    for(let x=0;x<L;){
+      const u=((x-off)%P+P)%P,size=Math.min(L-x,P-u,x<C.taper?10:P),q=clamp(x/C.taper,0,1),tall=C.band*h*thick*(.34+.66*q*(2-q));
+      const wide=Math.min(size+.6,P-u);ctx.drawImage(image,u*2,0,wide*2,C.band*2,x,-tall/2,wide,tall);x+=size;
+    }
+  };
+  strip('outer',760,1);strip('inner',1080,1);strip('core',1500,1);
+  // 火の粉
+  ctx.globalAlpha=alpha*.9;for(let i=0;i<30;i++){const u=(flareRand(8,i)+e.flow*(.9+flareRand(9,i)))%1,y=(flareRand(10,i)-.5)*C.width*(1+u*.75);ctx.fillStyle=i%3?v59Mix(color,.3):'#ffffff';ctx.fillRect(u*L,y,9,2.4);}
+  paste(0,74*(1-fade*.5),alpha);
+  if(L<e.len)paste(L-34,92,alpha);else paste(L-6,82*(1-fade*.4),alpha*.95,-1); // 伸びていく先端／着弾
+}
+const hellFlameDrawPrevious=drawNewFriendship;
+drawNewFriendship=function(e){
+  if(e.type!=='hellFlame')return hellFlameDrawPrevious(e);
+  ctx.save();drawHellFlame(e);ctx.restore();
+};

@@ -5,6 +5,7 @@
 // ・REWARD_GIFTS：アップデート・お詫びなどで配る報酬。各1回のみ。追加は {id,text,reward} を足すだけ（id は保存に使うので後から変えない）。
 // ・REWARD_CODES：コード入力。各コード1回のみ。キーがコード（大文字・半角）、reward は {stones,shards,medals}。
 //   報酬以外に何か起こすコードは run() を書く（保存の前に呼ぶ。メッセージを返すと表示に追加。保存に失敗したら chipSave を元に戻す）。
+//   stage を書いたコードは、ノイズの演出（noise の文字を出す）の後そのままそのステージの戦闘を始める（隠しステージ。12/24）。このコードだけは何度でも入力できる。
 //   入力は全角→半角・小文字→大文字にして空白を除いてから照合する。
 // 保存：chipSave.progress.rewards = {claimed:{id:true}, codes:{コード:true}}（定義から消したものも記録は残す＝再追加しても二重に受け取れない）
 // ===========================================================================
@@ -16,7 +17,8 @@ const REWARD_CODES={
  STRIKEGIFT:{reward:{stones:200}},
  GACHASTONE:{reward:{stones:50}},
  CHIP:{reward:{shards:500}},
- MEDAL:{reward:{medals:5}}
+ MEDAL:{reward:{medals:5}},
+ WELCOMETOHELL:{stage:'S-???',noise:'WELCOME TO HELL'}
 };
 {
  const saved=chipSave.progress.rewards||{},flags=o=>Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).filter(([,v])=>v===true));
@@ -39,11 +41,15 @@ function claimRewardGifts(ids=REWARD_GIFTS.map(r=>r.id)){
  if(!list.length)return got;
  return grantReward(got,()=>{for(const r of list)claimed[r.id]=true;})===null?null:got;
 }
-// 戻り値：表示するメッセージ。ok：使用できたか
+// 戻り値：表示するメッセージ。ok：使用できたか。stage：続けて始めるステージ
 function redeemRewardCode(text){
  const code=normalizeRewardCode(text),entry=Object.hasOwn(REWARD_CODES,code)?REWARD_CODES[code]:null;
  if(!code)return {ok:false,message:'コードを入力してください。'};
  if(!entry)return {ok:false,message:'コードが正しくありません。'};
+ if(entry.stage){
+  if(!chipSave.progress.rewards.codes[code]&&grantReward({},()=>{chipSave.progress.rewards.codes[code]=true;})===null)return {ok:false,message:'保存できませんでした。もう一度お試しください。'};
+  return {ok:true,message:'',stage:entry.stage,noise:entry.noise};
+ }
  if(chipSave.progress.rewards.codes[code])return {ok:false,message:`コード「${code}」は使用済みです。`};
  const reward=entry.reward||{},note=grantReward(reward,()=>{chipSave.progress.rewards.codes[code]=true;return entry.run?.();});
  if(note===null)return {ok:false,message:'保存できませんでした。もう一度お試しください。'};
@@ -70,5 +76,44 @@ $('rewards-body').addEventListener('submit',event=>{
  event.preventDefault();
  const value=$('rewards-code-input').value,result=redeemRewardCode(value);
  renderRewards();setText('rewards-status',result.message);
+ if(result.stage){unlockAudio();playCodeNoise(result.noise,()=>startBattle(result.stage));return;}
  const input=$('rewards-code-input');if(!result.ok)input.value=value;input.focus();
 });
+// ノイズの演出（隠しステージのコード）：画面全体を覆い、終わりに begin() で戦闘を始めてから消える。演出中は操作を受け付けない。
+// 負荷対策：小さな砂嵐の画像を4枚だけ先に作り、1秒に15回、向きと位置を変えて貼り替える（毎フレームは描かない）。光の点滅は使わない。
+const CODE_NOISE={time:2600,fade:500,step:66,tiles:4,w:160,h:120};
+let codeNoiseOn=false;
+function playCodeNoise(words,begin){
+ if(codeNoiseOn)return;
+ codeNoiseOn=true;
+ const {w,h}=CODE_NOISE,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const tiles=Array.from({length:CODE_NOISE.tiles},()=>{
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d'),image=g.createImageData(w,h),d=image.data;
+  for(let i=0;i<d.length;i+=4){const v=Math.random()**2*150;d[i]=v;d[i+1]=v*.5;d[i+2]=v*.55;d[i+3]=255;}
+  g.putImageData(image,0,0);return c;
+ });
+ const layer=document.createElement('div'),view=document.createElement('canvas'),text=document.createElement('p');
+ layer.className='code-noise';layer.setAttribute('role','alert');view.width=w;view.height=h;view.setAttribute('aria-hidden','true');
+ text.textContent=words;layer.append(view,text);document.body.append(layer);
+ const block=event=>{event.preventDefault();event.stopImmediatePropagation();},blocked=['keydown','keyup','pointerdown','mousedown','touchstart','click','wheel'];
+ for(const type of blocked)window.addEventListener(type,block,{capture:true,passive:false});
+ document.activeElement?.blur?.();
+ const g=view.getContext('2d');let tick=0;
+ const draw=()=>{
+  const flip=tick%2?-1:1;
+  g.setTransform(flip,0,0,1,flip<0?w:0,0);g.drawImage(tiles[tick%tiles.length],0,0);g.setTransform(1,0,0,1,0,0);
+  // 横にずれる帯（テレビの乱れ）
+  for(let i=0;i<3;i++){const y=Math.floor(Math.random()*h),bh=2+Math.floor(Math.random()*9);g.drawImage(tiles[(tick+1)%tiles.length],0,y,w,bh,Math.random()*30-15,y,w,bh);g.fillStyle='rgba(120,0,14,.35)';g.fillRect(0,y,w,bh);}
+  layer.style.setProperty('--shift',(Math.random()*10-5).toFixed(1)+'px');tick++;
+ };
+ draw();
+ const timer=still?0:setInterval(draw,CODE_NOISE.step);
+ for(let i=0;i<6;i++)tone(70+i*9,.42,'sawtooth',.03,i*.4,34);
+ setTimeout(()=>{
+  try{begin();}finally{
+   clearInterval(timer);layer.classList.add('is-leaving');
+   setTimeout(()=>{for(const type of blocked)window.removeEventListener(type,block,{capture:true});layer.remove();codeNoiseOn=false;},CODE_NOISE.fade);
+  }
+ },CODE_NOISE.time);
+}
