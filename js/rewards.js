@@ -12,7 +12,7 @@
 const REWARD_GIFTS=[
  {id:'rewardsOpen',text:'「受け取り・コード画面」開設記念',reward:{stones:10}},
  {id:'gachaRateApology',text:'ガチャの排出率の修正によるお詫び',reward:{stones:50}},
- {id:'31~40update',text:'アップデート。第31層～第40層追加しました。',reward:{stones:10}}
+ {id:'31~40update',text:'V1.46アップデート。第31層～第40層追加しました',reward:{stones:10}}
 ];
 const REWARD_CODES={
  STRIKEGIFT:{reward:{stones:200}},

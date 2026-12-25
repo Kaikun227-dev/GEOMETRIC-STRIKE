@@ -1346,7 +1346,7 @@ pushDeep({id:'31',category:'deep',floor:31,name:'第31層',directMultiplier:50,n
 // 中ボス・ボスの弱点は図の黄色の位置（2か所はターンごとに交互）。HP：直殴り80倍×カウントブーストの火力から決めた仮の値。
 // pink／gray／light（薄紫）／dark（濃紫）=[x,y,重力バリアの半径（なし＝0）]、hearts=[x,y]、mid／boss={at,weak}、blocks=[x,y,幅,高さ]。
 const DEEP32_G=107,DEEP32_HARDEN=300000,DEEP32_SKULL_SHOTS=36;
-const DEEP32_HP={pink:2000000,light:4000000,dark:9000000,gray:6000000,mid:10000000,boss:[16000000,24000000]};
+const DEEP32_HP={pink:2000000,light:4000000,dark:9000000,gray:6000000,mid:16000000,boss:[24000000,32000000]};
 const deep32MobAttack=n=>[
  ()=>c7Attack('reflectCross',{bounces:2,mult:.16,countdown:2,interval:2}),
  ()=>c7Attack('homing',{count:8,mult:.16,countdown:1,interval:3}),
