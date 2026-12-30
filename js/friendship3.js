@@ -23,10 +23,10 @@ function highEnergyRadius(e,t){
   return C.r0+(e.maxR-C.r0)*ease;
 }
 // オートジャベリンバースト（モンストのオートジャベリンバーストが元ネタ）：手番キャラ（触れた味方）のまわりに属性貫通爆破弾を最大 count 個付与。
-//   手番キャラから seek px 以内に敵がいれば interval 秒ごとに1発ずつ、一番近い敵へ放つ（手番キャラの停止後は残りを順に放つ）。
+//   interval 秒ごとに1発ずつ、手番キャラに一番近い敵へ放つ。どれだけ離れていても投げる（12/28 ユーザー指定。以前は300px以内だけ）（手番キャラの停止後は残りを順に放つ）。
 //   弾は敵を貫通し（各敵1回）、最初に当たった敵の位置で1回だけ爆発（spawnExplosion：半径 blast・maxHits 段・味方の友情も誘発）。
 //   12/14 ユーザー指定（v35）：発射間隔を長く（interval .14→.28、停止後 .09→.18）、その代わり爆発範囲を大きく（blast 175→250）。
-const AUTO_JAVELIN={orbit:40,spin:4.2,seek:300,interval:.28,stopInterval:.18,speed:1150,r:9,len:46,blast:250,maxHits:2,trail:6};
+const AUTO_JAVELIN={orbit:40,spin:4.2,interval:.28,stopInterval:.18,speed:1150,r:9,len:46,blast:250,maxHits:2,trail:6};
 // スケーリングスパーク：発動キャラの位置で待機し、手番キャラの停止後に発動キャラを中心に放電（見た目はエナジースパーク）。
 //   範囲＝base＋手番キャラとの距離×perDist（min〜max）。
 //   v36（12/15 ユーザー指定）：アブソーブスパーク（absorbSpark）から名前と ID を変更（scalingSpark）。hits 回ヒット（gap 秒間隔で放電）。回復はなし。
@@ -126,13 +126,13 @@ updateNewFriendship=function(e,dt){
   }
   if(e.type==='autoJavelinBurst'){
     const C=AUTO_JAVELIN,m=e.carrier&&state.units.includes(e.carrier)?e.carrier:null;e.spin+=dt*C.spin;
-    const stopped=state.phase!=='moving'||state.unitStopped||!m,living=v19Living();
+    const stopped=state.phase!=='moving'||state.unitStopped||!m,living=aimTargets();
     const idle=e.javelins.filter(j=>j.state==='idle');
     idle.forEach((j,i)=>{if(!m)return;const a=e.spin+j.slot*TAU/j.count;j.x=m.x+Math.cos(a)*C.orbit;j.y=m.y+Math.sin(a)*C.orbit;j.ang=a+Math.PI/2;});
     e.wait-=dt;
     if(idle.length&&living.length&&e.wait<=0&&m){
       const near=living.reduce((best,en)=>{const g=enemyGap(en,m,m);return !best||g<best.g?{en,g}:best;},null);
-      if(near&&(stopped||near.g<=C.seek)){
+      if(near){
         const j=idle[0];j.state='fly';j.ang=Math.atan2(near.en.y-j.y,near.en.x-j.x);e.wait=stopped?C.stopInterval:C.interval;
         tone(1100,.05,'square',.012,0,1700);
       }
@@ -378,7 +378,7 @@ const ISSEN={appear:.24,speed:2900,width:34,len:104,hold:.14,flash:.12,fade:.55,
 const SCARLET_BLAZE={power:380,hits:8,charge:.38,gap:.09,width:80,fade:.4};
 const V37_KINDS=['highAttachRay','issen','scarletBlaze'];
 NEW_COMBOS.push(...V37_KINDS);
-const v37Nearest=(p)=>v19Living().reduce((best,en)=>{const g=enemyGap(en,p,p);return !best||g<best.g?{en,g}:best;},null)?.en||null;
+const v37Nearest=(p)=>aimTargets().reduce((best,en)=>{const g=enemyGap(en,p,p);return !best||g<best.g?{en,g}:best;},null)?.en||null;
 // ハイアタッチレイのマーキング（手番キャラが敵に触れた時。simulation.js の onEnemyTouch から）
 function highAttachTouch(unit,enemy){
   for(const e of state.effects){
@@ -390,7 +390,7 @@ function highAttachTouch(unit,enemy){
     if(e.marks.length>=e.max)highAttachFire(e);
   }
 }
-const highAttachPoint=m=>{if(m.enemy?.alive){m.x=m.enemy.x+m.ox;m.y=m.enemy.y+m.oy;}return m;};
+const highAttachPoint=m=>{if(standing(m.enemy)){m.x=m.enemy.x+m.ox;m.y=m.enemy.y+m.oy;}return m;};
 function highAttachFire(e){
   if(e.phase!=='mark')return;
   e.phase='fire';e.t=0;
@@ -775,7 +775,7 @@ NEW_COMBOS.push(...V59_KINDS);
 const v59Mix=(hex,k)=>'#'+[1,3,5].map(i=>{const v=parseInt(hex.slice(i,i+2),16);return Math.round(k>0?v+(255-v)*k:v*(1+k)).toString(16).padStart(2,'0');}).join('');
 // 照準の対象：ボス優先、いなければ全ての敵のうち、発動キャラから一番遠い敵
 function heavySniperTarget(from){
-  const living=v19Living(),bosses=living.filter(en=>en.boss);
+  const living=aimTargets(),bosses=living.filter(en=>en.boss);
   return (bosses.length?bosses:living).reduce((best,en)=>!best||Math.hypot(en.x-from.x,en.y-from.y)>Math.hypot(best.x-from.x,best.y-from.y)?en:best,null);
 }
 const v59SpawnPrevious=spawnNewFriendship;
@@ -1104,4 +1104,111 @@ const hellFlameDrawPrevious=drawNewFriendship;
 drawNewFriendship=function(e){
   if(e.type!=='hellFlame')return hellFlameDrawPrevious(e);
   ctx.save();drawHellFlame(e);ctx.restore();
+};
+
+// ===========================================================================
+// (17) 十字火炎瓶（妲己・12/28）
+// ===========================================================================
+// 定義（名前・説明）は data.js の FRIENDSHIP_KINDS。上下左右の4方向へ火炎瓶を1本ずつ投げる。
+// 1本ずつが既存の「火炎瓶」（friendship2.js の (5) MOLOTOV）そのもの：動き・威力・火炎状態・見た目は全て共通。
+NEW_COMBOS.push('crossMolotov');
+const crossMolotovSpawnPrevious=spawnNewFriendship;
+spawnNewFriendship=function(owner,f,carrier,damage){
+  if(f.kind!=='crossMolotov')return crossMolotovSpawnPrevious(owner,f,carrier,damage);
+  for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]])queueEffect({type:'molotov',side:'ally',owner,ownerId:owner.id,carrier,x:owner.x,y:owner.y,color:owner.color,damage,age:0,phase:'fly',bx:owner.x,by:owner.y,dx,dy,spin:0,splash:null,wall:null,t:0,tick:0,trail:[],seed:Math.random()*100});
+  tone(420,.18,'sawtooth',.025,0,220);return true;
+};
+// ===========================================================================
+// (18) リコイルブレイド（サーティーン・12/30）
+// ===========================================================================
+// 定義（名前・説明）は data.js の FRIENDSHIP_KINDS。モンストのリコイルブレイドが元ネタ。
+// 発動キャラの位置から一番遠い敵へ大きな刃を投げる。敵を貫通し、壁に当たるとその地点から一番遠い敵の方向へ向きを変える（12/30 ユーザー指定：一番近い敵→一番遠い敵、反射4回→6回）。
+//   壁での反射は bounces 回まで。その次に壁へ着いたら反射せず、画面の外へ抜けて消える（手番キャラが止まっても最後まで飛ぶ）。
+//   通り道の敵へ、各区間（壁から壁まで）につき1回ずつダメージ。後から弱点に重なったら弱点ぶんを追加。
+//   radius は当たり判定・刃の見た目の半径。刃が大きいので、中心が壁線から margin の所まで来たら「壁に当たった」とする。
+const RECOIL_BLADE={speed:1150,radius:88,margin:44,bounces:6,spin:15,appear:.12,ghosts:4,ghostGap:3};
+NEW_COMBOS.push('recoilBlade');
+const recoilClamp=p=>{const m=RECOIL_BLADE.margin;return {x:clamp(p.x,FIELD.left+m,FIELD.right-m),y:clamp(p.y,FIELD.top+m,FIELD.bottom-m)};};
+const recoilFarthest=p=>aimTargets().reduce((best,en)=>{const d=Math.hypot(en.x-p.x,en.y-p.y);return !best||d>best.d?{en,d}:best;},null)?.en;
+// 今の位置から目標へ向く。目標に重なっていて向きが決まらない時は false
+function recoilAim(e,target){
+  if(!target)return false;
+  const p=recoilClamp(target),dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy);if(d<8)return false;
+  e.dx=dx/d;e.dy=dy/d;return true;
+}
+// 壁（margin ぶん内側）までの距離と、当たる向き
+function recoilWall(e){
+  const m=RECOIL_BLADE.margin;let t=Infinity,axis='x';
+  const at=(axisName,pos,dir,lo,hi)=>{if(Math.abs(dir)<1e-6)return;const v=Math.max(0,((dir>0?hi-m:lo+m)-pos)/dir);if(v<t){t=v;axis=axisName;}};
+  at('x',e.x,e.dx,FIELD.left,FIELD.right);at('y',e.y,e.dy,FIELD.top,FIELD.bottom);
+  return {t,axis};
+}
+const recoilSpawnPrevious=spawnNewFriendship;
+spawnNewFriendship=function(owner,f,carrier,damage){
+  if(f.kind!=='recoilBlade')return recoilSpawnPrevious(owner,f,carrier,damage);
+  const far=recoilFarthest(owner);
+  const e={type:'recoilBlade',side:'ally',owner,ownerId:owner.id,color:owner.color,damage,age:0,t:0,x:owner.x,y:owner.y,dx:0,dy:-1,bounces:0,hitIds:new Set(),trail:[],spin:Math.random()*TAU,leaving:false};
+  if(!far)return true;
+  recoilAim(e,far);queueEffect(e);ring(owner.x,owner.y,owner.color,90,.4);tone(520,.22,'sawtooth',.02,0,1500);
+  return true;
+};
+function recoilHit(e,from){
+  const r=RECOIL_BLADE.radius;
+  for(const en of v19Living()){
+    if(enemyGap(en,from,e)>r)continue;
+    const hit={from,to:{x:e.x,y:e.y},radius:r};
+    if(e.hitIds.has(en.id)){weakFollowUp(e.hitIds,en,e.damage,hit,{owner:e.owner});continue;}
+    e.hitIds.add(en.id);damageEnemy(en,e.damage,true,{owner:e.owner,charge:.7,hit});weakFollowMark(e.hitIds,en,hit);
+  }
+}
+const recoilUpdatePrevious=updateNewFriendship;
+updateNewFriendship=function(e,dt){
+  if(e.type!=='recoilBlade')return recoilUpdatePrevious(e,dt);
+  const C=RECOIL_BLADE;e.t+=dt;e.spin+=dt*C.spin;
+  e.trail.push({x:e.x,y:e.y,spin:e.spin});if(e.trail.length>C.ghosts*C.ghostGap)e.trail.shift();
+  let remaining=C.speed*dt;
+  for(let guard=0;remaining>1e-6&&guard<8;guard++){
+    const wall=e.leaving?{t:Infinity}:recoilWall(e),travel=Math.min(wall.t,remaining),from={x:e.x,y:e.y};
+    e.x+=e.dx*travel;e.y+=e.dy*travel;remaining-=travel;recoilHit(e,from);
+    if(travel<wall.t)break;
+    if(e.bounces>=C.bounces){e.leaving=true;continue;}
+    // 壁に当たった：その地点から一番遠い敵へ。重なっていて向きが決まらない・敵がいない時は、そのまま跳ね返る
+    e.bounces++;e.hitIds=new Set();
+    if(!recoilAim(e,recoilFarthest(e))){if(wall.axis==='x')e.dx*=-1;else e.dy*=-1;}
+    burst(e.x,e.y,e.color,12,300);ring(e.x,e.y,e.color,C.radius,.3);tone(1500,.07,'triangle',.02,0,2300);
+  }
+  return !(e.leaving&&v19Outside(e,C.radius));
+};
+// 見た目：本家の画面を参考にした大きな円形の刃。外側が白く光る刃、内側が濃い色の輪、4か所が発動キャラの色に光る継ぎ目。
+// 一度だけ描いた画像を回して使い回す（毎フレーム描き直さない）。
+const recoilBladeSprite=color=>v59Sprite('recoilBlade'+color,360,360,g=>{
+  g.translate(180,180);const R=140; // R＝刃の外周
+  const arc=(r0,r1,a0,a1)=>{g.beginPath();g.arc(0,0,r1,a0,a1);g.arc(0,0,r0,a1,a0,true);g.closePath();};
+  let l=g.createRadialGradient(0,0,R*.55,0,0,R*1.26);l.addColorStop(0,pfRgba(color,0));l.addColorStop(.32,pfRgba(color,.3));l.addColorStop(.62,pfRgba(color,.6));l.addColorStop(1,pfRgba(color,0));
+  g.fillStyle=l;g.fillRect(-180,-180,360,360); // 輪の周りの光
+  l=g.createRadialGradient(0,0,0,0,0,R*.72);l.addColorStop(0,pfRgba(color,.04));l.addColorStop(1,pfRgba(v59Mix(color,.5),.22));g.fillStyle=l;g.beginPath();g.arc(0,0,R*.72,0,TAU);g.fill();
+  for(let i=0;i<4;i++){
+    g.save();g.rotate(i*Math.PI/2);
+    const a0=.13,a1=Math.PI/2-.13;
+    // 刃：片側が外へ張り出した鎌のような形
+    g.beginPath();g.arc(0,0,R*.94,a0,a1);g.lineTo(Math.cos(a1+.05)*R*1.13,Math.sin(a1+.05)*R*1.13);g.quadraticCurveTo(Math.cos(.95)*R*1.1,Math.sin(.95)*R*1.1,Math.cos(a0)*R*.96,Math.sin(a0)*R*.96);g.closePath();
+    l=g.createRadialGradient(0,0,R*.9,0,0,R*1.12);l.addColorStop(0,v59Mix(color,.45));l.addColorStop(.5,'#ffffff');l.addColorStop(1,v59Mix(color,.72));g.fillStyle=l;g.fill();
+    g.strokeStyle=v59Mix(color,-.35);g.lineWidth=2.5;g.lineJoin='round';g.stroke();
+    // 輪
+    arc(R*.7,R*.95,a0-.02,a1+.02);g.fillStyle=v59Mix(color,.78);g.fill();g.strokeStyle=v59Mix(color,-.45);g.lineWidth=2;g.stroke();
+    arc(R*.75,R*.89,a0+.05,a1-.05);l=g.createRadialGradient(0,0,R*.75,0,0,R*.89);l.addColorStop(0,v59Mix(color,-.72));l.addColorStop(.55,v59Mix(color,-.38));l.addColorStop(1,v59Mix(color,-.75));g.fillStyle=l;g.fill();
+    g.strokeStyle=pfRgba(v59Mix(color,.6),.8);g.lineWidth=2.5;g.beginPath();g.arc(0,0,R*.845,a0+.14,a0+.75);g.stroke();
+    // 継ぎ目
+    arc(R*.68,R*.98,-.1,.1);l=g.createRadialGradient(R*.83,0,2,R*.83,0,R*.2);l.addColorStop(0,'#ffffff');l.addColorStop(.45,v59Mix(color,.45));l.addColorStop(1,color);g.fillStyle=l;g.fill();
+    g.strokeStyle=v59Mix(color,-.5);g.lineWidth=2;g.stroke();
+    g.restore();
+  }
+});
+const recoilDrawPrevious=drawNewFriendship;
+drawNewFriendship=function(e){
+  if(e.type!=='recoilBlade')return recoilDrawPrevious(e);
+  const C=RECOIL_BLADE,sprite=recoilBladeSprite(e.color),W=C.radius*2*180/158*Math.min(1,.35+.65*e.t/C.appear); // 158＝画像の中の刃先の半径
+  const paste=(p,alpha,s)=>{ctx.save();ctx.globalAlpha=alpha;ctx.translate(p.x,p.y);ctx.rotate(p.spin);v59Paste(sprite,W*s,W*s);ctx.restore();};
+  for(let i=C.ghosts;i>0;i--){const p=e.trail[e.trail.length-i*C.ghostGap];if(p)paste(p,.34*(1-i/(C.ghosts+1)),1-i*.05);} // 残像
+  paste(e,1,1);
 };

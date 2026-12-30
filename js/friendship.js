@@ -92,10 +92,10 @@ function spawnNewFriendship(ally,f,carrier,damage){
     if(state.effects.some(x=>x.type==='sakuraBurst'&&x.owner===ally&&x.phase==='count'))return true; // 同じキャラの発動中カウンターは重複させない
     queueEffect({...base,type:'sakuraBurst',owner:ally,phase:'count',count:0,bursts:[],radius:f.radius??120,t:0,petals:null,finaleHit:false});
   }else if(f.kind==='wheel'){
-    const live=livingTargets(),cand=live.length?live:friendshipVisualTargets(ally);
+    const live=aimTargets(),cand=live.length?live:friendshipVisualTargets(ally);
     const target=cand.reduce((m,t)=>distance(t,ally)<distance(m,ally)?t:m);
     let dx=target.x-ally.x,dy=target.y-ally.y;const L=Math.hypot(dx,dy)||1;dx/=L;dy/=L;const sp=wheelSpeed(ally);
-    const w={x:ally.x,y:ally.y,vx:dx*sp,vy:dy*sp,r:ally.r,shotType:ally.shotType,battleStyle:ally.battleStyle,abilities:[],contacts:new Map(),spawnOverlaps:new Set(state.enemies.filter(en=>en.alive&&contactEnemy({x:ally.x,y:ally.y,r:ally.r,vx:0,vy:0},en)).map(en=>en.id)),trail:[],spin:0};
+    const w={x:ally.x,y:ally.y,vx:dx*sp,vy:dy*sp,r:ally.r,shotType:ally.shotType,battleStyle:ally.battleStyle,abilities:[],contacts:new Map(),spawnOverlaps:new Set(state.enemies.filter(en=>standing(en)&&contactEnemy({x:ally.x,y:ally.y,r:ally.r,vx:0,vy:0},en)).map(en=>en.id)),trail:[],spin:0};
     queueEffect({...base,type:'wheel',wheel:w,piercing:isPiercing(ally),moveTime:0});
   }else if(f.kind==='wayLaser'){
     // (X)方向レーザー：自身から周囲へ等間隔にX本（真上から時計回り）。太いレーザーが3回放たれる。
@@ -126,7 +126,7 @@ function spawnNewFriendship(ally,f,carrier,damage){
 
 // カウンターリング：手番キャラが壁に触れるたびにカウント+1（最大 max）。
 function noteWallTouch(unit){
- if(state.stage.underwater&&!state.waterWallUsed){state.waterWallUsed=true;state.waterPower=true;unit.vx*=1.5;unit.vy*=1.5;ring(unit.x,unit.y,"#62dfff",75,.4);}
+ if(state.stage.underwater&&!state.waterWallUsed){state.waterWallUsed=true;state.waterPower=true;unit.vx*=1.5;unit.vy*=1.5;hitStop();ring(unit.x,unit.y,"#62dfff",75,.4);}
   for(const e of state.effects)if(e.type==='counterRing'&&e.phase==='count'&&e.count<e.max){
     e.count++;floatingText(unit.x,unit.y-34,'RING '+e.count+'/'+e.max,e.color,12);ring(unit.x,unit.y,e.color,38,.25);
   }
@@ -271,7 +271,7 @@ function updateNewFriendship(e,dt){
       if(w.y<FIELD.top+w.r){w.y=FIELD.top+w.r;w.vy=Math.abs(w.vy);}
       if(w.y>FIELD.bottom-w.r){w.y=FIELD.bottom-w.r;w.vy=-Math.abs(w.vy);}
       for(const enemy of state.enemies){
-        if(!enemy.alive||enemy.transparent)continue;
+        if(!standing(enemy)||enemy.transparent)continue;
         const info=contactEnemy(w,enemy);
         if(w.spawnOverlaps.has(enemy.id)){if(!info)w.spawnOverlaps.delete(enemy.id);continue;}
         if(!info){w.contacts.delete(enemy.id);continue;}
@@ -323,12 +323,12 @@ function updateNewFriendship(e,dt){
     return e.t<2.2||e.bursts.length>0;
   }
   if(e.type==='pierceHoming'){
-    const keep=[],nearest=(b,exceptId)=>{const live=livingTargets(),others=live.filter(t=>t.id!==exceptId),pool2=others.length?others:live;return pool2.length?pool2.reduce((m,t)=>distance(t,b)<distance(m,b)?t:m):null;};
+    const keep=[],nearest=(b,exceptId)=>{const live=aimTargets(),others=live.filter(t=>t.id!==exceptId),pool2=others.length?others:live;return pool2.length?pool2.reduce((m,t)=>distance(t,b)<distance(m,b)?t:m):null;};
     for(const b of e.bullets){
       if(b.delay>0){b.delay-=dt;keep.push(b);continue;}
       b.life-=dt;if(b.life<=0)continue;
       if(!b.target||!targetable(b.target)){b.target=nearest(b,b.lastId);if(!b.target)continue;if(b.anchor!=null)b.anchor=b.target.id;}
-      if(b.lastId!=null){const le=state.enemies.find(en=>en.id===b.lastId);if(!le||!le.alive||distance(le,b)>le.r+22)b.lastId=null;}
+      if(b.lastId!=null){const le=state.enemies.find(en=>en.id===b.lastId);if(!standing(le)||distance(le,b)>le.r+22)b.lastId=null;}
       // 命中直後は緩く曲がって弧を描き、そのあと敵へ鋭く追尾する
       b.arc=Math.max(0,b.arc-dt);
       const turn=(b.arc>0?PIERCE_HOMING_TURN_ARC:PIERCE_HOMING_TURN)*dt,want=Math.atan2(b.target.y-b.y,b.target.x-b.x);
@@ -370,7 +370,7 @@ function updateNewFriendship(e,dt){
       if(w.delay>0){w.delay-=dt;next.push(w);continue;}
       const sz=SHOCK_SIZES[w.level];w.px=w.x;w.py=w.y;w.x+=w.vx*dt;w.y+=w.vy*dt;w.life-=dt;
       const prev={x:w.px,y:w.py};
-      if(w.lastId!=null){const le=state.enemies.find(en=>en.id===w.lastId);if(!le||!le.alive||enemyGap(le,prev,w)>sz.half+6)w.lastId=null;}
+      if(w.lastId!=null){const le=state.enemies.find(en=>en.id===w.lastId);if(!standing(le)||enemyGap(le,prev,w)>sz.half+6)w.lastId=null;}
       // 壁：既定では消滅、SHOCK_WALL_REFLECT なら反射
       if(w.x<FIELD.left||w.x>FIELD.right||w.y<FIELD.top||w.y>FIELD.bottom){
         if(!SHOCK_WALL_REFLECT){if(w.x<FIELD.left-24||w.x>FIELD.right+24||w.y<FIELD.top-24||w.y>FIELD.bottom+24)continue;}
@@ -378,7 +378,7 @@ function updateNewFriendship(e,dt){
       }
       let target=null,best=Infinity;
       for(const enemy of pool){
-        if(!enemy.alive||enemy.id===w.lastId||enemyGap(enemy,prev,w)>sz.half*.9)continue;
+        if(!standing(enemy)||enemy.id===w.lastId||enemyGap(enemy,prev,w)>sz.half*.9)continue;
         const d=Math.hypot(enemy.x-w.px,enemy.y-w.py);if(d<best){best=d;target=enemy;}
       }
       if(!target){if(w.life>0)next.push(w);continue;}
@@ -603,14 +603,14 @@ function drawNewFriendship(e){
 function applyPoison(target,ally=false){
   if(!target||(!ally&&(!target.alive||target.sword||target.transparent))||(ally&&stageSettings.invincible))return;
   if(ally&&target.poisonTurns>0&&target.poisonDamage>ALLY_POISON_DAMAGE)return; // 猛毒中は通常の毒で上書きしない
-  target.poisonTurns=2;if(ally)target.poisonDamage=ALLY_POISON_DAMAGE;floatingText(target.x,target.y-target.r-28,'毒 2T','#9954c5',13);ring(target.x,target.y,'#a66bd6',target.r+15,.4);
+  target.poisonTurns=2;if(ally)target.poisonDamage=ALLY_POISON_DAMAGE;floatingText(target.x,target.y-target.r-28,'毒','#9954c5',13);ring(target.x,target.y,'#a66bd6',target.r+15,.4);
 }
 // 猛毒（味方専用）：毒の上位互換。毎ターン終了時に damage（毒霧は1500）を受ける。重ねがけせず、かかり直すとターン数を戻す。
 const ALLY_POISON_DAMAGE=200;
 function applySeverePoison(unit,damage=1500,turns=2){
   if(!unit||stageSettings.invincible)return;
   unit.poisonTurns=turns;unit.poisonDamage=Math.max(damage,ALLY_POISON_DAMAGE);
-  floatingText(unit.x,unit.y-unit.r-30,'猛毒 '+turns+'T','#27358f',14);ring(unit.x,unit.y,'#3346b0',unit.r+18,.45);
+  floatingText(unit.x,unit.y-unit.r-30,'猛毒','#27358f',14);ring(unit.x,unit.y,'#3346b0',unit.r+18,.45);
 }
 function tickEnemyPoison(){
   for(const e of state.enemies){if(!e.alive||!(e.poisonTurns>0))continue;
@@ -662,7 +662,7 @@ function drawSonicCannon(e){
 function drawPoisonStatus(x,y,r,turns,severe=false){
   if(!(turns>0))return;ctx.save();ctx.fillStyle=severe?'#2b3a9c':'#a85ad0';ctx.strokeStyle=severe?'#9fb0ff':'#e5bbff';ctx.lineWidth=1.5;
   for(let i=0;i<(severe?4:3);i++){const a=(state.clock||0)*1.6+i*TAU/(severe?4:3);ctx.beginPath();ctx.arc(x+Math.cos(a)*(r+6),y+Math.sin(a)*(r+6)-8,3+i,0,TAU);ctx.fill();ctx.stroke();}
-  ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText((severe?'猛毒 ':'毒 ')+turns+'T',x,y+r+16);ctx.restore();
+  ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText(severe?'猛毒':'毒',x,y+r+16);ctx.restore();
 }
 // Five cinematic friendships. Timelines use absolute timestamps so skipped frames do not lose hits.
 const RESONANCE_KINDS=['interference','dimensionRift','astralPress','blastHoming','oathSwords'];
@@ -714,7 +714,7 @@ function revisedDamage(e,enemy,m,r=1){damageEnemy(enemy,e.damage*m,true,{owner:e
 function updateRevisedFriendship(e,dt){
  e.bursts=e.bursts.filter(b=>(b.age+=dt)<.4);
  if(e.type==='oathSwords'){
-  while(e.emitted<e.count&&e.age>=e.emitted*.075){const pool=livingTargets(),enemy=pool[Math.floor(Math.random()*pool.length)];const i=e.emitted++;if(enemy)e.shots.push({target:enemy,x:enemy.x+(Math.random()-.5)*26,y:enemy.y+(Math.random()-.5)*18,start:i*.075,land:i*.075+.10,hit:false});}
+  while(e.emitted<e.count&&e.age>=e.emitted*.075){const pool=aimTargets(),enemy=pool[Math.floor(Math.random()*pool.length)];const i=e.emitted++;if(enemy)e.shots.push({target:enemy,x:enemy.x+(Math.random()-.5)*26,y:enemy.y+(Math.random()-.5)*18,start:i*.075,land:i*.075+.10,hit:false});}
   for(const s of e.shots)if(!s.hit&&e.age>=s.land){s.hit=true;if(targetable(s.target)){revisedDamage(e,s.target,1.5);e.counts.set(s.target.id,(e.counts.get(s.target.id)||0)+1);}e.bursts.push({x:s.x,y:s.y,r:40,age:0});}
   e.resonanceAt=(e.count-1)*.075+.24;
   if(!e.resonated&&e.age>=e.resonanceAt){e.resonated=true;for(const enemy of livingTargets()){const n=e.counts.get(enemy.id)||0;if(n)revisedDamage(e,enemy,2*Math.pow(2,n-1));}}
@@ -722,7 +722,7 @@ function updateRevisedFriendship(e,dt){
  }
  // Small integration steps retain collision accuracy on slower frames.
  let remaining=dt;while(remaining>0){const step=Math.min(remaining,1/120);remaining-=step;const next=[];
-  for(const s of e.shots){s.age+=step;const pool=livingTargets().sort((a,b)=>distance(a,s)-distance(b,s));const target=pool[0];if(!target)continue;
+  for(const s of e.shots){s.age+=step;const pool=aimTargets().sort((a,b)=>distance(a,s)-distance(b,s));const target=pool[0];if(!target)continue;
    // 分裂時の個体差と滑らかな揺らぎ。帰還時には揺らぎを収束させる。
    const old={x:s.x,y:s.y},arcTime=s.arcTime??.23;
    if(s.curve&&s.age<arcTime){s.angle+=s.curve*(s.arcRate??7)*step;}else{
@@ -943,7 +943,7 @@ function drawOrbFriendship(e){
 NEW_COMBOS.push('enhancedReflect','enhancedScramble','crossWheel','mineFlash','shockKiller');
 const oldElectricSpawn=spawnNewFriendship;
 spawnNewFriendship=function(ally,f,carrier,damage){
- if(f.kind==='crossWheel'){for(let i=0;i<4;i++){const a=Math.PI/4+i*Math.PI/2,sp=wheelSpeed(ally);queueEffect({type:'wheel',side:'ally',ownerId:ally.id,damage,color:ally.color,age:0,piercing:isPiercing(ally),moveTime:0,wheel:{x:ally.x,y:ally.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:ally.r,shotType:ally.shotType,battleStyle:ally.battleStyle,abilities:[],contacts:new Map(),spawnOverlaps:new Set(state.enemies.filter(en=>en.alive&&contactEnemy(ally,en)).map(en=>en.id)),trail:[],spin:0}});}return true;}
+ if(f.kind==='crossWheel'){for(let i=0;i<4;i++){const a=Math.PI/4+i*Math.PI/2,sp=wheelSpeed(ally);queueEffect({type:'wheel',side:'ally',ownerId:ally.id,damage,color:ally.color,age:0,piercing:isPiercing(ally),moveTime:0,wheel:{x:ally.x,y:ally.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:ally.r,shotType:ally.shotType,battleStyle:ally.battleStyle,abilities:[],contacts:new Map(),spawnOverlaps:new Set(state.enemies.filter(en=>standing(en)&&contactEnemy(ally,en)).map(en=>en.id)),trail:[],spin:0}});}return true;}
  if(f.kind==='enhancedReflect'||f.kind==='enhancedScramble'){const scramble=f.kind==='enhancedScramble',segments=[],motion=Math.hypot(carrier?.vx||0,carrier?.vy||0)>.01?carrier:state.shotDirection||{vx:0,vy:-1},direction=Math.atan2(motion.vy,motion.vx);for(let i=0;i<(scramble?20:5);i++){const a=scramble?Math.floor(Math.random()*32)*TAU/32:direction+(i-2)*.16;let start=.08+(scramble?i*.045:0);for(const seg of traceReflectedBeam(ally,{x:Math.cos(a),y:Math.sin(a)},scramble?3:f.bounces??4)){const duration=Math.max(.08,distance(seg.from,seg.to)/1400);segments.push({...seg,start,duration,progress:0,hitIds:new Set()});start+=duration;}}queueEffect({type:'reflectBeam',side:'ally',ownerId:ally.id,segments,width:scramble?48:40,damage,color:ally.color,elapsed:0,life:Math.max(...segments.map(s=>s.start+s.duration))+.45,fired:false,age:0});return true;}
  return oldElectricSpawn(ally,f,carrier,damage);
 };
@@ -987,7 +987,7 @@ noteWallTouch=function(unit){beforePoisonHoleWall(unit);for(const e of state.eff
  if(e.type!=='poisonHole'||state.unitStopped)continue;
  e.radius=Math.min(e.maxRadius,e.radius+25);e.pulse=1;
  withDamageOwner(state.units.find(u=>u.id===e.ownerId),()=>{for(const target of state.enemies){
- if(!target.alive||target.transparent||distance(e,target)>e.radius+target.r)continue;
+ if(!standing(target)||target.transparent||distance(e,target)>e.radius+target.r)continue;
  damageEnemy(target,e.damage,true,{hit:{x:e.x,y:e.y,radius:e.radius}});applyPoison(target);
  }});
 }};
@@ -1227,7 +1227,7 @@ spawnNewFriendship=function(owner,f,carrier,damage){
  if(!['blazePillar','carpetBomb'].includes(f.kind))return philoSpawnPrevious(owner,f,carrier,damage);
  const e={type:f.kind,side:'ally',owner,ownerId:owner.id,carrier,color:owner.color,damage,age:0};
  if(f.kind==='blazePillar'){
-  const targets=livingTargets().sort((a,b)=>Number(!!(b.boss||b.midBoss))-Number(!!(a.boss||a.midBoss))||b.hp-a.hp);
+  const targets=aimTargets().sort((a,b)=>Number(!!(b.boss||b.midBoss))-Number(!!(a.boss||a.midBoss))||b.hp-a.hp);
   if(!targets.length)return true;
   e.points=[{x:targets[0].x,y:targets[0].y,base:95},...Array.from({length:2},()=>({x:FIELD.left+70+Math.random()*(FIELD.right-FIELD.left-140),y:FIELD.top+70+Math.random()*(FIELD.bottom-FIELD.top-140),base:70}))];
   e.points.forEach(p=>p.r=p.base);e.phase='wait';

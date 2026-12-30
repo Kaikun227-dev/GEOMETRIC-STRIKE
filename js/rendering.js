@@ -1,54 +1,33 @@
 'use strict';
+// キャノンコンテナ（12/26 作り直し）：本家のキャノンユニットのような箱。上面に羽根車と砲口。土台はウォールカウントコンテナと共通（paintUnitCase）
 function drawCannonContainer({x,y,r}) {
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.scale(r/48,r/48);
-  ctx.fillStyle='#c4d8db';
-  ctx.strokeStyle='#78959e';
-  ctx.lineWidth=2.5;
-  ctx.fillRect(-46.75,-46.75,93.5,93.5);
-  ctx.strokeRect(-46.75,-46.75,93.5,93.5);
-  ctx.strokeStyle='#eef6f6';
-  ctx.lineWidth=1.5;
-  ctx.strokeRect(-41,-41,82,82);
-
-  ctx.beginPath();
-  ctx.arc(0,0,24,0,TAU);
-  ctx.fillStyle='#dce9ea';
-  ctx.strokeStyle='#91adb2';
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(-16,-6);
-  ctx.lineTo(0,-15);
-  ctx.lineTo(16,-6);
-  ctx.lineTo(16,6);
-  ctx.lineTo(0,15);
-  ctx.lineTo(-16,6);
-  ctx.closePath();
-  ctx.fillStyle='#74939e';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(0,0,9,8,0,0,TAU);
-  ctx.fillStyle='#4f707e';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(-5,-5);
-  ctx.quadraticCurveTo(0,-9,5,-5);
-  ctx.strokeStyle='#d8eeee';
-  ctx.stroke();
-
-  ctx.strokeStyle='#86a4aa';
-  ctx.lineWidth=2;
-  ctx.beginPath();
-  for(let i=0;i<4;i++){
-    ctx.moveTo(0,-34);
-    ctx.lineTo(0,-29);
-    ctx.rotate(Math.PI/2);
-  }
-  ctx.stroke();
+  ctx.save();ctx.translate(x,y);
+  pasteBody('cannon'+r,[-r-2,-r-2,r*2+4,r*2+4],g=>paintCannonContainer(g,r));
   ctx.restore();
+}
+// 箱の土台：真上に近い角度から見た正方形の箱（影なし・つやを抑えた塗り。12/26 ユーザー指定）。広い上面（四隅に丸い留め具）と、手前の低い前面（横のくぼみ）。戻り値は上面の円盤の中心と半径
+//   c：plate=上面の上・下、rim=上面のふち、front=前面、slot=くぼみ、bolt=留め具、edge=輪郭、glow=光る時の色（任意）
+function paintUnitCase(g,r,c){
+  const u=r/34,box=(x,y,w,h,k)=>{g.beginPath();g.roundRect(x*u,y*u,w*u,h*u,k*u);};
+  if(c.glow){g.save();g.shadowColor=c.glow;g.shadowBlur=18;g.fillStyle=c.front;box(-34,-34,68,68,4);g.fill();g.restore();}
+  g.fillStyle=c.front;box(-34,-34,68,68,4);g.fill(); // 前面（箱全体の下地）
+  g.fillStyle=c.slot;box(-23,21.5,46,7,2);g.fill(); // 横のくぼみ
+  const face=g.createLinearGradient(0,-34*u,0,16*u);face.addColorStop(0,c.plate[0]);face.addColorStop(1,c.plate[1]);
+  g.fillStyle=face;box(-34,-34,68,50,4);g.fill(); // 上面
+  g.lineWidth=1.6*u;g.strokeStyle=c.rim;box(-31.6,-31.6,63.2,45.2,2.5);g.stroke();
+  g.lineWidth=1.4*u;g.strokeStyle=c.edge;g.beginPath();g.moveTo(-34*u,16*u);g.lineTo(34*u,16*u);g.stroke();
+  g.lineWidth=1.8*u;box(-33.1,-33.1,66.2,66.2,3.5);g.stroke();
+  g.fillStyle=c.bolt;for(const x of [-26.5,26.5])for(const y of [-26.5,8.5]){g.beginPath();g.arc(x*u,y*u,2*u,0,TAU);g.fill();}
+  return {y:-9*u,R:20.5*u,u};
+}
+function paintCannonContainer(g,r){
+  const {y,R,u}=paintUnitCase(g,r,{plate:['#e6eaee','#ccd3da'],rim:'#f6f8fa',front:'#7f8b98',slot:'#4d5865',bolt:'#8e9aa7',edge:'#46515e'});
+  const disc=(d,fill)=>{g.beginPath();g.arc(0,y,d,0,TAU);g.fillStyle=fill;g.fill();};
+  disc(R,'#46515e');
+  // 羽根車：明るい羽根4枚と暗い羽根4枚
+  for(let k=0;k<8;k++){const a=-Math.PI/2+k*TAU/8-TAU/16;g.beginPath();g.moveTo(0,y);g.arc(0,y,R-2.6*u,a,a+TAU/8);g.closePath();g.fillStyle=k%2?'#dfe5ea':'#6b7886';g.fill();}
+  // 砲口
+  disc(8.2*u,'#46515e');disc(6.8*u,'#aab5c0');disc(4.4*u,'#28313b');
 }
 // Canvas描画・リサイズ・アニメーションループ
 // index.html の defer スクリプト順で読み込む。共有する定義は README.md を参照。
@@ -119,6 +98,7 @@ function drawCannonContainer({x,y,r}) {
   }
 
   function drawWarpPair(pair,index){
+    index=pair.tone??index; // tone：色を指定する（0=紫、1=青、2=灰）。省略時は並び順
     const color=['#9857ca','#427dc9','#586c83'][index%3];
     const light=['#efd3ff','#b5eaff','#d5ecf3'][index%3];
     const phase=state.clock*.45+index;
@@ -241,19 +221,22 @@ function drawCannonContainer({x,y,r}) {
     ctx.save();ctx.translate(x1,y1);ctx.rotate(Math.atan2(y2-y1,x2-x1));glowLine(Math.hypot(x2-x1,y2-y1),width,color,blur,'round');ctx.restore();
   }
 
-  function drawHazardWall(w,slow){
+  // 壁の色：[線, 発光, 火の粉]
+  const HAZARD_WALL_COLORS={damage:['#e56565','#ec7777','#ffac68'],slow:['#438fd5','#77bbee','#91d8ff'],powerDown:['#8f45d6','#b07cf0','#d3a6ff']};
+  function drawHazardWall(w,kind){
+    const [line,glow,spark]=HAZARD_WALL_COLORS[kind];
     const vertical=w.side==='left'||w.side==='right';
     const x=vertical?(w.side==='left'?FIELD.left:FIELD.right):w.start;
     const y=vertical?w.start:(w.side==='top'?FIELD.top:FIELD.bottom);
     ctx.save();ctx.translate(x,y);
     if(vertical)ctx.transform(0,1,w.side==='left'?1:-1,0,0,0);
     else if(w.side==='bottom')ctx.scale(1,-1);
-    if(slow&&countBoostStage())ctx.translate(0,5); // カウントブーストウォールと同じ壁に重なる時（第32層）は少し内側に描き、残り回数の色の縁を隠さない
+    if(kind==='slow'&&countBoostStage())ctx.translate(0,5); // カウントブーストウォールと同じ壁に重なる時（第32層）は少し内側に描き、残り回数の色の縁を隠さない
     const length=w.end-w.start;
-    ctx.lineWidth=7;ctx.strokeStyle=slow?'#438fd5':'#e56565';
-    glowLine(length,7,slow?'#77bbee':'#ec7777',10);
+    ctx.lineWidth=7;ctx.strokeStyle=line;
+    glowLine(length,7,glow,10);
     ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(length,0);ctx.stroke();
-    ctx.fillStyle=slow?'#91d8ff':'#ffac68';
+    ctx.fillStyle=spark;
     const count=Math.ceil(length/42);
     for(let i=0;i<count;i++){
       const seed=i*2.39+w.start*.15+x*.02+y*.03;
@@ -335,6 +318,7 @@ function drawCannonContainer({x,y,r}) {
     (g.typePanels||[]).forEach((p,i)=>drawTypePanel(p,state.typePanelsUsed?.has(i)));
     (g.transPanels||[]).forEach((p,i)=>drawTransPanel(p,state.transPanelsUsed?.has(i)));
     for(const container of g.cannonContainers||[])drawCannonContainer(container);
+    drawWallCountContainers(g.wallCountContainers||[]); // ウォールカウントコンテナ（このファイル末尾）
     (g.containers||[]).forEach((c,i)=>drawPhotonContainer(c,state.containerLeft?.[i]??c.n));
     for(const p of state.heartPanels||[])drawHeartPanel(p);
     for(const f of state.heartFruits||[]){
@@ -361,8 +345,9 @@ function drawCannonContainer({x,y,r}) {
     for(const f of state.stageItems||[])drawStageItem(f); // ステージアイテム（v26。このファイル末尾）
     (g.slowFloors||[]).forEach(drawSlowFloor);(g.boosts||[]).forEach((p,i)=>drawBoostPanel(p,state.phase==='moving'&&state.boostPanelsUsed?.has(i)));for(const p of state.typeBoosts||[])drawTypeBoostPanel(p);(g.launchers||[]).forEach(drawLauncherPanel);
     (g.warps||[]).forEach(drawWarpPair);
-    for(const wall of g.walls||[])drawHazardWall(wall,false);
-    for(const wall of g.slowWalls||[])drawHazardWall(wall,true);
+    for(const wall of g.walls||[])drawHazardWall(wall,'damage');
+    for(const wall of g.slowWalls||[])drawHazardWall(wall,'slow');
+    for(const wall of g.powerDownWalls||[])drawHazardWall(wall,'powerDown');
     drawSparkGimmicks(g); // スパークウォール／スパークコンテナ（このファイル末尾）
     drawVectorWalls(g); // ベクトルウォール（このファイル末尾）
     (g.visionBases||[]).forEach(drawVisionBase); // ビジョンベース（このファイル末尾）
@@ -568,6 +553,8 @@ function drawCannonContainer({x,y,r}) {
     if(enemy.shape==='cruciform'){
       const arm=.38,points=[[-arm,-1],[arm,-1],[arm,-arm],[1,-arm],[1,arm],[arm,arm],[arm,1],[-arm,1],[-arm,arm],[-1,arm],[-1,-arm],[-arm,-arm]];
       g.beginPath();points.forEach(([x,y],i)=>{if(i)g.lineTo(x*radius,y*radius);else g.moveTo(x*radius,y*radius);});g.closePath();
+    }else if(enemy.shape==='rect'){
+      g.beginPath();g.rect(-radius*ENEMY_RECT_WIDTH,-radius,radius*ENEMY_RECT_WIDTH*2,radius*2);
     }else if(enemy.shape==='starBattery'){
       g.beginPath();for(let i=0;i<16;i++){const angle=rotation+i*TAU/16,r=radius*(i%2?.58:1);if(i)g.lineTo(Math.cos(angle)*r,Math.sin(angle)*r);else g.moveTo(Math.cos(angle)*r,Math.sin(angle)*r);}g.closePath();
     }else    if(enemy.shape==='circle'){g.beginPath();g.arc(0,0,radius,0,TAU);}
@@ -585,12 +572,38 @@ function drawCannonContainer({x,y,r}) {
     ctx.drawImage(img, -img.naturalWidth*scale/2, -img.naturalHeight*scale/2, img.naturalWidth*scale, img.naturalHeight*scale);
     return true;
   }
+  // 敵のHPバー（12/28 ユーザー指定：黄色）。減った分は影（hpTrail。simulation.js の updateHpTrail）として残り、遅れて縮む
+  function drawHpBar(enemy, x, y, w, h) {
+    const rate = hp => clamp(hp / enemy.maxHp, 0, 1);
+    ctx.fillStyle = '#2c323a'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fillStyle = '#d0502f'; ctx.fillRect(x, y, w * rate(enemy.hpTrail ?? enemy.hp), h);
+    ctx.fillStyle = '#ffd21f'; ctx.fillRect(x, y, w * rate(enemy.hp), h);
+  }
+  // 中ボス・ボスのHPバーは画面上部（盤面の上の余白）に並べる。同じ種類が2体以上いる時は番号を付け、敵の体の下にも同じ名前を出す
+  const bossLike = enemy => enemy.boss || enemy.midBoss;
+  function bossLabel(enemy) {
+    const same = state.enemies.filter(e => bossLike(e) && !e.boss === !enemy.boss), name = enemy.boss ? 'ボス' : '中ボス';
+    return same.length > 1 ? name + (same.indexOf(enemy) + 1) : name;
+  }
+  function drawBossBars() {
+    const list = state.enemies.filter(bossLike); if (!list.length) return;
+    const gap = 10, width = (FIELD.right - FIELD.left - gap * (list.length - 1)) / list.length;
+    ctx.save(); ctx.font = 'bold 11px Arial'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = '#2c323a'; ctx.lineJoin = 'round';
+    list.forEach((enemy, i) => {
+      const x = FIELD.left + i * (width + gap), text = bossLabel(enemy), label = Math.ceil(ctx.measureText(text).width) + 6;
+      ctx.globalAlpha = standing(enemy) || enemy.hpTrail > enemy.hp ? 1 : .4; // 倒した後は薄く残す
+      ctx.strokeText(text, x, 10); ctx.fillStyle = '#fff'; ctx.fillText(text, x, 10);
+      drawHpBar(enemy, x + label, 6, width - label, 8);
+    });
+    ctx.restore();
+  }
   function drawEnemy(enemy) {
-    if (!enemy.alive) return;
+    if (!standing(enemy)) return;
     const { x, y, r } = enemy;
     const wobble = Math.sin(state.clock * 1.4 + enemy.rotation) * 0.035;
     ctx.save();
     ctx.translate(x, y);
+    if(enemy.linger>0)ctx.globalAlpha=Math.min(1,enemy.linger*5); // 撃破後の残り：消える直前だけ薄くなる
     if(enemy.transparent)ctx.globalAlpha=.55;
     if(enemy.counterEffects?.length){ctx.strokeStyle='#548dbb';ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(0,0,r+10,0,TAU);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#4d80b0';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText(enemy.transparent?'透明化':'反撃',0,-r-18);}
     if (enemy.boss) {
@@ -643,11 +656,14 @@ function drawCannonContainer({x,y,r}) {
       ctx.fillStyle=enemy.crossSkull?'#8753a8':'#545b69';ctx.beginPath();ctx.arc(0,-2,8,0,TAU);ctx.fill();ctx.fillRect(-5,3,10,7);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-3,-2,2,0,TAU);ctx.arc(3,-2,2,0,TAU);ctx.fill();ctx.restore();
     }
     if(layerGuarded(enemy))drawLayerGuard(enemy,r); // レイヤーガード（このファイル末尾）
-    if(enemy.defenseMultiplier>1){ctx.font='bold 12px Arial';ctx.fillStyle='#9260b0';ctx.textAlign='center';ctx.fillText('↓ ×'+(+enemy.defenseMultiplier.toFixed(2)),r+16,0);}else if(enemy.defenseMultiplier<1){ctx.font='bold 12px Arial';ctx.fillStyle='#4a5a72';ctx.textAlign='center';ctx.fillText('↑ ×'+(+(1/enemy.defenseMultiplier).toFixed(2)),r+16,0);}
-    drawPoisonStatus(0,0,r,enemy.poisonTurns);
-    enemy.attacks.forEach((attack, i) => {
+    if(enemy.alive&&enemy.defenseMultiplier>1)drawEnemyDefenseDown(enemy); // 敵の防御ダウン（このファイル末尾）
+    else if(enemy.defenseMultiplier<1){ctx.font='bold 12px Arial';ctx.fillStyle='#4a5a72';ctx.textAlign='center';ctx.fillText('↑ ×'+(+(1/enemy.defenseMultiplier).toFixed(2)),r+16,0);}
+    if(enemy.alive&&enemy.attackUp>1)drawEnemyAttackUp(enemy); // 敵の攻撃力アップ（このファイル末尾）
+    if(enemy.alive)drawPoisonStatus(0,0,r,enemy.poisonTurns);
+    const barsShown = state.enemies.some(bossLike);
+    if(enemy.alive)enemy.attacks.forEach((attack, i) => {
       const bx = (i - (enemy.attacks.length-1)/2) * 42;
-      const by = -r - 10;
+      const by = barsShown ? Math.max(-r - 10, 40 - y) : -r - 10; // 上部のHPバーに隠れない高さまで下げる
       ctx.beginPath(); ctx.arc(bx, by, 11, 0, TAU);
       ctx.fillStyle = attack.remaining <= 1 ? '#c65e55' : '#fff'; ctx.fill();
       ctx.strokeStyle = '#cf8478'; ctx.lineWidth = 1.2; ctx.stroke();
@@ -655,7 +671,7 @@ function drawCannonContainer({x,y,r}) {
       ctx.fillStyle = attack.remaining <= 1 ? '#fff' : '#b3584d';
       ctx.fillText(String(Math.max(0, attack.remaining)), bx, by);
       ctx.font = '9px Arial'; ctx.fillStyle = '#a9675c';
-      ctx.fillText(({ sniper: '狙撃', laser: '光線', homing: '追尾', explosion: '爆発', meteor: '隕石', spread: '拡散', flarePillar:'フレア',rampage:'ランページ',poisonFog:'毒霧',spiralRay:'スパイラル',mines:'地雷', photons:'光子',vibration:'振動',reflectLaser:'反射レーザー',pierce:'貫通',revive:'蘇生',move:'移動',effect:attack.effects?.some(e=>e.type==='enableCounter')?'反撃':'効果',plusLaser:'十字',crossLaser:'クロス',wayLaser:attack.count?attack.count+'方向':'多方向',scramble:'スクランブル',reflectCross:'反射クロス',dropBomb:'ボム',poisonSpread:'毒拡散',poisonMeteor:'毒隕石',poisonBomb:'毒ボム' })[attack.kind] || FRIENDSHIP_KINDS[attack.kind]?.enemyName || FRIENDSHIP_KINDS[attack.kind]?.name || '攻撃', bx, by-20, 40);
+      ctx.fillText(({ sniper: '狙撃', laser: '光線', homing: '追尾', explosion: '爆発', meteor: '隕石', spread: '拡散', flarePillar:'フレア',rampage:'ランページ',poisonFog:'毒霧',spiralRay:'スパイラル',mines:'地雷', photons:'光子',vibration:'振動',reflectLaser:'反射レーザー',pierce:'貫通',revive:'蘇生',move:'移動',march:attack.to?'進撃移動':'進撃',healBullet:'回復弾',growBomb:'拡大爆破',effect:attack.effects?.some(e=>e.type==='enableCounter')?'反撃':'効果',plusLaser:'十字',crossLaser:'クロス',wayLaser:attack.count?attack.count+'方向':'多方向',scramble:'スクランブル',reflectCross:'反射クロス',dropBomb:'ボム',poisonSpread:'毒拡散',poisonMeteor:'毒隕石',poisonBomb:'毒ボム' })[attack.kind] || FRIENDSHIP_KINDS[attack.kind]?.enemyName || FRIENDSHIP_KINDS[attack.kind]?.name || '攻撃', bx, by-20, 40);
     });
     for (const w of weakPositions(enemy)) {
       const wx=w.x-x, wy=w.y-y;
@@ -667,14 +683,11 @@ function drawCannonContainer({x,y,r}) {
     }
     ctx.textBaseline = 'alphabetic';
     // 下の壁（ダメージウォール）付近や盤面の外にバーが出てしまう場合は、敵の体の内側（下寄り）に表示して見やすくする
-    const barBelowOut = enemy.y + r + 12 + (enemy.boss ? 5 : 3) > FIELD.bottom - 10;
+    const barBelowOut = enemy.y + r + 12 + (enemy.boss ? 5 : 4) > FIELD.bottom - 10;
     if(enemy.species){ctx.font='bold 9px Arial';ctx.fillStyle=enemy.tint;ctx.textAlign='center';ctx.fillText(ENEMY_SPECIES[enemy.species]||enemy.species,0,barBelowOut?r*0.62+17:r+30);}
-    const barWidth = enemy.boss ? 122 : 50;
     const barY = barBelowOut ? r * 0.62 : r + 12;
-    ctx.fillStyle = '#edd9d3';
-    ctx.fillRect(-barWidth / 2, barY, barWidth, enemy.boss ? 5 : 3);
-    ctx.fillStyle = '#d97d70';
-    ctx.fillRect(-barWidth / 2, barY, barWidth * enemy.hp / enemy.maxHp, enemy.boss ? 5 : 3);
+    if (!bossLike(enemy)) drawHpBar(enemy, -25, barY, 50, 4);
+    else if (/\d$/.test(bossLabel(enemy))) { ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#2c323a'; ctx.lineJoin = 'round'; ctx.strokeText(bossLabel(enemy), 0, barY + 6); ctx.fillStyle = '#fff'; ctx.fillText(bossLabel(enemy), 0, barY + 6); }
     ctx.restore();
   }
 
@@ -792,6 +805,17 @@ laplaceEye:[[0.0,-0.98],[0.24,-0.57],[0.69,-0.69],[0.57,-0.24],[0.98,0.0],[0.57,
   isoldeLily:[[0.00,-0.98],[0.20,-0.56],[0.60,-0.78],[0.56,-0.30],[0.96,-0.10],[0.56,0.12],[0.66,0.58],[0.24,0.44],[0.12,0.98],[0.00,0.80],[-0.12,0.98],[-0.24,0.44],[-0.66,0.58],[-0.56,0.12],[-0.96,-0.10],[-0.56,-0.30],[-0.60,-0.78],[-0.20,-0.56]],
   // 閻魔大王（冠の形は Claude の仮決め）
   enmaCrown:[[0.00,-0.98],[0.20,-0.62],[0.62,-0.86],[0.60,-0.44],[0.98,-0.50],[0.84,-0.02],[0.96,0.30],[0.68,0.30],[0.60,0.92],[-0.60,0.92],[-0.68,0.30],[-0.96,0.30],[-0.84,-0.02],[-0.98,-0.50],[-0.60,-0.44],[-0.62,-0.86],[-0.20,-0.62]],
+  // テキーラ・ヴァニタス・ワタツミ・イロハ・妲己（形は Claude の仮決め）
+  tekiraLotus:[[-0.62,0.52],[-0.51,0.36],[-0.78,0.08],[-0.43,0.06],[-0.45,0.10],[-0.45,-0.08],[-0.58,-0.59],[-0.25,-0.30],[-0.18,-0.10],[-0.14,-0.40],[0.00,-0.94],[0.14,-0.40],[0.18,-0.10],[0.25,-0.30],[0.58,-0.59],[0.45,-0.08],[0.45,0.10],[0.43,0.06],[0.78,0.08],[0.51,0.36],[0.62,0.52],[0.40,0.86],[0.00,0.98],[-0.40,0.86]],
+  vanitasGear:[[-0.15,-0.73],[-0.13,-0.97],[0.13,-0.97],[0.15,-0.73],[0.31,-0.67],[0.47,-0.86],[0.67,-0.71],[0.55,-0.50],[0.64,-0.36],[0.88,-0.42],[0.96,-0.18],[0.74,-0.08],[0.74,0.08],[0.96,0.18],[0.88,0.42],[0.64,0.36],[0.55,0.50],[0.67,0.71],[0.47,0.86],[0.31,0.67],[0.15,0.73],[0.13,0.97],[-0.13,0.97],[-0.15,0.73],[-0.31,0.67],[-0.47,0.86],[-0.67,0.71],[-0.55,0.50],[-0.64,0.36],[-0.88,0.42],[-0.96,0.18],[-0.74,0.08],[-0.74,-0.08],[-0.96,-0.18],[-0.88,-0.42],[-0.64,-0.36],[-0.55,-0.50],[-0.67,-0.71],[-0.47,-0.86],[-0.31,-0.67]],
+  watatsumiDrop:[[0.00,-0.98],[0.14,-0.66],[0.36,-0.32],[0.62,0.02],[0.98,-0.12],[0.80,0.20],[0.92,0.52],[0.62,0.56],[0.38,0.84],[0.00,0.96],[-0.38,0.84],[-0.62,0.56],[-0.92,0.52],[-0.80,0.20],[-0.98,-0.12],[-0.62,0.02],[-0.36,-0.32],[-0.14,-0.66]],
+  irohaMaple:[[0.00,-0.98],[0.16,-0.56],[0.36,-0.66],[0.32,-0.28],[0.72,-0.60],[0.72,-0.38],[0.98,-0.30],[0.70,0.02],[0.80,0.16],[0.36,0.34],[0.42,0.52],[0.08,0.46],[0.07,0.98],[-0.07,0.98],[-0.08,0.46],[-0.42,0.52],[-0.36,0.34],[-0.80,0.16],[-0.70,0.02],[-0.98,-0.30],[-0.72,-0.38],[-0.72,-0.60],[-0.32,-0.28],[-0.36,-0.66],[-0.16,-0.56]],
+  dakkiFox:[[0.00,-0.42],[0.30,-0.50],[0.72,-0.98],[0.88,-0.36],[0.84,0.10],[0.98,0.36],[0.60,0.50],[0.26,0.86],[0.00,0.98],[-0.26,0.86],[-0.60,0.50],[-0.98,0.36],[-0.84,0.10],[-0.88,-0.36],[-0.72,-0.98],[-0.30,-0.50]],
+  // ジキル＆ハイド・アミダ・ポラリス・サーティーン（形は Claude の仮決め）
+  jikiruFlask:[[0.30,-0.98],[0.30,-0.78],[0.19,-0.78],[0.19,-0.30],[0.84,0.66],[0.80,0.88],[0.60,0.98],[-0.60,0.98],[-0.80,0.88],[-0.84,0.66],[-0.19,-0.30],[-0.19,-0.78],[-0.30,-0.78],[-0.30,-0.98]],
+  amidaHalo:[[0.00,-0.98],[0.12,-0.97],[0.24,-0.93],[0.34,-0.88],[0.44,-0.81],[0.52,-0.71],[0.58,-0.61],[0.62,-0.50],[0.64,-0.38],[0.63,-0.26],[0.61,-0.14],[0.56,-0.03],[0.49,0.07],[0.62,0.22],[0.95,0.20],[0.78,0.66],[0.40,0.94],[0.00,0.98],[-0.40,0.94],[-0.78,0.66],[-0.95,0.20],[-0.62,0.22],[-0.49,0.07],[-0.56,-0.03],[-0.61,-0.14],[-0.63,-0.26],[-0.64,-0.38],[-0.62,-0.50],[-0.58,-0.61],[-0.52,-0.71],[-0.44,-0.81],[-0.34,-0.88],[-0.24,-0.93],[-0.12,-0.97]],
+  polaBear:[[0.00,-0.70],[0.13,-0.69],[0.26,-0.66],[0.29,-0.70],[0.33,-0.79],[0.41,-0.87],[0.50,-0.91],[0.60,-0.93],[0.70,-0.91],[0.79,-0.87],[0.87,-0.79],[0.91,-0.70],[0.93,-0.60],[0.91,-0.50],[0.87,-0.41],[0.79,-0.33],[0.73,-0.27],[0.80,-0.10],[0.84,0.07],[0.83,0.25],[0.79,0.42],[0.71,0.59],[0.60,0.73],[0.46,0.84],[0.31,0.92],[0.13,0.97],[0.00,0.98],[-0.13,0.97],[-0.31,0.92],[-0.46,0.84],[-0.60,0.73],[-0.71,0.59],[-0.79,0.42],[-0.83,0.25],[-0.84,0.07],[-0.80,-0.10],[-0.73,-0.27],[-0.79,-0.33],[-0.87,-0.41],[-0.91,-0.50],[-0.93,-0.60],[-0.91,-0.70],[-0.87,-0.79],[-0.79,-0.87],[-0.70,-0.91],[-0.60,-0.93],[-0.50,-0.91],[-0.41,-0.87],[-0.33,-0.79],[-0.29,-0.70],[-0.26,-0.66],[-0.13,-0.69]],
+  sathRazor:[[0.42,-0.98],[0.42,-0.78],[0.68,-0.78],[0.68,-0.14],[0.58,0.00],[0.68,0.14],[0.68,0.78],[0.42,0.78],[0.42,0.98],[-0.42,0.98],[-0.42,0.78],[-0.68,0.78],[-0.68,0.14],[-0.58,0.00],[-0.68,-0.14],[-0.68,-0.78],[-0.42,-0.78],[-0.42,-0.98]],
   alphaCrest:[[0.31,-0.28],[0.21,-0.41],[0.12,-0.51],[-0.10,-0.26],[-0.02,-0.18],[0.11,-0.00],[-0.02,0.18],[-0.10,0.26],[-0.21,0.35],[-0.29,0.37],[-0.35,0.36],[-0.39,0.34],[-0.48,0.27],[-0.55,0.12],[-0.57,-0.00],[-0.55,-0.12],[-0.48,-0.27],[-0.39,-0.34],[-0.35,-0.36],[-0.29,-0.37],[-0.21,-0.35],[-0.10,-0.26],[0.12,-0.51],[0.01,-0.61],[-0.13,-0.67],[-0.25,-0.70],[-0.36,-0.69],[-0.48,-0.66],[-0.61,-0.60],[-0.72,-0.49],[-0.79,-0.38],[-0.85,-0.26],[-0.88,-0.10],[-0.89,0.04],[-0.86,0.18],[-0.82,0.34],[-0.75,0.45],[-0.66,0.56],[-0.52,0.64],[-0.37,0.69],[-0.24,0.70],[-0.10,0.65],[0.05,0.58],[0.16,0.47],[0.30,0.29],[0.45,0.49],[0.70,0.74],[0.76,0.77],[0.81,0.78],[0.85,0.77],[0.89,0.75],[0.93,0.72],[0.96,0.66],[0.97,0.60],[0.95,0.54],[0.65,0.22],[0.50,0.00],[0.91,-0.55],[0.93,-0.60],[0.93,-0.64],[0.92,-0.69],[0.90,-0.73],[0.85,-0.78],[0.79,-0.80],[0.73,-0.79],[0.67,-0.77]], // v39：アルファ（α の形。穴は細い切れ込みで外周とつないだ1本の輪郭）
   carmillaBat:[[0.00,-0.35],[0.12,-0.62],[0.22,-0.35],[0.45,-0.60],[0.75,-0.70],[0.98,-0.45],[0.90,-0.10],[0.98,0.25],[0.70,0.10],[0.55,0.35],[0.35,0.15],[0.18,0.55],[0.00,0.98],[-0.18,0.55],[-0.35,0.15],[-0.55,0.35],[-0.70,0.10],[-0.98,0.25],[-0.90,-0.10],[-0.98,-0.45],[-0.75,-0.70],[-0.45,-0.60],[-0.22,-0.35],[-0.12,-0.62]],
   meridianStar:[[0,-1],[0.12,-0.3],[0.42,-0.42],[0.3,-0.12],[0.62,0],[0.3,0.12],[0.42,0.42],[0.12,0.3],[0,1],[-0.12,0.3],[-0.42,0.42],[-0.3,0.12],[-0.62,0],[-0.3,-0.12],[-0.42,-0.42],[-0.12,-0.3]],
@@ -912,8 +936,9 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
     }
     if(inPowerArea(unit)){ctx.strokeStyle='#d2a335';ctx.lineWidth=3;polygon(0,0,33,6,state.clock*.25);ctx.stroke();ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.lineJoin='round';ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3;ctx.strokeText('POWER ×'+powerAreaMultiplier(unit),0,-42);ctx.fillStyle='#98701f';ctx.fillText('POWER ×'+powerAreaMultiplier(unit),0,-42);}
     if(unit.barrierHp>0)drawAbilityBarrier(unit);
-    if(isActive&&state.phase==='moving'&&state.touchedAllies?.size&&(state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier)){ctx.fillStyle='#2587b0';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('ATK ×'+(state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier),0,-56);}
-    if(isActive&&state.phase==='moving'&&touchPowerActive()&&(state.touchedAllies?.size||0)>0){ctx.fillStyle='#2f6fd1';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('TOUCH ×'+touchPowerMultiplier(),0,-56);}
+    if(powerDowned(unit))drawPowerDownBadge(unit); // 減攻壁（このファイル末尾）
+    if(isActive&&state.phase==='moving'&&allyTouchCount()&&(state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier)){ctx.fillStyle='#2587b0';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('ATK ×'+(state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier),0,-56);}
+    if(isActive&&state.phase==='moving'&&touchPowerActive()&&allyTouchCount()>0){ctx.fillStyle='#2f6fd1';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('TOUCH ×'+touchPowerMultiplier(),0,-56);}
     drawSlowPowerBadge(unit,isActive); // スピードが下がるにつれて攻撃力アップ（第16層・このファイル末尾）
     if(isActive&&state.phase==='moving'&&countBoostMultiplier(unit)>1){ctx.fillStyle='#d98a00';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('COUNT ×'+countBoostMultiplier(unit),0,-84);} // カウントブーストウォール（第25層）
     if(isActive&&state.phase==='moving'&&(state.atkUp||1)>1){ctx.fillStyle='#2a9a56';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('ATK ×'+(Math.round(state.atkUp*100)/100),0,-70);}
@@ -924,7 +949,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
         ctx.fillStyle='#ffffff';ctx.globalAlpha=.8;ctx.beginPath();ctx.arc(bx-br*.3,by-br*.3,br*.28,0,TAU);ctx.fill();}
       ctx.restore();
     }
-    if(isActive&&state.phase==='moving'&&(hasAbility(unit,'wb')||hasAbility(unit,'wbM'))&&(state.wallSides?.size||0)>0){
+    if(isActive&&state.phase==='moving'&&(hasAbility(unit,'wb')||hasAbility(unit,'wbM'))&&(state.wallSides?.size||0)>0&&!powerDowned(unit)){
       const table=hasAbility(unit,'wbM')?WALL_BOOST_M_TABLE:WALL_BOOST_TABLE;
       ctx.fillStyle='#b97d12';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('WALL ×'+table[state.wallSides.size-1],0,-84);
     }
@@ -1052,7 +1077,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
       ctx.globalAlpha=1-progress;ctx.font='bold 10px Arial';ctx.fillText(effect.label,effect.x,effect.y-54);
       ctx.restore();return;
     }
-    if(effect.type==='killerFx'){ // キラー系の専用直殴りエフェクト：重力＝バリアを割る二重リングと収束線／ファースト＝交差する二本の斬撃
+    if(effect.type==='killerFx'){ // キラー系の専用直殴りエフェクト：重力＝バリアを割る二重リングと収束線／ファースト・セカンド＝交差する二本の斬撃（赤／青）
       const p=clamp(effect.age/effect.life,0,1),R=effect.r+20+p*60;
       ctx.save();ctx.translate(effect.x,effect.y);ctx.strokeStyle=effect.color;ctx.lineCap='round';ctx.globalAlpha=1-p;ctx.shadowColor=effect.color;ctx.shadowBlur=14;
       if(effect.kind==='poison'){
@@ -1141,7 +1166,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
           const f=clamp(1-land*2.2,0,1);if(f>0){ctx.globalAlpha=f;ctx.fillStyle='#ffffff';ctx.shadowBlur=20;const d=effect.r*.75*f+8;ctx.beginPath();ctx.moveTo(0,-d);ctx.lineTo(d*.16,-d*.16);ctx.lineTo(d,0);ctx.lineTo(d*.16,d*.16);ctx.lineTo(0,d);ctx.lineTo(-d*.16,d*.16);ctx.lineTo(-d,0);ctx.lineTo(-d*.16,-d*.16);ctx.closePath();ctx.fill();}
         }
       }else{
-        const R2=effect.r*.5+10+p*22; // ファーストキラーの交差斬撃は控えめなサイズ
+        const R2=effect.r*.5+10+p*22; // ファーストキラー・セカンドキラーの交差斬撃は控えめなサイズ
         ctx.lineWidth=4*(1-p)+1.5;for(const s of [-1,1]){ctx.beginPath();ctx.moveTo(-R2*s,-R2);ctx.lineTo(R2*s,R2);ctx.stroke();}
         ctx.fillStyle='#ffffff';ctx.globalAlpha=(1-p)*.8;ctx.beginPath();ctx.arc(0,0,effect.r*.28*(1-p)+4,0,TAU);ctx.fill();
       }
@@ -1279,8 +1304,8 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
       ctx.save(); ctx.globalAlpha = beam.life / beam.max;
       const dx = beam.x2 - beam.x1, dy = beam.y2 - beam.y1, length = Math.hypot(dx, dy), width = beam.width ?? 4, core = beam.coreWidth ?? 1.5;
       ctx.translate(beam.x1, beam.y1); ctx.rotate(Math.atan2(dy, dx));
-      if (/^#[0-9a-f]{6}$/i.test(beam.color)) drawSoftBeam(length, width, core, beam.color, 10); // 発光・線・芯を1回で塗る（12/22）
-      else { // #rrggbb 以外の色だけ従来の描き方
+      if (!beam.laserBase && /^#[0-9a-f]{6}$/i.test(beam.color)) drawSoftBeam(length, width, core, beam.color, 10); // 発光・線・芯を1回で塗る（12/22）
+      else { // 一斉発射式レーザーベース（12/26 カイの指定）と、#rrggbb 以外の色は従来の描き方
         ctx.shadowColor = beam.color; ctx.shadowBlur = 10; ctx.lineWidth = width; ctx.strokeStyle = beam.color;
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(length, 0); ctx.stroke();
         ctx.lineWidth = core; ctx.strokeStyle = '#fff'; ctx.stroke();
@@ -1327,6 +1352,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
   }
 
   function drawHUD() {
+    drawBossBars();
     if (state.combo >= 2 && state.comboTime > 0) {
       ctx.save(); ctx.globalAlpha = Math.min(1, state.comboTime * 2);
       ctx.textAlign = 'right'; ctx.fillStyle = '#263e4e';
@@ -1351,7 +1377,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
       ctx.fillStyle = 'rgba(247,249,251,0.9)';
       ctx.fillRect(148, y - 32, 324, 76);
       ctx.textAlign = 'center'; ctx.fillStyle = '#314a5a';
-      ctx.font = '600 23px "Space Grotesk", Arial, sans-serif'; ctx.fillText(notice.title, 310, y);
+      ctx.font = '600 23px "Space Grotesk", Arial, sans-serif'; ctx.fillText(notice.title, 310, notice.sub ? y : y + 14);
       ctx.font = '400 11px "Noto Sans JP", sans-serif'; ctx.fillStyle = '#8b9ba6'; ctx.fillText(notice.sub, 310, y + 23); ctx.restore();
     }
     if (state.phase === 'enemy') {
@@ -1362,6 +1388,7 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
   // 敵移動：次の移動先を灰色の破線円と矢印で予告し、移動直後は残像の線を残す
   function drawMoveGhosts() {
     for (const e of state.enemies) {
+      if (e.marching) continue; // 進撃中は予告を消す（残像は描かない。12/26 ユーザー指定）
       if (e.trail) { e.trail.age += 1 / 60; if (e.trail.age > .9) e.trail = null; }
       if (!e.alive) continue;
       const m = peekMove(e);
@@ -1381,6 +1408,11 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
     const scaleY = canvas.height / HEIGHT;
     ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
+    ctx.save();
+    if (state.screenShake > 0) { // 画面全体の揺れ：ずらした端が空かないよう、先に背景をずらさずに敷く
+      ctx.drawImage(stageStillImage(), 0, 0, WIDTH, HEIGHT);
+      ctx.translate((Math.random() - 0.5) * state.screenShake, (Math.random() - 0.5) * state.screenShake);
+    }
     drawBackground();
     drawGimmicks();
     drawPowerShotArea(); // パワーエリアショットのエリア（このファイル末尾）
@@ -1402,9 +1434,12 @@ wing:[[-1,0.65],[-0.6,-0.65],[0,0.05],[0.6,-1],[1,-0.8],[0.6,0.35],[0,1]],
     state.units.filter(unit => unit.id !== state.activeUnit).forEach(drawUnit);
     drawUnit(state.units[state.activeUnit]);
     drawPowerBaton(); // 降ってくる・渡している途中のパワーバトン（このファイル末尾）
+    drawTypeAttack(); // タイプアタック（このファイル末尾）
+    drawEnemyBullets();drawDirectionArrows(); // 回復弾・拡大爆破弾、ディレクションアタックの矢印（このファイル末尾）
     drawUltimateOverlay();
     drawFlareBursts();
     drawFloatingLabels();
+    ctx.restore();
     ctx.restore();
     if (state.skillFlash > 0) { ctx.fillStyle = `rgba(204,245,247,${state.skillFlash * 0.23})`; ctx.fillRect(0, 0, WIDTH, HEIGHT); }
     drawHUD();
@@ -1452,10 +1487,10 @@ function drawShockStatus(e){
  // Broken electric arcs instead of poison bubbles. Keep the status badge below-right.
  for(let i=0;i<4;i++){const a=i*TAU/4+.25;const p={x:e.x+Math.cos(a)*(r+3),y:e.y+Math.sin(a)*(r+3)},q={x:e.x+Math.cos(a+.55)*(r+6),y:e.y+Math.sin(a+.55)*(r+6)};ctx.globalAlpha=.25;revisedLightning(p,q,'#14a9ee',seed+i,6);ctx.globalAlpha=.95;revisedLightning(p,q,'#56cfff',seed+i,2);}
  const x=clamp(e.x+r*.65,FIELD.left+26,FIELD.right-26),y=clamp(e.y+r*.65,FIELD.top+14,FIELD.bottom-14);
- ctx.globalAlpha=1;ctx.fillStyle='#103c5b';ctx.fillRect(x-24,y-11,48,22);ctx.strokeStyle='#68e4ff';ctx.lineWidth=1;ctx.strokeRect(x-24,y-11,48,22);
- ctx.fillStyle='#fff36b';ctx.beginPath();ctx.moveTo(x-13,y-8);ctx.lineTo(x-20,y+1);ctx.lineTo(x-14,y+1);ctx.lineTo(x-17,y+8);ctx.lineTo(x-8,y-2);ctx.lineTo(x-14,y-2);ctx.closePath();ctx.fill();ctx.fillStyle='#d6faff';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(e.shockTurns+'T',x+7,y+1);ctx.restore();
+ ctx.globalAlpha=1;ctx.fillStyle='#103c5b';ctx.fillRect(x-11,y-11,22,22);ctx.strokeStyle='#68e4ff';ctx.lineWidth=1;ctx.strokeRect(x-11,y-11,22,22);
+ ctx.fillStyle='#fff36b';ctx.beginPath();ctx.moveTo(x+1,y-8);ctx.lineTo(x-6,y+1);ctx.lineTo(x,y+1);ctx.lineTo(x-3,y+8);ctx.lineTo(x+6,y-2);ctx.lineTo(x,y-2);ctx.closePath();ctx.fill();ctx.restore();
 }
-// 火炎状態（v25）：体の下のあたりから火の粉がゆらゆらと立ちのぼる軽いエフェクト＋左下に残りターン数のバッジ
+// 火炎状態（v25）：体の下のあたりから火の粉がゆらゆらと立ちのぼる軽いエフェクト＋左下に炎のバッジ
 const oldBurnEnemy=drawEnemy;
 drawEnemy=function(e){oldBurnEnemy(e);if(!e.alive||!(e.burnTurns>0))return;drawBurnStatus(e);};
 function burnBadgeFlame(x,y,h,w){
@@ -1477,9 +1512,8 @@ function drawBurnStatus(e){
   ctx.fillStyle='#fff8e8';ctx.beginPath();ctx.arc(x,y,1.2,0,TAU);ctx.fill(); // 火の粉の芯
  }
  const x=clamp(e.x-r*.65,FIELD.left+26,FIELD.right-26),y=clamp(e.y+r*.65,FIELD.top+14,FIELD.bottom-14);
- ctx.globalAlpha=1;ctx.fillStyle='#5b1d0c';ctx.fillRect(x-24,y-11,48,22);ctx.strokeStyle='#ff9a4a';ctx.lineWidth=1;ctx.strokeRect(x-24,y-11,48,22);
- burnBadgeFlame(x-14,y+8,15,5);
- ctx.fillStyle='#ffe3c4';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(e.burnTurns+'T',x+7,y+1);ctx.restore();
+ ctx.globalAlpha=1;ctx.fillStyle='#5b1d0c';ctx.fillRect(x-11,y-11,22,22);ctx.strokeStyle='#ff9a4a';ctx.lineWidth=1;ctx.strokeRect(x-11,y-11,22,22);
+ burnBadgeFlame(x,y+8,15,5);ctx.restore();
 }
 function drawShockKiller(e){
  ctx.save();const p=e.age/e.life,fade=1-p,seed=Math.floor(e.age*28),reach=e.r+30+p*35;ctx.globalAlpha=fade;
@@ -1669,41 +1703,7 @@ function drawFlarePillars(points=[...(state.flarePillars||[]),...(state.flareBur
   ctx.restore();
  }
 }
-// 火柱のコマ：毎秒20コマ。噴き出し（0〜3）→くり返し（12コマで1周）→消えぎわ（19〜21）。揺れの速さは FLARE_FRAMES.loop コマでちょうど元に戻る値にする
-const FLARE_FRAMES={fps:20,intro:4,loop:12,outro:19,last:21};
-const flareFrame=t=>{const F=FLARE_FRAMES,k=Math.floor(t*F.fps);return k<F.intro?k:k<F.outro?F.intro+(k-F.intro)%F.loop:Math.min(k,F.last);};
-function paintFlareColumn(g,r,H,frame,tint,tongue,glow){
- const F=FLARE_FRAMES,t=frame/F.fps,time=F.loop/F.fps,turn=TAU/time;
- // 本体：円の幅のまま真っ直ぐ天へ伸びる、縁が激しく揺らぐ炎の柱。幅違いを重ねて青→水色→白の温度差を出す
- const edge=(side,f,wBase)=>{const w=wBase*(1-.3*f)*(1+.1*Math.sin(f*13-t*turn*3+side*2)+.06*Math.sin(f*29-t*turn*5));return side*w+Math.sin(f*8-t*turn*2)*r*.05;};
- const column=(wScale,top,colors,alpha)=>{
-  const hh=H*top,grad=g.createLinearGradient(0,0,0,-hh);colors.forEach(([o,col])=>grad.addColorStop(o,tint(col)));
-  g.globalAlpha=alpha;g.fillStyle=grad;g.beginPath();
-  for(let i=0;i<=24;i++)g.lineTo(edge(-1,i/24,r*.62*wScale),-hh*i/24);
-  for(let i=24;i>=0;i--)g.lineTo(edge(1,i/24,r*.62*wScale),-hh*i/24);
-  g.closePath();g.fill();
- };
- column(1.12,.96,[[0,'#2f8fe0'],[.5,'#3c9ee8c0'],[1,'#3c9ee800']],.5);
- column(.86,1,[[0,'#7fdcf8'],[.55,'#58c4f2b0'],[1,'#58c4f200']],.62);
- column(.58,.92,[[0,'#d8f8ff'],[.5,'#9fe6fbc0'],[1,'#9fe6fb00']],.8);
- column(.3,.78,[[0,'#ffffff'],[.5,'#f0fdffd0'],[1,'#f0fdff00']],.95);
- // 根元：円の面から立ち上がるように、楕円の光で底を丸く塞ぐ
- g.save();g.scale(1,.3);
- const cap=g.createRadialGradient(0,0,0,0,0,r*.72);cap.addColorStop(0,tint('#ffffff'));cap.addColorStop(.55,tint('#9fe6fb'));cap.addColorStop(1,tint('#3c9ee800'));
- g.globalAlpha=.95;g.fillStyle=cap;g.beginPath();g.arc(0,0,r*.72,0,TAU);g.fill();g.restore();
- // 炎の舌：次々と根元から湧き上がり、激しく揺れながら天へ駆け上がる
- for(let i=0;i<44;i++){
-  const rnd=flareRand(3,i),rnd2=flareRand(3,i+100),rnd3=flareRand(3,i+200),birth=rnd*.2,age=((t-birth)/time+1)%1;
-  if((frame<F.intro&&t<birth)||(frame>=F.outro&&t>FLARE_ERUPT_TIME-.25+rnd*.1))continue;
-  const y=-age*H*(.45+.55*rnd3),w=r*(.3+.22*rnd)*(1-age*.5),l=r*(1.5+1.5*rnd2)*(1-age*.35),x=(rnd-.5)*r*(1-age*.2)+Math.sin(t*turn+i)*r*.05;
-  g.globalAlpha=Math.min(1,age*10)*(1-Math.pow(age,2.2))*.9;
-  g.save();g.translate(x,y);g.rotate(Math.sin(t*turn+i*1.9)*.1+(x/r)*.06);if(tongue)g.drawImage(tongue,-w,-l,w*2,l);g.restore();
- }
- if(!glow)return;
- // 根元の光と、立ち上る熱気（ごくわずかな煙）
- for(let i=0;i<3;i++){const R=r*(.7-i*.12);g.globalAlpha=.55*(1-i/4);g.drawImage(glow,-R,-R*.45,R*2,R*.9);}
- for(let i=0;i<10;i++){const u=(t/time+i/10)%1,R=r*(.3+.35*u);g.globalAlpha=(1-u)*.25;g.drawImage(glow,(flareRand(3,i+600)-.5)*r*.6-R,-H*(.3+.6*u)-R,R*2,R*2);}
-}
+// 火柱は毎フレーム描く（12/23 のコマ画像化は、カイの指定で 12/26 に元へ戻した。軽くするために画像化しないこと）
 function drawFlareBursts(bursts=state.flareBursts||[],color=null){
  const tint=hex=>{if(!color)return hex;const rgb=color.match(/\w\w/g).map(v=>parseInt(v,16)),src=hex.slice(1,7).match(/../g).map(v=>parseInt(v,16)),white=Math.min(...src)/255;return "#"+rgb.map(v=>Math.round(v*(1-white)+255*white).toString(16).padStart(2,"0")).join("")+hex.slice(7);};
  const charging=bursts.filter(p=>p.age>=0&&p.age<.3),active=bursts.filter(p=>p.age>=.3);
@@ -1731,7 +1731,7 @@ function drawFlareBursts(bursts=state.flareBursts||[],color=null){
  }
  for(const p of active){
   const t=p.age-.3,seed=p.x*.013+p.y*.007,fade=clamp((FLARE_ERUPT_TIME-t)/.4,0,1);
-  const rise=1-Math.pow(1-clamp(t/.11,0,1),3),flick=1+.06*Math.sin(t*47+seed);
+  const rise=1-Math.pow(1-clamp(t/.11,0,1),3),H=(560+p.r*1.2)*rise,flick=1+.06*Math.sin(t*47+seed);
   ctx.save();ctx.translate(p.x,p.y);
   // 噴き出した瞬間の閃光
   if(t<.2){ctx.globalAlpha=.24*(1-t/.2);ctx.fillStyle=tint('#bfeaff');ctx.fillRect(-p.x,-p.y,WIDTH,HEIGHT);}
@@ -1740,11 +1740,39 @@ function drawFlareBursts(bursts=state.flareBursts||[],color=null){
   const b=1.15+t*.45;ctx.globalAlpha=fade*clamp(1.1-t*1.3,0,1);ctx.drawImage(glow,-p.r*b,-p.r*b,p.r*b*2,p.r*b*2);
   for(const k of [0,.1]){const u=clamp((t-k)/.5,0,1);if(u<=0||u>=1)continue;ctx.globalAlpha=(1-u)*.9;ctx.strokeStyle=k?tint('#ff9a60'):tint('#48c4ee');ctx.lineWidth=7*(1-u)+1.5;ctx.beginPath();ctx.arc(0,0,p.r*(1+u*1.5),0,TAU);ctx.stroke();}
   ctx.restore();
-  // 火柱（柱・根元の光・炎の舌・熱気）は、毎秒20コマの画像を順に貼る（12/23）。伸び上がりは縦の拡大、揺らぎは横の拡大で、1フレームごとになめらかに動かす
-  const frame=flareFrame(t),tall=560+p.r*1.2;
-  ctx.save();ctx.scale(flick*(flareRand(seed,2)<.5?-1:1),Math.max(.02,rise));ctx.globalAlpha=1-(1-fade)*(1-fade);
-  pasteBody('flareColumn'+p.r+(color||'')+','+frame,[-p.r*1.15,-tall-p.r*.9,p.r*2.3,tall+p.r*1.35],g=>paintFlareColumn(g,p.r,tall,frame,tint,tongue,glow),{stretch:true,half:true});
-  ctx.restore();
+  // 火柱の本体：円の幅のまま真っ直ぐ天へ伸びる、縁が激しく揺らぐ炎の柱。幅違いを重ねて青→水色→白の温度差を出す
+  const edge=(side,f,wBase)=>{const w=wBase*(1-.3*f)*(1+.1*Math.sin(f*13-t*34+side*2)+.06*Math.sin(f*29-t*52));return side*w+Math.sin(f*8-t*21)*p.r*.05;};
+  const column=(wScale,top,colors,alpha)=>{
+   const hh=H*top,grad=ctx.createLinearGradient(0,0,0,-Math.max(1,hh));colors.forEach(([o,col])=>grad.addColorStop(o,col));
+   ctx.globalAlpha=alpha*fade;ctx.fillStyle=grad;ctx.beginPath();
+   for(let i=0;i<=24;i++){const f=i/24,x=edge(-1,f,p.r*.62*wScale*flick),y=-hh*f;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);}
+   for(let i=24;i>=0;i--){const f=i/24;ctx.lineTo(edge(1,f,p.r*.62*wScale*flick),-hh*f);}
+   ctx.closePath();ctx.fill();
+  };
+  column(1.12,.96,[[0,tint('#2f8fe0')],[.5,tint('#3c9ee8c0')],[1,tint('#3c9ee800')]],.5);
+  column(.86,1,[[0,tint('#7fdcf8')],[.55,tint('#58c4f2b0')],[1,tint('#58c4f200')]],.62);
+  column(.58,.92,[[0,tint('#d8f8ff')],[.5,tint('#9fe6fbc0')],[1,tint('#9fe6fb00')]],.8);
+  column(.3,.78,[[0,tint('#ffffff')],[.5,tint('#f0fdffd0')],[1,tint('#f0fdff00')]],.95);
+  // 柱の根元：円の面から立ち上がるように、楕円の光で底を丸く塞ぐ
+  ctx.save();ctx.scale(1,.3);
+  const cap=ctx.createRadialGradient(0,0,0,0,0,p.r*.72*flick);cap.addColorStop(0,tint('#ffffff'));cap.addColorStop(.55,tint('#9fe6fb'));cap.addColorStop(1,tint('#3c9ee800'));
+  ctx.globalAlpha=fade*.95;ctx.fillStyle=cap;ctx.beginPath();ctx.arc(0,0,p.r*.72*flick,0,TAU);ctx.fill();ctx.restore();
+  // 炎の舌：次々と根元から湧き上がり、激しく揺れながら天へ駆け上がる
+  for(let i=0;i<44;i++){
+   const rnd=flareRand(seed,i),rnd2=flareRand(seed,i+100),rnd3=flareRand(seed,i+200),life=.5+rnd2*.35,age=((t-rnd*.2)%life+life)%life/life;
+   if(t<rnd*.2||t>FLARE_ERUPT_TIME-.25+rnd*.1)continue;
+   const reach=H*(.45+.55*rnd3),y=-age*reach,w=p.r*(.3+.22*rnd)*(1-age*.5),l=p.r*(1.5+1.5*rnd2)*(1-age*.35);
+   const x=(rnd-.5)*p.r*1.0*(1-age*.2)+Math.sin(t*14+i)*p.r*.05;
+   ctx.globalAlpha=Math.min(1,age*10)*(1-Math.pow(age,2.2))*.9*fade;
+   ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(t*11+i*1.9)*.1+(x/p.r)*.06);if(tongue)ctx.drawImage(tongue,-w,-l,w*2,l);ctx.restore();
+  }
+  // 柱の根元と頂点の光
+  for(let i=0;i<3;i++){const R=p.r*(.7-i*.12);ctx.globalAlpha=fade*.55*(1-i/4);ctx.drawImage(glow,-R,-R*.45,R*2,R*.9);}
+  // 立ち上る熱気（ごくわずかな煙）
+  for(let i=0;i<10;i++){
+   const a=t-.12-i*.05,rnd=flareRand(seed,i+600);if(a<0||a>.6)continue;
+   const u=a/.6,R=p.r*(.3+.35*u);ctx.globalAlpha=(1-u)*.25*fade;ctx.drawImage(glow,(rnd-.5)*p.r*.6-R,-H*(.3+.6*u)-R,R*2,R*2);
+  }
   // 火の粉：柱に沿って噴き上がる
   for(let i=0;i<60;i++){
    const a=t-flareRand(seed,i+300)*.5,sp=700+flareRand(seed,i+400)*700;if(a<0||a>.8)continue;
@@ -2614,31 +2642,28 @@ function drawVectorWalls(g){
 // 一斉発射式レーザーベース（S-6）：モンストの回転式レーザーベースを参考にした金属の台座＋砲台。
 //   外周に4つの留め具、中央に回転台と砲身（先端に色の帯）。帯・光・ランプ・レーザーは手番キャラのキャラカラー（12/21）。砲身は回らず（12/23 廃止）、最初は上向き。稼働中は光って残り発射回数（最大4）のランプを点ける。
 //   4回撃ったベースは使用済みとして暗くする（次のショットで元に戻る）。砲身は最後に撃った方向を向いたまま止まる。
+//   発光（shadowBlur）も台座も毎フレーム描く（軽量化は、カイの指定で 12/26 に元へ戻した。画像化しないこと）。
 function drawLaserBase(p,i){
   const r=p.r??LASER_BASE.r,b=state.laserBase,shots=b?.shots?.get(i)||0;
   const used=shots>=LASER_BASE.maxShots,active=!!b?.active?.has(i)&&!used,pulse=.5+.5*Math.sin(state.clock*6);
   const aim=b?.aim?.get(i)??-Math.PI/2; // 最後に撃った方向。まだ撃っていなければ上
   const col=laserBaseColor(); // 手番キャラの色（帯・光・ランプ・レーザー）
   ctx.save();ctx.translate(p.x,p.y);
-  if(active){ctx.save();const R=r+7;ctx.globalAlpha=.55+.35*pulse;pasteGlow('ring'+R+',3',[-R-2,-R-2,R*2+4,R*2+4],col,14+10*pulse,g=>{g.lineWidth=3;g.beginPath();g.arc(0,0,R,0,TAU);g.stroke();});ctx.globalAlpha=1;ctx.strokeStyle=col+Math.round((.55+.35*pulse)*255).toString(16).padStart(2,'0');ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,r+7,0,TAU);ctx.stroke();ctx.restore();}
-  // 留め具・台座・内側の段は動かないので1枚の画像（12/22）
-  pasteBody('laserBase'+r,[-r-6,-r-6,r*2+12,r*2+12],g=>{
-    // 4つの留め具（斜め）
-    for(let k=0;k<4;k++){
-      g.save();g.rotate(Math.PI/4+k*Math.PI/2);
-      g.fillStyle='#8a9099';g.strokeStyle='#30343a';g.lineWidth=1.4;
-      g.beginPath();g.moveTo(-8,-r+4);g.lineTo(-6,-r-4);g.lineTo(6,-r-4);g.lineTo(8,-r+4);g.closePath();g.fill();g.stroke();
-      g.fillStyle='#d5dae0';g.beginPath();g.arc(0,-r-.5,1.8,0,TAU);g.fill();
-      g.restore();
-    }
-    // 台座（メタリックの円盤）と内側の段
-    const metal=g.createLinearGradient(-r,-r,r,r);metal.addColorStop(0,'#f3f5f7');metal.addColorStop(.5,'#a9b0b8');metal.addColorStop(1,'#565c64');
-    g.beginPath();g.arc(0,0,r,0,TAU);g.fillStyle=metal;g.fill();g.lineWidth=2;g.strokeStyle='#2f3338';g.stroke();
-    g.beginPath();g.arc(0,0,r*.74,0,TAU);g.fillStyle='#5d636b';g.fill();g.lineWidth=1;g.strokeStyle='#1e2125';g.stroke();
-    const inner=g.createRadialGradient(-r*.2,-r*.2,0,0,0,r*.6);inner.addColorStop(0,'#e6e9ec');inner.addColorStop(1,'#7b828a');
-    g.beginPath();g.arc(0,0,r*.6,0,TAU);g.fillStyle=inner;g.fill();g.strokeStyle='#2a2d32';g.stroke();
-  });
-  ctx.lineWidth=1;
+  if(active){ctx.save();ctx.shadowColor=col;ctx.shadowBlur=14+10*pulse;ctx.strokeStyle=col+Math.round((.55+.35*pulse)*255).toString(16).padStart(2,'0');ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,r+7,0,TAU);ctx.stroke();ctx.restore();}
+  // 4つの留め具（斜め）
+  for(let k=0;k<4;k++){
+    ctx.save();ctx.rotate(Math.PI/4+k*Math.PI/2);
+    ctx.fillStyle='#8a9099';ctx.strokeStyle='#30343a';ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(-8,-r+4);ctx.lineTo(-6,-r-4);ctx.lineTo(6,-r-4);ctx.lineTo(8,-r+4);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#d5dae0';ctx.beginPath();ctx.arc(0,-r-.5,1.8,0,TAU);ctx.fill();
+    ctx.restore();
+  }
+  // 台座（メタリックの円盤）と内側の段
+  const metal=ctx.createLinearGradient(-r,-r,r,r);metal.addColorStop(0,'#f3f5f7');metal.addColorStop(.5,'#a9b0b8');metal.addColorStop(1,'#565c64');
+  ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fillStyle=metal;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#2f3338';ctx.stroke();
+  ctx.beginPath();ctx.arc(0,0,r*.74,0,TAU);ctx.fillStyle='#5d636b';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#1e2125';ctx.stroke();
+  const inner=ctx.createRadialGradient(-r*.2,-r*.2,0,0,0,r*.6);inner.addColorStop(0,'#e6e9ec');inner.addColorStop(1,'#7b828a');
+  ctx.beginPath();ctx.arc(0,0,r*.6,0,TAU);ctx.fillStyle=inner;ctx.fill();ctx.strokeStyle='#2a2d32';ctx.stroke();
   // 砲身（先端に赤い帯）
   ctx.save();ctx.rotate(aim);
   const len=r*1.05,w=r*.26;
@@ -2652,11 +2677,9 @@ function drawLaserBase(p,i){
   ctx.beginPath();ctx.arc(0,0,r*.3,0,TAU);ctx.fillStyle='#3a3f45';ctx.fill();ctx.strokeStyle='#15171a';ctx.stroke();
   ctx.beginPath();ctx.arc(0,0,r*.15,0,TAU);ctx.fillStyle=active?laserBaseLight():'#22262b';ctx.globalAlpha=active?.7+.3*pulse:1;ctx.fill();ctx.globalAlpha=1;
   // 残り発射回数のランプ（稼働中のみ点灯）
-  const lit=active?LASER_BASE.maxShots-shots:0;
-  for(const [from,to,color] of [[0,lit,col],[lit,LASER_BASE.maxShots,'#3b3f45']]){
-    if(from>=to)continue;ctx.beginPath();
-    for(let k=from;k<to;k++){const a=-Math.PI/2+(k-(LASER_BASE.maxShots-1)/2)*.42,x=Math.cos(a)*(r*.87),y=Math.sin(a)*(r*.87);ctx.moveTo(x+2.6,y);ctx.arc(x,y,2.6,0,TAU);}
-    ctx.fillStyle=color;ctx.fill();
+  for(let k=0;k<LASER_BASE.maxShots;k++){
+    const a=-Math.PI/2+(k-(LASER_BASE.maxShots-1)/2)*.42,x=Math.cos(a)*(r*.87),y=Math.sin(a)*(r*.87),lit=active&&k<LASER_BASE.maxShots-shots;
+    ctx.beginPath();ctx.arc(x,y,2.6,0,TAU);ctx.fillStyle=lit?col:'#3b3f45';ctx.fill();
   }
   if(used){ctx.globalAlpha=.6;ctx.fillStyle='#1d2127';ctx.beginPath();ctx.arc(0,0,r+6,0,TAU);ctx.fill();ctx.globalAlpha=1;}
   ctx.restore();
@@ -2666,25 +2689,21 @@ function drawLaserBase(p,i){
 //   層が剥がれた直後は帯が一瞬白く光る（enemy.layerFlash）。drawEnemy の中（敵の中心へ移動済み）から呼ぶ。
 function drawLayerGuard(enemy,r){
   const n=enemy.layers||0,flash=Math.max(0,1-(state.clock-(enemy.layerFlash??-9))/.35);
-  const rot=-Math.PI/2+Math.sin(state.clock*1.4+enemy.rotation)*.035+(enemy.sides===4?Math.PI/4:0);
   const corners=enemy.shape==='circle'?8:enemy.shape==='polygon'||enemy.shape==='square'?enemy.sides:0;
   ctx.save();ctx.lineJoin='round';
   for(let k=0;k<n;k++){
     const R=r+9+k*9;
-    // 帯・発光・縁の線・角の鋲は1枚の画像（12/23）。画像も敵の揺れに合わせて回す。円の敵の鋲だけは回り続けるので毎フレーム描く
-    const still=-Math.PI/2+(enemy.sides===4?Math.PI/4:0),circle=enemy.shape==='circle',half=(enemy.shape==='square'?R*Math.SQRT1_2:R)+16;
-    const studs=(g,turn)=>{g.beginPath();for(let j=0;j<corners;j++){const a=turn+j*TAU/corners,x=Math.cos(a)*R,y=Math.sin(a)*R;g.moveTo(x+3,y);g.arc(x,y,3,0,TAU);}g.fillStyle='#edf3ff';g.fill();g.strokeStyle='#26408f';g.lineWidth=1;g.stroke();};
-    ctx.save();if(enemy.shape!=='cruciform')ctx.rotate(rot-still);
+    // 帯・発光・縁の線・角の鋲は1枚の画像（12/23）。揺れも回転もさせない（12/26 カイの指定）
+    const still=-Math.PI/2+(enemy.sides===4?Math.PI/4:0),half=(enemy.shape==='square'?R*Math.SQRT1_2:R)+16;
+    const studs=g=>{g.beginPath();for(let j=0;j<corners;j++){const a=still+j*TAU/corners,x=Math.cos(a)*R,y=Math.sin(a)*R;g.moveTo(x+3,y);g.arc(x,y,3,0,TAU);}g.fillStyle='#edf3ff';g.fill();g.strokeStyle='#26408f';g.lineWidth=1;g.stroke();};
     pasteBody('guard'+enemy.shape+enemy.sides+','+R+!!flash,[-half,-half,half*2,half*2],g=>{
       g.lineJoin='round';g.lineWidth=6;enemyPath(enemy,R,still,g);
       if(!flash)g.globalAlpha=.78;g.strokeStyle='#3c5fd0';bakeGlow(g,'#3c5fd0',6*WIDTH/canvas.width,()=>g.stroke());g.globalAlpha=1;
       if(flash){g.strokeStyle='#ffffff';g.stroke();}
       g.strokeStyle='rgba(236,244,255,.95)';g.lineWidth=1.4;g.stroke();
       enemyPath(enemy,R+3.4,still,g);g.strokeStyle='rgba(32,52,128,.85)';g.lineWidth=1;g.stroke();
-      if(corners&&!circle)studs(g,still);
-    },{rim:enemy.shape==='square'?26:0,sway:true});
-    ctx.restore();
-    if(circle)studs(ctx,state.clock*.2);
+      if(corners)studs(g);
+    },{rim:enemy.shape==='square'?26:0});
   }
   // 盾のマークと層数
   ctx.translate(r*.72,-r*.66);
@@ -2839,3 +2858,138 @@ function paintVanishBox(g,w,h,look){
   box(5.5,5);g.lineWidth=1.6;g.strokeStyle=rim;g.globalAlpha=.7;g.stroke();g.globalAlpha=1;
   box(1.2,8);g.lineWidth=2.4;g.strokeStyle=line;g.stroke();
 }
+
+// ---- タイプアタック（12/26）：全キャラの上へ光の柱が落ち、着弾で光が弾ける。処理は attacks.js の updateTypeAttack ----
+// 柱と閃光は1度だけ画像に描き、落ちる位置・濃さ・大きさだけを変えて貼る。色は撃種加速パネルと同じ（赤＝反射、青＝貫通）で、大ダメージを受ける側の撃種を示す。
+const TYPE_ATTACK_LOOK={reflect:{main:'#ff5a4d',soft:'255,90,77'},pierce:{main:'#3aa0ff',soft:'58,160,255'}};
+function drawTypeAttack(){
+  for(const e of state.effects){
+    if(e.type!=='typeAttack')continue;
+    const look=TYPE_ATTACK_LOOK[e.restriction],T=TYPE_ATTACK;
+    ctx.save();
+    for(const {unit} of e.targets){
+      if(e.age<T.windup+T.fall){ctx.globalAlpha=Math.min(1,e.age/.2)*.8;ctx.strokeStyle=look.main;ctx.lineWidth=2;ctx.beginPath();ctx.arc(unit.x,unit.y,unit.r+10+26*(1-Math.min(1,e.age/(T.windup+T.fall))),0,TAU);ctx.stroke();}
+      for(let i=0;i<T.hits;i++){
+        const t=e.age-T.windup-i*T.gap;if(t<0||t>=T.fall+T.burst)continue;
+        const land=t-T.fall,fade=land>0?1-land/T.burst:1,x=unit.x+(i%2?1:-1)*(i<2?11:5),y=unit.y+[-6,5,8,-9][i%4];
+        if(land<.16){ // 柱：着弾するまでは上から落ち、着弾後は細くなって消える
+          ctx.save();ctx.globalAlpha=land>0?1-land/.16:1;ctx.translate(x,y-(land<0?-land/T.fall*330:0));if(land>0)ctx.scale(1-land/.16*.7,1);
+          pasteBody('typeBeam'+e.restriction,[-22,-300,44,310],g=>{
+            const v=g.createLinearGradient(0,-300,0,8);v.addColorStop(0,`rgba(${look.soft},0)`);v.addColorStop(.45,`rgba(${look.soft},.55)`);v.addColorStop(1,`rgba(${look.soft},.95)`);
+            g.fillStyle=v;g.beginPath();g.moveTo(-9,-300);g.lineTo(9,-300);g.lineTo(20,-8);g.lineTo(0,9);g.lineTo(-20,-8);g.fill();
+            const w=g.createLinearGradient(0,-300,0,8);w.addColorStop(0,'rgba(255,255,255,0)');w.addColorStop(1,'#fff');
+            g.fillStyle=w;g.beginPath();g.moveTo(-3,-300);g.lineTo(3,-300);g.lineTo(9,-8);g.lineTo(0,4);g.lineTo(-9,-8);g.fill();
+          },{stretch:true});ctx.restore();
+        }
+        if(land>=0){ // 着弾の閃光：放射状のとげと白い芯
+          ctx.save();ctx.globalAlpha=fade;ctx.translate(x,y);const s=.55+.6*Math.sqrt(land/T.burst);ctx.scale(s*(i%2?-1:1),s);
+          pasteBody('typeBurst'+e.restriction,[-74,-74,148,148],g=>{
+            const c=g.createRadialGradient(0,0,0,0,0,72);c.addColorStop(0,`rgba(${look.soft},.9)`);c.addColorStop(.55,`rgba(${look.soft},.4)`);c.addColorStop(1,`rgba(${look.soft},0)`);
+            g.fillStyle=c;g.beginPath();g.arc(0,0,72,0,TAU);g.fill();
+            for(const [n,long,wide,color] of [[18,70,.13,look.main],[18,54,.1,'#fff']]){g.fillStyle=color;g.beginPath();for(let k=0;k<n;k++){const a=k*TAU/n+(k*7%5)*.05,r=long*(.62+(k*5%7)/18);g.moveTo(Math.cos(a-wide)*16,Math.sin(a-wide)*16);g.lineTo(Math.cos(a)*r,Math.sin(a)*r);g.lineTo(Math.cos(a+wide)*16,Math.sin(a+wide)*16);}g.fill();}
+            g.fillStyle='#fff';g.beginPath();g.arc(0,0,19,0,TAU);g.fill();
+          },{stretch:true});ctx.restore();
+        }
+      }
+    }
+    ctx.restore();
+  }
+}
+
+// ---- ウォールカウントコンテナ（12/26・第43層〜）：紺色の正方形の箱（土台はキャノンコンテナと共通の paintUnitCase）。上面の丸い表示に黄色のカウントと、残りの数だけ光る目盛り。処理は simulation.js 末尾の touchWallCounts ----
+// 箱は「大きさ・残り・元のカウント・状態」ごとに1度だけ画像に描いて貼る。状態：idle=通常／stop=このターンは停止（灰色）／zero=0になったターン（黄色く光る）
+function drawWallCountContainers(list){
+  const w=state.wallCount;if(!list.length||!w)return;
+  list.forEach((c,i)=>{
+    const n=w.left[i]??c.n,look=n<=0?'zero':w.stopped.has(i)?'stop':'idle',r=c.r,t=clamp((state.clock-w.at)/.3,0,1);
+    ctx.save();ctx.translate(c.x,c.y);
+    pasteBody('wallCount'+look+r+','+n+'/'+c.n,[-r-16,-r-16,r*2+32,r*2+32],g=>paintWallCountContainer(g,r,n,c.n,look));
+    if(t<1&&look!=='stop'){ctx.globalAlpha=1-t;ctx.strokeStyle='#ffe14d';ctx.lineWidth=3;const d=r+t*12;ctx.strokeRect(-d,-d,d*2,d*2);} // 減った時だけ枠が広がる
+    ctx.restore();
+  });
+}
+function paintWallCountContainer(g,r,n,full,look){
+  // plate〜edge は土台の色（paintUnitCase）。ring=丸い表示のふち、dial=その中、lit／off=目盛り、ink=数字
+  const c={idle:{plate:['#3b5fa8','#2f4f92'],rim:'#5b7fc8',front:'#1d3365',slot:'#101f42',bolt:'#8ea9dc',edge:'#0e1b3a',ring:'#8ea9dc',dial:'#14254d',lit:'#ffdf3a',off:'#33497c',ink:'#ffea55'},
+    stop:{plate:['#959cab','#848b9a'],rim:'#b3b9c5',front:'#5b6270',slot:'#3d434f',bolt:'#c6cbd5',edge:'#343a46',ring:'#c6cbd5',dial:'#3f4653',lit:'#b4bbc8',off:'#596170',ink:'#e2e6ed'},
+    zero:{plate:['#ffe05c','#f7cd38'],rim:'#fff2a8',front:'#cf9a1c',slot:'#fff0a0',bolt:'#b98410',edge:'#7a5505',glow:'#ffd22e',ring:'#b98410',dial:'#fff6c8',lit:'#f0ae14',off:'#f0ae14',ink:'#27407a'}}[look];
+  const {y,R,u}=paintUnitCase(g,r,c),disc=(d,fill)=>{g.beginPath();g.arc(0,y,d,0,TAU);g.fillStyle=fill;g.fill();};
+  // 丸い表示：ふちの輪、残りの数だけ色の付く目盛り、数字
+  disc(R,c.ring);disc(R-1.8*u,c.dial);
+  const step=TAU/Math.max(1,full),gap=full>1?Math.min(.16,step*.3):0;g.lineWidth=3.6*u;
+  for(let k=0;k<full;k++){const a=-Math.PI/2+k*step+gap/2;g.beginPath();g.arc(0,y,R-5.4*u,a,a+step-gap);g.strokeStyle=look==='zero'||k<n?c.lit:c.off;g.stroke();}
+  g.textAlign='center';g.textBaseline='middle';g.font='bold '+Math.round((n>9?13:17)*u)+'px Arial';g.fillStyle=c.ink;g.fillText(String(n),0,y+1);
+}
+
+// ---- 回復弾・拡大爆破弾・ディレクションアタックの矢印（12/26・第45層〜）。処理は attacks.js の spawnEnemyBullets・fireDirectionAttacks ----
+// どれも1度だけ画像に描き、位置・向き・大きさだけを変えて貼る
+function drawEnemyBullets(){
+  for(const e of state.effects){
+    if(e.type==='healBullet')for(const b of e.bullets){
+      if(b.delay>0)continue;
+      ctx.save();ctx.translate(b.x,b.y);
+      ctx.save();ctx.rotate(Math.atan2(b.vy,b.vx));pasteBody('healTail',[-80,-24,80,48],g=>{const v=g.createLinearGradient(-80,0,0,0);v.addColorStop(0,'rgba(69,217,155,0)');v.addColorStop(1,'rgba(69,217,155,.7)');g.fillStyle=v;g.beginPath();g.moveTo(-80,0);g.lineTo(0,-24);g.lineTo(0,24);g.fill();},{stretch:true});ctx.restore();
+      pasteBody('healBullet',[-28,-28,56,56],g=>{
+        g.scale(HEAL_BULLET.r/13,HEAL_BULLET.r/13);
+        g.fillStyle='#1fa56d';g.beginPath();g.arc(0,0,13,0,TAU);g.fill();g.fillStyle='#4be0a2';g.beginPath();g.arc(0,0,10.5,0,TAU);g.fill();
+        g.fillStyle='#fff';g.fillRect(-2.4,-7.5,4.8,15);g.fillRect(-7.5,-2.4,15,4.8);
+      });
+      ctx.restore();
+    }
+    else if(e.type==='growBomb')for(const b of e.bullets){
+      if(b.delay>0)continue;
+      const k=growBombSize(b)/40;
+      ctx.save();ctx.translate(b.x,b.y);ctx.scale(k,k);
+      pasteBody('growBomb',[-46,-58,92,104],g=>{
+        // ドロップボムと同じ六角形と導火線だけ。色は少しオレンジ寄りの赤（12/26 ユーザー指定）
+        g.fillStyle=g.strokeStyle='#ee7a55';g.lineWidth=6;g.beginPath();for(let i=0;i<6;i++){const a=-Math.PI/2+i*TAU/6;g.lineTo(Math.cos(a)*40,Math.sin(a)*40);}g.closePath();g.fill();
+        g.beginPath();g.moveTo(0,-38);g.lineTo(18,-55);g.stroke();
+      },{stretch:true});
+      ctx.restore();
+    }
+  }
+}
+// 狙いを付けている間だけ、ディレクションアタックを持つ敵にショットと同じ向きの矢印を出す。色は攻撃の種類
+const DIRECTION_ARROW_COLORS={pierce:['#ff7a4a','#a8260f'],laser:['#ff6fd8','#93137c'],growBomb:['#ffb02e','#a65300'],healBullet:['#4be0a2','#0d7a4c']};
+function drawDirectionArrows(){
+  if(!['ready','aiming'].includes(state.phase)||!state.enemies.some(e=>e.alive&&e.directionAttack))return;
+  const aim=launcherAim();if(!aim||aim.power<.05)return;
+  const turn=Math.atan2(aim.dy,aim.dx),slide=3*Math.sin(state.clock*7);
+  for(const e of state.enemies){
+    const colors=e.alive&&DIRECTION_ARROW_COLORS[e.directionAttack?.kind];if(!colors)continue;
+    ctx.save();ctx.translate(e.x,e.y);ctx.rotate(turn);ctx.translate(e.r*.8+slide,0);
+    pasteBody('directionArrow'+e.directionAttack.kind,[-4,-22,72,44],g=>{
+      const v=g.createLinearGradient(0,0,62,0);v.addColorStop(0,colors[0]+'00');v.addColorStop(.35,colors[0]);v.addColorStop(1,colors[0]);
+      const line=g.createLinearGradient(0,0,62,0);line.addColorStop(0,colors[1]+'00');line.addColorStop(.4,colors[1]);line.addColorStop(1,colors[1]);
+      g.beginPath();g.moveTo(0,-7);g.lineTo(36,-7);g.lineTo(36,-18);g.lineTo(64,0);g.lineTo(36,18);g.lineTo(36,7);g.lineTo(0,7);g.closePath();
+      g.lineJoin='round';g.lineWidth=5;g.strokeStyle=line;g.stroke();g.fillStyle=v;g.fill();
+    },{stretch:true});
+    ctx.restore();
+  }
+}
+
+// ---- 減攻壁（12/28・第46層〜）。壁は drawHazardWall（ダメージウォール・減速壁と同じ見た目の紫。12/28 ユーザー指定）、処理は simulation.js 末尾 ----
+// ダウン中のキャラ：紫の輪。「−90%」は触れたショットの間だけ（キャラの座標が原点）
+function drawPowerDownBadge(unit){
+  const C=POWER_DOWN_WALL,y=unit.r+17,label=unit.powerDownLabel&&state.phase==='moving';
+  pasteBody('powerDownBadge'+unit.r+label,[-46,-46,92,y+58],g=>{
+    g.strokeStyle=C.color;g.lineWidth=3;g.setLineDash([9,5]);g.beginPath();g.arc(0,0,unit.r+7,0,TAU);g.stroke();g.setLineDash([]);
+    if(!label)return;
+    g.fillStyle=C.deep;g.fillRect(-23,y-8,46,16);g.fillStyle='#f1dfff';g.font='bold 12px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('−90%',0,y+.5);
+  });
+}
+
+// ---- 敵の攻撃力アップ（12/28・第49層）・防御ダウンのマーク：矢印と倍率（ユーザー指定）。攻撃力アップは敵の左側に赤い上矢印、防御ダウンは右側に青い下矢印。
+//   壁ぎわの敵は盤面からはみ出さない位置まで寄せる。座標の原点は敵の中心 ----
+function drawEnemyStatMark(enemy,side,up,value,color){
+  const r=enemy.r*(enemyIsSquare(enemy)?Math.SQRT1_2:1),x=side<0?Math.max(-r-24,FIELD.left+21-enemy.x):Math.min(r+24,FIELD.right-21-enemy.x),text='×'+(+value.toFixed(2));
+  ctx.save();ctx.translate(x,0);
+  pasteBody('enemyStatMark'+up+color+text,[-26,-24,52,48],g=>{
+    g.lineJoin='round';g.beginPath();[[0,-21],[13,-7],[6,-7],[6,4],[-6,4],[-6,-7],[-13,-7]].forEach(([px,py])=>g.lineTo(px,up?py:-17-py));g.closePath();
+    g.strokeStyle='#fff';g.lineWidth=4;g.stroke();g.fillStyle=color;g.fill();
+    g.font='bold 14px Arial';g.textAlign='center';g.textBaseline='middle';g.strokeText(text,0,14);g.fillText(text,0,14);
+  });
+  ctx.restore();
+}
+const drawEnemyAttackUp=enemy=>drawEnemyStatMark(enemy,-1,true,enemy.attackUp,'#d8322a');
+const drawEnemyDefenseDown=enemy=>drawEnemyStatMark(enemy,1,false,enemy.defenseMultiplier,'#2468d8');

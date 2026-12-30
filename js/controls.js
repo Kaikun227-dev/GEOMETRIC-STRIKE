@@ -99,7 +99,7 @@
       state.skillCharge = 0;
       state.skillArmed = false;
       state.skillFlash = 0.7;
-      state.notice = { title: 'STRIKE BURST', sub: `${unit.name} / 限界を超える一撃`, remaining: 1.7, max: 1.7 };
+      state.notice = { title: 'STRIKE BURST', sub: unit.name, remaining: 1.7, max: 1.7 };
       ring(unit.x, unit.y, unit.color, 250, 0.8);
       tone(140, 0.5, 'sawtooth', 0.035, 0, 740);
     }
@@ -115,11 +115,11 @@
     state.shotCount++;
     state.shotDirection={vx:dx,vy:dy};
     for(const unit of state.units){unit.powerUpWalls=new Set();unit.usedPowerUpWalls=new Set();unit.enemyPowerContacts=new Set();}
-    state.atkUp=1;state.firstTouchId=null;state.wallSides=new Set();for(const u of state.units)u.bubblyGift=false;
-    state.swordPanelsUsed=new Set();state.swordBonus=0;state.typePanelsUsed=new Set();state.touchedAllies=new Set();state.slowWallContacts=new Map();state.swordBoost=1;state.swordToucher=null;state.transPanelsUsed=new Set();
+    state.atkUp=1;state.firstTouchId=state.secondTouchId=null;state.wallSides=new Set();for(const u of state.units)u.bubblyGift=false;
+    state.swordPanelsUsed=new Set();state.swordBonus=0;state.typePanelsUsed=new Set();state.touchedAllies=new Set();state.slowWallContacts=new Map();resetSwordBoost();state.transPanelsUsed=new Set();
     state.boostPanelsUsed=new Set();resetTypeBoostShot();state.warpCooldown=0;state.hazardContacts={};
     for(const u of state.units){u.boostTime=0;u.inGravity=false;u.enemyContacts=new Map();u.barrierMode=null;}
-    state.laserGens=[];resetSparkShot();resetVisionShot();resetLaserBaseShot();resetPowerChangeShot();resetCountBoostTurn();resetVectorWallShot(); // スパークウォール／ビジョンベース／パワーチェンジウォール／カウントブーストウォール：区間・コンテナの使用済みとレベル（PCW は触れた面、CBW は触れた回数）をショットごとにリセット
+    state.laserGens=[];resetSparkShot();resetVisionShot();resetLaserBaseShot();resetPowerChangeShot();resetCountBoostTurn();resetVectorWallShot();resetPowerDownShot(); // スパークウォール／ビジョンベース／パワーチェンジウォール／カウントブーストウォール：区間・コンテナの使用済みとレベル（PCW は触れた面、CBW は触れた回数）をショットごとにリセット
     state.lastHitEnemyId = null;
     state.speedBoostUsed = false;
     state.powerHitUsed = false;
@@ -130,12 +130,13 @@
     state.effects = [];
     state.intro = false;
     state.keyboardAimUntil = 0;
-    state.moveTime = 0;
+    state.stopTime = 0;state.hitStop = 0;
     state.unitStopped = false;
     burst(unit.x, unit.y, unit.color, 12, 100);
     tone(280, 0.16, 'triangle', 0.04, 0, 640);
     resetPowerBatonTurn(unit);firePowerAreaShot(unit, dx, dy, clamp(power, 0, 1)); // パワーバトンの受け渡し回数／パワーエリアショットの弾（simulation.js 末尾）
     launcherOnLaunch(unit, dx / magnitude, dy / magnitude); // ランチャーパネルで待機中のキャラを反対方向へ同時発射
+    fireDirectionAttacks(dx, dy); // ディレクションアタック：敵がショットと同じ方向へ攻撃する（attacks.js）
     updateUI();
   }
 
@@ -192,7 +193,7 @@
     endOfTurnHeartFruits();endOfTurnStageItems(); // ステージアイテム（加速ブーツ・剣・短縮時計。simulation.js）
     state.phase = 'enemy';
     state.phaseTimer = 0.48;
-    beginWindTurn();
+    beginWindTurn();beginTypeAttack(); // タイプアタック（最初のエリアの1ターン目だけ。attacks.js）
     state.attackQueue = [];
     state.enemies.filter(enemy => enemy.alive).forEach(enemy => {
       for (const attack of enemy.attacks) {
@@ -211,10 +212,10 @@
       for(const u of state.units){u.weakAttack=0;u.lineStacks=0;u.superWallAttack=0;}
     for(const e of state.enemies)if(e.transparent&&!e.stealthManaged){e.transparent=false;allowSpawnExit(e);}
     restoreLayerGuards(); // レイヤーガード：次のターンで元の層数に戻る（enemy-gimmicks.js）
-    resetBarriers();state.laserGens=[];resetSparkShot();resetVisionShot();resetLaserBaseShot();resetPowerChangeShot();resetCountBoostTurn();resetVectorWallShot();resetPowerAreaShot();nextVanishTurn(); // バニッシュボックス：最後に触れたものが消え、前のターンに消えていたものは戻る（simulation.js 末尾）
+    resetBarriers();state.laserGens=[];resetSparkShot();resetVisionShot();resetLaserBaseShot();resetPowerChangeShot();resetCountBoostTurn();resetVectorWallShot();resetPowerDownShot();resetPowerAreaShot();nextWallCountTurn();nextVanishTurn(); // バニッシュボックス：最後に触れたものが消え、前のターンに消えていたものは戻る（simulation.js 末尾）
     for(const unit of state.units){unit.powerUpWalls=new Set();unit.usedPowerUpWalls=new Set();unit.enemyPowerContacts=new Set();}
-    state.atkUp=1;state.firstTouchId=null;state.wallSides=new Set();for(const u of state.units)u.bubblyGift=false;
-    state.swordBoost=1;state.swordToucher=null;state.transPanelsUsed=new Set();state.containerLeft=(state.waves[state.wave].gimmicks?.containers||[]).map(c=>c.n);
+    state.atkUp=1;state.firstTouchId=state.secondTouchId=null;state.wallSides=new Set();for(const u of state.units)u.bubblyGift=false;
+    resetSwordBoost();state.transPanelsUsed=new Set();state.containerLeft=(state.waves[state.wave].gimmicks?.containers||[]).map(c=>c.n);
     state.swordBonus=0;state.swordPanelsUsed=new Set();state.typePanelsUsed=new Set();state.touchedAllies=new Set();for(const u of state.units){const base=CHAR_BY_ID[u.charId]?.shotType;if(base)u.shotType=base;}resetPowerSwitches();
     if(state.phase!=='wave')for(const e of state.enemies){if(!e.alive||!e.weakPoint||!e.weakAngles?.length||e.weakMoveOnHit||e.weakPoint.internal||e.weakPoint.routeId)continue;e.weakStep=(e.weakStep+1)%e.weakAngles.length;e.weakPoint.angle=e.weakAngles[e.weakStep];const w=weakPosition(e);ring(w.x,w.y,'#dfaa19',40,.5);floatingText(e.x,e.y-e.r-45,'WEAK SHIFT','#b48d27',12);}
     resetConvergenceWeakPoints();
@@ -226,7 +227,9 @@
     ultimateNextTurn();flipTypeBoosts();
     for(const e of state.enemies)if(e.counterExpiresAt!==undefined&&e.counterExpiresAt<=state.turn){e.counterEffects=[];delete e.counterExpiresAt;}
     for(const e of state.enemies)if(e.defenseExpiresAt!==undefined&&e.defenseExpiresAt<=state.turn){e.defDown=1;e.defenseMultiplier=1/(e.defUp||1);delete e.defenseExpiresAt;}
+    for(const e of state.enemies)if(e.attackExpiresAt<=state.turn)clearAttackUp(e); // 敵の攻撃力アップ（第49層）はそのターンの敵の攻撃まで
     state.activeUnit = (state.activeUnit + 1) % state.units.length;
+    endPowerDown(state.units[state.activeUnit]); // 減攻壁：自分の手番が回ってきたら戻る（simulation.js 末尾）
     state.phase = 'ready';
     resetPowerBatonTurn();
     for(const u of state.units)if(hasAbility(u,'regen')){const healed=Math.min(300,state.maxHp-state.hp);state.hp+=healed;if(healed>0){floatingText(u.x,u.y-40,'REGEN +'+healed,'#35b981',14);ring(u.x,u.y,'#35b981',65,.5);}}
@@ -246,14 +249,14 @@
     if (state.wave === state.waves.length - 1) {
       state.phase = 'victory';
       state.phaseTimer = 1;
-      state.notice = { title: 'ALL CLEAR', sub: 'すべての幾何が、共鳴した。', remaining: 3, max: 3 };
+      state.notice = { title: 'ALL CLEAR', sub: '', remaining: 3, max: 3 };
       burst(310, 300, state.units[0].color, 50, 240);
       return;
     }
     state.phase = 'wave';
     state.phaseTimer = 1.7;
     const retreat=state.waves[state.wave].bossPhase===1;
-    state.notice = { title: retreat?'BOSS RETREAT':'WAVE CLEAR', sub: retreat?'ボスが撤退！ 追いかけて決着をつけよう / HP +5,000':'HP +5,000 / 次のフィールドへ', remaining: 1.7, max: 1.7 };
+    state.notice = { title: retreat?'BOSS RETREAT':'WAVE CLEAR', sub: 'HP +5,000', remaining: 1.7, max: 1.7 };
     state.hp = Math.min(state.maxHp, state.hp + 7500);
     updateUI();
   }
@@ -281,16 +284,15 @@
     const fragmentDrops=won?awardFragments():[];
     const clearResult=won?recordStageClear(state.stage,state.units):null; // state.units：メダルの採掘補正・ミッション判定（v34）
     const clearMessage=clearResult && !clearResult.saved ? " ／ クリア記録・初回報酬の保存に失敗しました。再挑戦してください。" : clearResult?.first ? (stageRewardText(state.stage.id) ? " ／ 初回報酬："+stageRewardText(state.stage.id) : " ／ 初クリア！") : "";
-    const stoneMessage=(clearResult?.saved&&clearResult.stones ? " ／ ストーン +"+clearResult.stones+"（所持 "+chipSave.gacha.stones+"）" : "")+(clearResult?.saved&&clearResult.shards ? " ／ チップの欠片 +"+clearResult.shards+"（所持 "+chipSave.gacha.shards+"）" : "")+(clearResult?.saved&&clearResult.medals ? " ／ メダル +"+clearResult.medals+"（所持 "+chipSave.gacha.medals+"）" : "");
+    const stoneMessage=(clearResult?.saved&&clearResult.stones ? " ／ ストーン +"+clearResult.stones+"（所持 "+chipSave.gacha.stones+"）" : "")+(clearResult?.saved&&clearResult.shards ? " ／ チップの欠片 +"+clearResult.shards+"（所持 "+chipSave.gacha.shards+"）" : "")+(clearResult?.saved&&clearResult.medals ? " ／ メダル +"+clearResult.medals+"（所持 "+chipSave.gacha.medals+"）" : "")+(clearResult?.saved&&!state.stage.maker ? " ／ 経験値オーブ："+orbDropText(clearResult.orbs) : "");
     state.phase = won ? 'victory' : 'gameover';
     state.phaseTimer = -1;
     state.aiming = null;
     if (!scoreDisabled()) state.score += won ? Math.round(state.hp / 10) : 0;
     rememberBest();
     showOverlay({
-      eyebrow: won ? 'MISSION COMPLETE' : 'TRY AGAIN',
-      title: won ? '完璧な、軌道。' : '次の一撃に、可能性を。',
-      copy: won ? `${state.waves.length}つのウェーブを突破。${clearMessage}${stoneMessage} チップ：${chipDrops.length?chipDrops.map(chipName).join("、"):"ドロップなし"}${state.chipSaveFailed?"（保存に失敗しました）":""} ／ 友情の欠片：${fragmentDrops.length?fragmentDrops.map(fragmentLabel).join("、"):"ドロップなし"}${state.fragmentSaveFailed?"（欠片の保存に失敗しました）":""}` : '味方の上を通り抜けると友情コンボが発動。壁の反射を使って、次の軌道を見つけよう。',
+      title: won ? 'STAGE CLEAR' : 'GAME OVER',
+      copy: won ? `${(clearMessage+stoneMessage+' ／ ').replace(/^ ／ /,'')}チップ：${chipDrops.length?chipDrops.map(chipName).join("、"):"ドロップなし"}${state.chipSaveFailed?"（保存に失敗しました）":""} ／ 友情の欠片：${fragmentDrops.length?fragmentDrops.map(fragmentLabel).join("、"):"ドロップなし"}${state.fragmentSaveFailed?"（欠片の保存に失敗しました）":""}` : '',
       stats: `SCORE ${String(state.score).padStart(6, '0')}　/　MAX ${state.maxCombo} HITS　/　${state.shotCount} SHOTS`,
       primary: 'もう一度プレイ', onPrimary: resetGame,
       secondary: 'フィールドを見る', onSecondary: () => { hideOverlay(); updateUI(); },
@@ -302,13 +304,13 @@
   function showOverlay(options) {
     cancelAim();
     state.paused = true;
-    setText('overlay-eyebrow', options.eyebrow);
     setText('overlay-title', options.title);
-    setText('overlay-copy', options.copy);
+    setText('overlay-copy', options.copy || '');
     setText('overlay-stats', options.stats || '');
     setText('overlay-primary', options.primary || 'ゲームに戻る');
     setText('overlay-secondary', options.secondary || '');
     setText('overlay-tertiary', options.tertiary || '');
+    if ($('overlay-copy')) $('overlay-copy').hidden = !options.copy;
     if ($('overlay-stats')) $('overlay-stats').hidden = !options.stats;
     if ($('overlay-secondary')) $('overlay-secondary').hidden = !options.secondary;
     if ($('overlay-tertiary')) $('overlay-tertiary').hidden = !options.tertiary;
@@ -336,15 +338,15 @@
 
   function pauseGame() {
     if (state.stage.maker && !state.paused) {
-      showOverlay({ eyebrow: 'TEST PLAY', title: 'テストプレイ', copy: '編集に戻るか、テストを続けます。', primary: 'ゲームに戻る', onPrimary: resume, secondary: 'はじめから', onSecondary: resetGame, tertiary: battleExitLabel(), onTertiary: () => leaveBattle() });
+      showOverlay({ title: 'STOP', primary: 'ゲームに戻る', onPrimary: resume, secondary: 'はじめから', onSecondary: resetGame, tertiary: battleExitLabel(), onTertiary: () => leaveBattle() });
       return;
     }
     if (state.paused) { resume(); return; }
     if (['victory', 'gameover'].includes(state.phase)) {
-      showOverlay({ eyebrow: 'ONE MORE STRIKE', title: '新しい軌道を、描こう。', copy: `もう一度、${state.waves.length}つのウェーブに挑戦します。`, primary: 'もう一度プレイ', onPrimary: resetGame, secondary: 'フィールドに戻る', onSecondary: resume, tertiary: 'ステージ選択へ', onTertiary: () => leaveBattle('stage') });
+      showOverlay({ title: state.phase === 'victory' ? 'STAGE CLEAR' : 'GAME OVER', primary: 'もう一度プレイ', onPrimary: resetGame, secondary: 'フィールドに戻る', onSecondary: resume, tertiary: 'ステージ選択へ', onTertiary: () => leaveBattle('stage') });
       return;
     }
-    showOverlay({ eyebrow: 'TAKE A BREATH', title: 'ひとやすみ。', copy: '次の軌道を思い描こう。準備ができたら、続きをどうぞ。', stats: `STAGE ${state.stage.id}　・　WAVE ${state.wave + 1} / ${state.waves.length}　・　TURN ${state.turn}`, primary: 'ゲームを再開', onPrimary: resume, secondary: 'はじめから', onSecondary: confirmRestart, tertiary: 'ステージ選択へ', onTertiary: confirmQuit });
+    showOverlay({ title: 'STOP', stats: `STAGE ${state.stage.id}　・　WAVE ${state.wave + 1} / ${state.waves.length}　・　TURN ${state.turn}`, primary: 'ゲームを再開', onPrimary: resume, secondary: 'はじめから', onSecondary: confirmRestart, tertiary: 'ステージ選択へ', onTertiary: confirmQuit });
   }
 
   function battleExitLabel() {
@@ -352,18 +354,18 @@
   }
 
   function confirmRestart() {
-    showOverlay({ eyebrow: 'RESTART', title: '新しい一撃から。', copy: '現在のプレイを終了して、最初のウェーブからやり直します。ベストスコアは保存されます。', primary: 'はじめからプレイ', onPrimary: () => { rememberBest(); resetGame(); }, secondary: 'ゲームに戻る', onSecondary: resume });
+    showOverlay({ title: 'リトライしますか？', primary: 'リトライ', onPrimary: () => { rememberBest(); resetGame(); }, secondary: 'ゲームに戻る', onSecondary: resume });
   }
 
   function confirmQuit() {
-    showOverlay({ eyebrow: 'LEAVE STAGE', title: 'ステージを中断します。', copy: '現在のプレイは破棄されます。ベストスコアは保存されます。', primary: 'ステージ選択へ', onPrimary: () => { rememberBest(); leaveBattle('stage'); }, secondary: 'ゲームに戻る', onSecondary: resume });
+    showOverlay({ title: 'ステージ選択に戻りますか？', primary: 'ステージ選択へ', onPrimary: () => { rememberBest(); leaveBattle('stage'); }, secondary: 'ゲームに戻る', onSecondary: resume });
   }
 
   function showHelp() {
     if (screen !== 'battle') return;
     showOverlay({
-      eyebrow: 'HOW TO PLAY', title: '狙う。はじく。つながる。',
-      copy: '光っている味方を、飛ばしたい方向と逆にひっぱってはなそう。壁では全キャラが反射。反射タイプは敵で跳ね返り、貫通タイプは敵を通り抜けてダメージを与えます。敵に当たるたび、撃種と戦型に応じて減速します。味方の上を通り抜けると友情コンボが発動します。敵の数字は攻撃ごとの残りターン。同時に0になる攻撃は同時発動します。金色の弱点に当てると、直殴りも友情も基本3倍（表示倍率を適用）。 黄色いフォトンは最大4個、直殴りで1個消費して基本2倍（ステージにより変動）。赤い地雷は接触ダメージ、青い重力バリアは減速します。緑のパネルで加速。金色のパワーエリア内では全ダメージ4倍。ウィンドは敵ターンに引き寄せ・吹き出し、敵やブロックで止まります。アンチウィンドで無効化できます。戦型とアビリティは編成画面で確認できます。ゲージが100%になったら、ストライクバーストを使おう。',
+      title: '遊び方',
+      copy: '光っている味方を、飛ばしたい方向と逆にひっぱってはなす。壁では全キャラが反射。反射タイプは敵で跳ね返り、貫通タイプは敵を通り抜けてダメージを与えます。敵に当たるたび、撃種と戦型に応じて減速します。味方の上を通り抜けると友情コンボが発動します。敵の数字は攻撃ごとの残りターン。同時に0になる攻撃は同時発動します。金色の弱点に当てると、直殴りも友情も基本3倍（表示倍率を適用）。 黄色いフォトンは最大4個、直殴りで1個消費して基本2倍（ステージにより変動）。赤い地雷は接触ダメージ、青い重力バリアは減速します。緑のパネルで加速。金色のパワーエリア内では全ダメージ4倍。ウィンドは敵ターンに引き寄せ・吹き出し、敵やブロックで止まります。アンチウィンドで無効化できます。戦型とアビリティは編成画面で確認できます。ゲージが100%になるとストライクバーストを使えます。',
       stats: 'キーボード：← → 角度　↑ ↓ 矢印の長さ　SPACE 発射　ESC 一時停止',
       primary: 'プレイする', onPrimary: resume,
     });

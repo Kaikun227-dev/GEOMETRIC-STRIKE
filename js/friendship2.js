@@ -381,8 +381,8 @@ NEW_COMBOS.push(...EX2_FRIENDSHIP_KINDS);
 // 命中すると半径 MLM_BLAST_R の小爆発を起こし、直撃とは別に威力の MLM_BLAST_MULT 倍を範囲内の全ての敵（直撃した敵も含む）へ与える。
 const MLM_MAX_LOCKS=8,MLM_PER_ENEMY=4,MLM_PER_LOCK=4,MLM_INTERVAL=.05,MLM_FULL_MULT=1.2,MLM_HIT_R=6,MLM_BLAST_R=42,MLM_BLAST_MULT=.5,MLM_BLAST_LIFE=.4,MLM_LIFE=2.6;
 // レールガン：友情発動から手番キャラが止まるまでチャージ（最大 RAIL_MAX_CHARGE 秒）。威力は1倍→RAIL_MAX_MULT倍。停止後 RAIL_AIM 秒の予告のあと、HPが最も高い敵へ貫通弾。
-// 通過後の電磁残光 RAIL_RESIDUE 秒は RAIL_TICK 秒ごとに威力の RAIL_TICK_MULT 倍。ダメージを与えた敵には感電（RAIL_SHOCK_TURNS ターン）を付与する（v39：50%の抽選を撤廃し100%に。v25：100%から変更。抽選は1回の発動につき敵1体ごとに1回）。
-const RAIL_MAX_CHARGE=3,RAIL_MAX_MULT=3,RAIL_AIM=.5,RAIL_RESIDUE=1,RAIL_TICK=.2,RAIL_TICK_MULT=.25,RAIL_SHOCK_TURNS=3;
+// 通過後の電磁残光 RAIL_RESIDUE 秒は RAIL_TICK 秒ごとに威力の RAIL_TICK_MULT 倍。ダメージを与えた敵には感電（SHOCK_TURNS ターン。battle.js）を付与する（v39：50%の抽選を撤廃し100%に。v25：100%から変更。抽選は1回の発動につき敵1体ごとに1回）。
+const RAIL_MAX_CHARGE=3,RAIL_MAX_MULT=3,RAIL_AIM=.5,RAIL_RESIDUE=1,RAIL_TICK=.2,RAIL_TICK_MULT=.25;
 // ビームサーベル：専用の戦闘ボットが敵の間を飛び移り、突き抜けながら斬る。斬るたびに貫通する衝撃波（斬撃と同じ威力＝SABER_WAVE_MULT 倍）が飛ぶ。
 // 通常の斬り（回数-1回）のあと、最もHPの高い敵（弱点があれば弱点）を中心に×字の大斬り（SABER_FINAL_MULT倍×2本）。
 // SABER_TEMPO：全体の速さ。1 が旧速度で、大きいほど遅い（展開・移動・斬り・衝撃波・格納がまとめて遅くなる）。
@@ -445,7 +445,7 @@ function mlmAimPoint(m){
 }
 function mlmRetarget(m){
   let best=null,bd=Infinity;
-  for(const en of livingTargets()){const d=ex2Dist(en,m);if(d<bd){bd=d;best=en;}}
+  for(const en of aimTargets()){const d=ex2Dist(en,m);if(d<bd){bd=d;best=en;}}
   m.target=best;m.aimWeak=false;return best;
 }
 function mlmLaunch(e,q){
@@ -455,7 +455,7 @@ function mlmLaunch(e,q){
 }
 function mlmExplode(e,m,hit,from){
   const pt={x:m.x,y:m.y};
-  if(hit&&m.target&&m.target.alive){
+  if(hit&&standing(m.target)){
     // 弱点を狙ったミサイルは、命中の判定を弱点へ向ける（弱点が敵の反対側にあっても弱点に当たる）
     const w=m.aimWeak?weakPositions(m.target):null;
     const power=e.damage*(m.full?MLM_FULL_MULT:1);
@@ -472,7 +472,7 @@ function mlmUpdateMissiles(e,dt){
   const keep=[];
   for(const m of e.missiles){
     m.age+=dt;
-    if(!m.target||!m.target.alive||!targetable(m.target)){if(!mlmRetarget(m)){mlmExplode(e,m,false);continue;}}
+    if(!targetable(m.target)){if(!mlmRetarget(m)){mlmExplode(e,m,false);continue;}}
     const aim=mlmAimPoint(m);
     let diff=Math.atan2(aim.y-m.y,aim.x-m.x)-m.ang;diff=Math.atan2(Math.sin(diff),Math.cos(diff));
     const rate=2.5+Math.min(1,m.age/.6)*7; // 発射直後は外へ膨らみ、徐々に鋭く旋回する
@@ -515,7 +515,7 @@ function updateMultiLock(e,dt){
 function railShock(en){
   if(!en.alive||!friendshipStatusRoll(en,'shock'))return; // v39：確率1（battle.js の friendshipStatusRoll）
   const fresh=!(en.shockTurns>0);
-  en.shockTurns=Math.max(en.shockTurns||0,RAIL_SHOCK_TURNS);en.shockTurn=state.turn;
+  en.shockTurns=SHOCK_TURNS;en.shockTurn=state.turn;
   if(fresh){ring(en.x,en.y,'#75cfff',en.r+26,.4);burst(en.x,en.y,'#7fdcff',8,210);tone(880,.1,'square',.02,0,300);}
 }
 function updateRailgun(e,dt){
@@ -564,7 +564,7 @@ function updateRailgun(e,dt){
 // ---------------------------------------------------------------------------
 // 次の斬りの計画：対象・斬る線（a→b）・向き・倍率。最後の2回は同じ点を通る×字。
 function saberPlan(e){
-  const alive=livingTargets();if(!alive.length)return null;
+  const alive=aimTargets();if(!alive.length)return null;
   const b0=e.bot,normalCount=Math.max(0,e.total-1),final=e.passIndex>=normalCount;
   let target,P,ang,mult=1;
   if(!final){
@@ -587,7 +587,7 @@ function saberPlan(e){
 }
 function saberStrike(e,p){
   p.hit=true;const t=p.target;
-  if(t&&t.alive&&targetable(t))damageEnemy(t,e.damage*p.mult,true,{owner:e.owner,charge:.3,hit:{from:p.a,to:p.b,radius:6}});
+  if(targetable(t))damageEnemy(t,e.damage*p.mult,true,{owner:e.owner,charge:.3,hit:{from:p.a,to:p.b,radius:6}});
   e.cuts.push({a:p.a,b:p.b,age:0,life:SABER_CUT_LIFE,w:p.final?10:6});
   burst(p.P.x,p.P.y,'#ffffff',10,230);ring(p.P.x,p.P.y,e.color,(t?t.r:30)+24,.3);tone(p.final?220:440,.1,'sawtooth',.03,0,120);
   // 斬りつけの方向へ、貫通する衝撃波
@@ -658,7 +658,7 @@ function updateSatelliteCannon(e,dt){
     e.rx+=(e.carrier.x-e.rx)*Math.min(1,dt*6);e.ry+=(e.carrier.y-e.ry)*Math.min(1,dt*6);
     if(ex2Moving())return true;
     let cx=e.carrier.x,cy=e.carrier.y,best=null,bd=Infinity;
-    for(const en of livingTargets()){const d=Math.hypot(en.x-cx,en.y-cy);if(d<bd){bd=d;best=en;}}
+    for(const en of aimTargets()){const d=Math.hypot(en.x-cx,en.y-cy);if(d<bd){bd=d;best=en;}}
     if(best&&bd>SAT_RADIUS*.5&&bd<=SAT_RADIUS+70){const k=Math.min(40,bd-SAT_RADIUS*.5)/bd;cx+=(best.x-cx)*k;cy+=(best.y-cy)*k;} // 惜しい位置は最寄りの敵へ最大40px補正
     e.cx=cx;e.cy=cy;e.phase='aim';e.t=0;tone(220,SAT_AIM,'sawtooth',.03,0,880);
     return true;
@@ -1266,7 +1266,7 @@ const SPINNING_BLADE={min:9,max:13,interval:.32,rush:.08,speed:1150,r:26,wraps:4
 const v19Living=()=>state.enemies.filter(en=>targetable(en));
 // 手番キャラ（またはランチャーで発射中のキャラ）が動いているか
 const v19Moving=c=>!!c&&(c.launching||(state.phase==='moving'&&!state.unitStopped&&c===state.units[state.activeUnit]));
-function v19Nearest(p,pool=v19Living()){let best=null,bd=Infinity;for(const en of pool){const d=enemyGap(en,p,p);if(d<bd){bd=d;best=en;}}return best;}
+function v19Nearest(p,pool=aimTargets()){let best=null,bd=Infinity;for(const en of pool){const d=enemyGap(en,p,p);if(d<bd){bd=d;best=en;}}return best;}
 function v19Angle(carrier){const d=Math.hypot(carrier.vx,carrier.vy)>.01?carrier:state.shotDirection||{vx:0,vy:-1};return Math.atan2(d.vy,d.vx);}
 const v19Outside=(p,m=0)=>p.x<FIELD.left-m||p.x>FIELD.right+m||p.y<FIELD.top-m||p.y>FIELD.bottom+m;
 // 貫通弾の判定：from→to の線分（半径 r）。同じ弾は同じ敵に1回だけ（rec にヒット済みの敵を記録）。後から弱点に重なったら弱点ぶんを一度だけ追加。
@@ -1280,7 +1280,7 @@ function v19PierceHit(e,rec,from,to,r,mult=1,charge=.35){
 }
 // ウォールブーストボムの対象：ボス（複数ならHPが最も高いボス）、いなければ現在HPが最も高い敵
 function wallBombTarget(){
-  const pool=v19Living(),bosses=pool.filter(en=>en.boss),list=bosses.length?bosses:pool;
+  const pool=aimTargets(),bosses=pool.filter(en=>en.boss),list=bosses.length?bosses:pool;
   let best=null;for(const en of list)if(!best||en.hp>best.hp)best=en;return best;
 }
 
@@ -1402,7 +1402,7 @@ function updateWallBoostBomb(e,dt){
   const C=WALL_BOOST_BOMB;e.pulse=Math.max(0,e.pulse-dt*3);
   if(e.done){e.fade+=dt;return e.fade<C.fade;}
   const t=e.target;
-  if(!t.alive){wallBombExplode(e,{x:t.x,y:t.y});return true;} // 対象が爆発前に倒れた：その位置で爆発
+  if(!standing(t)){wallBombExplode(e,{x:t.x,y:t.y});return true;} // 対象が爆発前に倒れた：その位置で爆発
   if(e.phase==='fly'){
     e.t+=dt;const k=Math.min(1,e.t/C.flight),q=1-(1-k)**2,end=wallBombAnchor(e);
     e.bx=e.from.x+(end.x-e.from.x)*q;e.by=e.from.y+(end.y-e.from.y)*q-Math.sin(k*Math.PI)*55;
@@ -1893,7 +1893,7 @@ function rampageMissileAngles(owner,count){
 }
 // バーニングメテオの対象：ボス・中ボス（複数ならHPが最も高い）、いなければHPが最も高い敵
 function burningMeteorTarget(){
-  const pool=v19Living(),bosses=pool.filter(en=>en.boss||en.midBoss),list=bosses.length?bosses:pool;
+  const pool=aimTargets(),bosses=pool.filter(en=>en.boss||en.midBoss),list=bosses.length?bosses:pool;
   let best=null;for(const en of list)if(!best||en.hp>best.hp)best=en;return best;
 }
 // 壁の線分（火炎瓶）
@@ -1984,7 +1984,7 @@ function updateFlameThrower(e,dt){
 function updateBurningMeteor(e,dt){
   const C=BURNING_METEOR;e.t+=dt;e.spin+=dt*3;
   if(e.phase==='fall'){
-    if(e.target?.alive&&targetable(e.target)){e.tx=e.target.x;e.ty=e.target.y;}
+    if(targetable(e.target)){e.tx=e.target.x;e.ty=e.target.y;}
     if(e.t<C.fall)return true;
     // 着弾と同時に大爆発
     const p={x:e.tx,y:e.ty};v25Blast(e,p,C.blastR,C.blastMult,.8);
@@ -2355,7 +2355,7 @@ const GROW_MOON={speed:380,r0:34,r1:240,grow:5,maxMult:32,hitGap:.5,life:5,trail
 const V26D_KINDS=['bombThrow','allLaser','growMoon'];
 NEW_COMBOS.push(...V26D_KINDS);
 function growMoonTarget(owner){
-  const pool=v19Living(),bosses=pool.filter(en=>en.boss||en.midBoss);
+  const pool=aimTargets(),bosses=pool.filter(en=>en.boss||en.midBoss);
   return v19Nearest(owner,bosses.length?bosses:pool);
 }
 const v26dSpawnPrevious=spawnNewFriendship;
@@ -2370,7 +2370,7 @@ spawnNewFriendship=function(owner,f,carrier,damage){
   if(f.kind==='bombThrow'){
     Object.assign(e,{wait:0,thrown:0,max:f.count??BOMB_THROW.max});
   }else if(f.kind==='allLaser'){
-    const targets=v19Living();
+    const targets=aimTargets();
     if(!targets.length){showFriendshipActivation(owner.x,owner.y,e.color,FRIENDSHIP_KINDS.allLaser.label);return true;}
     e.beams=targets.map(t=>{const a=Math.atan2(t.y-owner.y,t.x-owner.x);return {to:rayEnd(owner.x,owner.y,Math.cos(a),Math.sin(a))};});
     Object.assign(e,{fired:0,wait:ALL_LASER.wait,flash:0});
@@ -2551,7 +2551,7 @@ function raijinSparkBlast(e,x,y,radius){
   for(const en of v19Living()){
     const gap=enemyGap(en,{x,y},{x,y});if(gap>radius)continue;
     const hits=Math.max(1,Math.min(RAIJIN_DRUM.maxHits,Math.ceil((1-gap/radius)*RAIJIN_DRUM.maxHits)));
-    for(let h=0;h<hits&&en.alive;h++)damageEnemy(en,e.damage*(1+RAIJIN_DRUM.powerStep*e.resonance),true,{owner:e.owner,charge:.3,hit:{x,y,radius}});
+    for(let h=0;h<hits&&standing(en);h++)damageEnemy(en,e.damage*(1+RAIJIN_DRUM.powerStep*e.resonance),true,{owner:e.owner,charge:.3,hit:{x,y,radius}});
   }
   for(const ally of state.units)if(ally!==e.owner&&!e.induced.has(ally.id)&&Math.hypot(ally.x-x,ally.y-y)<=radius+ally.r){e.induced.add(ally.id);friendshipBlast(ally);}
   e.blasts.push({x,y,r:radius,age:0,seed:Math.random()*TAU});
@@ -2603,11 +2603,11 @@ updateNewFriendship=function(e,dt){
     for(const en of v19Living()){
       const gap=enemyGap(en,m,m);if(gap>C.radius)continue;
       const hits=Math.max(1,Math.min(C.maxHits,Math.ceil((1-gap/C.radius)*C.maxHits)));
-      for(let h=0;h<hits&&en.alive;h++)damageEnemy(en,e.damage,true,{owner:e.owner,charge:.3,hit:{x:m.x,y:m.y,radius:C.radius}});
+      for(let h=0;h<hits&&standing(en);h++)damageEnemy(en,e.damage,true,{owner:e.owner,charge:.3,hit:{x:m.x,y:m.y,radius:C.radius}});
     }
     const targets=friendshipVisualTargets(m);if(targets.length)spawnHoming('ally',m,targets,{count:C.homing,damage:e.damage*C.homingMult,color:e.color});
     const v=Math.hypot(m.vx,m.vy),d=v>.01?{vx:m.vx/v,vy:m.vy/v}:(()=>{const s=state.shotDirection||{vx:0,vy:-1},l=Math.hypot(s.vx,s.vy)||1;return {vx:s.vx/l,vy:s.vy/l};})();
-    const speed=v*2+C.add*C.unit;m.vx=d.vx*speed;m.vy=d.vy*speed;
+    const speed=v*2+C.add*C.unit;m.vx=d.vx*speed;m.vy=d.vy*speed;hitStop();
     ring(m.x,m.y,e.color,C.radius,.5);burst(m.x,m.y,e.color,18,260);floatingText(m.x,m.y-52,'WINDMILL BOOST',e.color,15);
     state.shake=Math.max(state.shake,4);tone(260,.25,'sawtooth',.03,0,1200);
     return true;

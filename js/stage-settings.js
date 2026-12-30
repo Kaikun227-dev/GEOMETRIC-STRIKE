@@ -22,7 +22,8 @@ const STAGE_DIFFICULTIES={
  '1':2,'2':2,'3':3,'4':4,'5':3,'6':3,'7':3,'8':3,'9':3,'10':3,
  '11':3,'12':4,'13':4,'14':4,'15':5,'16':5,'17':3,'18':4,'19':4,'20':4,
  '21':4,'22':4,'23':4,'24':4,'25':4,'26':5,'27':6,'28':4,'29':4,'30':4,
- '31':4,'32':4,'33':4,'34':5,'35':6,'36':4,'37':4,'38':5,'39':5,'40':5
+ '31':4,'32':4,'33':4,'34':5,'35':6,'36':4,'37':4,'38':5,'39':5,'40':5,
+ '41':5,'42':5,'43':5,'44':5,'45':6,'46':4,'47':5,'48':6,'49':6,'50':5
 };
 
 // ===== 固定の背景（12/22）=====
@@ -33,6 +34,9 @@ const STAGE_DIFFICULTIES={
 //   requiem 鎮魂場／nocturne 夜想空間／garden 庭園／nightTown 夜の繁華街／sea 海中／lab ラボ／shiningCity 輝く街／abyss 禁忌の深淵
 //   tombDepths 星墓の深層／graffiti ラクガキストリート／mirror 鏡面／volcano 火山／disco ディスコ／mine 鉱山／mansion 廃墟の御屋敷
 //   casino カジノ／darkCastle 闇の城／temple 寺院／tatami 畳屋敷／graveyard 墓地／crimson 紅の電脳／paddy 田んぼとあぜ道／hospital 夜の廃病院
+//   treasure 財宝の隠し場所／collapse 崩壊する宇宙／lilyGarden 百合園／cutting 裁断所／feast 食の祭壇
+//   prison 監獄／invaded 侵食された街
+//   nursery 子供部屋／origami 折り紙広場／cave 崩れた洞穴／needles 針止め場／deepPrison 深層牢獄
 //   white シンプルホワイト／black シンプルブラック／random ランダム
 const STAGE_FIXED_BACKGROUNDS={
  // ノーマル
@@ -42,7 +46,8 @@ const STAGE_FIXED_BACKGROUNDS={
  'S-1':'kinki','S-2':'church','S-3':'requiem','S-4':'nightTown','S-5':'abyss','S-6':'darkCastle','S-???':'hell',
  // ディープ（id は層番号）
  '14':'sky','20':'garden','21':'crimson','22':'sea','26':'starTomb','27':'glacier','28':'shiningCity','29':'wafu','30':'nebula',
- '32':'cyber','33':'paddy','34':'graffiti','35':'mecha','37':'temple','38':'ruins','39':'tatami','40':'hospital'
+ '31':'cutting','32':'cyber','33':'paddy','34':'graffiti','35':'mecha','36':'feast','37':'temple','38':'ruins','39':'tatami','40':'hospital',
+ '41':'treasure','42':'invaded','43':'prison','44':'collapse','45':'lilyGarden','46':'nursery','47':'origami','48':'cave','49':'needles','50':'deepPrison'
 };
 
 // ===== ボス・中ボスの画像差し替え =====
@@ -71,7 +76,10 @@ const STAGE_ENEMY_IMAGES={
 '31':['divi1','divi2'],'32':['dau1','dau2'],'33':['erimi1','erimi2'],
 '34':['ignore1','ignore2'],'35':['unfear1','unfear2'],'36':['avini1','avini2'],
 '37':['sama1','sama2'],'38':['kaushi1','kaushi2'],'39':['kusya1','kusya2'],
-'40':['mura1','mura2']
+'40':['mura1','mura2'],'41':['karu1','karu2'],'42':['havi1','havi2'],
+'43':['pure1','pure2'],'44':['dhiku1','dhiku2'],'45':['peji1','peji2'],
+'46':['mama1','mama2'],'47':['hanare1','hanare2'],'48':['kaka1','kaka2'],
+'49':['yubi1','yubi2'],'50':['dokeso1','dokeso2']
 
 };
 // ステージ区分（category）ごとの画像フォルダ。category なし＝ノーマル。

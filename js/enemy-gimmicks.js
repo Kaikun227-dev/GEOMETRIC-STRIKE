@@ -1,9 +1,16 @@
 'use strict';
 // 敵ギミックのデータ処理。targets は敵の key 配列、all、nonRestriction、nonSkull（ドクロ持ち以外）、または {group}。
-// 友情・爆風などの攻撃対象：生存していて、透明でなく、剣持ち敵（ダメージ無効）でもない敵。
-const targetable=e=>!!(e&&e.alive&&!e.transparent&&!e.sword);
+// 撃破後の残り（12/28 ユーザー指定）：ダメージでHPが0になった雑魚・中ボスは、LINGER 秒だけ盤面に残る（enemy.linger＝残り秒数。battle.js の damageEnemy で始まる）。
+// 撃破の効果（ドクロ・クロスドクロ・撤退・得点など）はHPが0になった瞬間に1回だけ。alive はその時点で false になり、残っている間は体の当たり判定とダメージだけが続く。
+const LINGER=1;
+const standing=e=>!!e&&(e.alive||e.linger>0);
+// 友情・爆風などが当たる敵：盤面に立っていて（撃破後の残りも含む）、透明でなく、剣持ち敵（ダメージ無効）でもない敵。
+const targetable=e=>standing(e)&&!e.transparent&&!e.sword;
+// 友情などが狙う敵：生きている敵を優先し、いなければ撃破後の残りを狙う。
+function aimTargets(){const pool=state.enemies.filter(targetable),living=pool.filter(e=>e.alive);return living.length?living:pool;}
 function createEnemyRuntime(enemy,index,wave){
-  const attacks=(enemy.attacks||[]).map((a,j)=>({...a,...(a.kind==='move'?{route:[{x:enemy.x,y:enemy.y},...(a.path||[a.to])],index:0,dir:1}:{}),remaining:a.countdown??(enemy.countdown||2)+j,interval:a.interval??(enemy.boss?3+j:2+index%2)}));
+  if(enemy.sword||enemy.restriction)enemy={...enemy,shape:'circle',sides:0}; // 剣持ち敵・制限敵（反射制限／貫通制限）の見た目は常に円（12/26 ユーザー指定）
+  const attacks=(enemy.attacks||[]).map((a,j)=>({...a,...(a.kind==='move'||a.kind==='march'&&a.to?{route:[{x:enemy.x,y:enemy.y},...(a.path||[a.to])],index:0,dir:1}:{}),remaining:a.countdown??(enemy.countdown||2)+j,interval:a.interval??(enemy.boss?3+j:2+index%2)}));
   const openingTransparent=!!enemy.startTransparent;
   return {...enemy,id:`w${wave}e${index}`,key:enemy.key||`enemy-${index}`,maxHp:enemy.hp,alive:true,transparent:openingTransparent,initialTransparent:openingTransparent,stealthManaged:!!enemy.stealthManaged||openingTransparent,layers:enemy.layerGuard||0,flash:0,hitAt:-100,rotation:index*.2,weakStep:0,weakHitStep:0,
     ...(enemy.weakPoint?.angles?.length>1?{weakAngles:[...enemy.weakPoint.angles]}:{}),weakPoint:initialWeakPoint(enemy),attacks,countdown:attacks.length?Math.min(...attacks.map(a=>a.remaining)):0};
@@ -49,12 +56,13 @@ function allowSpawnExit(enemy){
 function reviveEnemies(targets,hpRatio=1,restoreRetreat=true,limit=Infinity){
   let revived=0;
   for(const e of selectEffectTargets(targets)){
-    if(e.alive||e.cannotRevive||revived>=limit)continue;revived++;e.alive=true;e.layers=e.layerGuard||0;e.poisonTurns=0;e.burnTurns=0;if(!restoreRetreat)e.retreatWhenAlone=false;e.hp=Math.max(1,Math.round(e.maxHp*clamp(hpRatio,.01,1)));e.flash=.3;e.hitAt=-100;
+    if(e.alive||e.cannotRevive||revived>=limit)continue;revived++;e.alive=true;e.linger=0;e.layers=e.layerGuard||0;e.poisonTurns=0;e.burnTurns=0;if(!restoreRetreat)e.retreatWhenAlone=false;e.hp=Math.max(1,Math.round(e.maxHp*clamp(hpRatio,.01,1)));e.flash=.3;e.hitAt=-100;
     e.transparent=!!(e.initialTransparent??e.startTransparent);e.stealthManaged=!!e.stealthManaged||e.transparent||!!state.waves[state.wave].gimmicks?.transPanels?.length;
     for(const a of e.attacks)a.remaining=a.countdown??a.interval;e.countdown=e.attacks.length?Math.min(...e.attacks.map(a=>a.remaining)):0;
     allowSpawnExit(e);ring(e.x,e.y,'#68b9a3',e.r+38,.7);floatingText(e.x,e.y-e.r-25,'REVIVE','#449881',13);
   }
 }
+function clearAttackUp(e){e.attackUp=1;delete e.attackExpiresAt;}
 function applyEnemyEffect(effect,source){
   if(!effect)return;
   if(effect.type==='toggleWeak'){
@@ -107,7 +115,7 @@ function applyEnemyEffect(effect,source){
   // ホーミング：この敵の位置からホーミングを count 発（第32層の濃紫のドクロ）。1発の威力は通常の敵の攻撃と同じ計算
   if(effect.type==='homing'){
     ring(source.x,source.y,'#e88478',110,.5);floatingText(source.x,source.y-source.r-34,'HOMING ×'+(effect.count??12),'#c65e55',14);
-    spawnHoming('enemy',source,state.units,{count:effect.count??12,damage:(370+state.wave*70)*(effect.mult??.16)*burnDamageMultiplier(source),color:'#e88478',speed:380});return;
+    spawnHoming('enemy',source,state.units,{count:effect.count??12,damage:(370+state.wave*70)*(effect.mult??.16)*enemyDamageMultiplier(source),color:'#e88478',speed:380});return;
   }
   if(effect.type==='photons'){scatterPickups('photon',effect.count??6);return;}
   if(effect.type==='summon'){
@@ -130,12 +138,20 @@ function applyEnemyEffect(effect,source){
       e.defUp=1;e.defDown=Math.max(down,effect.multiplier??2);
       // thisTurn：そのターンの間だけ（第26層のバルーンのドクロ。次の手番の開始時に解除）
       e.defenseMultiplier=e.defDown;if(effect.durationTurns||effect.thisTurn)e.defenseExpiresAt=Math.max(e.defenseExpiresAt||0,state.turn+(effect.thisTurn?0:effect.durationTurns)+1);
-      if(e.alive){ring(e.x,e.y,'#9265b3',e.r+28,.6);floatingText(e.x,e.y-e.r-32,'DEF DOWN ×'+(effect.multiplier??2),'#8863ad',13);}
+      if(e.alive){ring(e.x,e.y,'#2468d8',e.r+28,.6);floatingText(e.x,e.y-e.r-32,'DEF DOWN ×'+(effect.multiplier??2),'#2468d8',13);}
     }else if(effect.type==='defenseUp'){
       // 防御アップも同様：かかっている防御ダウンを外し、そのままアップへ切り替える。
       e.defDown=1;e.defUp=Math.max(e.defUp||1,effect.multiplier??2);delete e.defenseExpiresAt;
       e.defenseMultiplier=1/e.defUp;
       if(e.alive){ring(e.x,e.y,'#4f5e75',e.r+28,.6);floatingText(e.x,e.y-e.r-32,'DEF UP ×'+e.defUp,'#4a5a72',13);}
+    }else if(effect.type==='attackUp'){
+      // 敵の攻撃力アップ（第49層の紫のドクロ）：敵の攻撃のダメージが multiplier 倍。1ターン継続＝そのターンの敵の攻撃まで（次の手番の開始時に解除）。重ならない。表示は敵の左側
+      if(!e.alive)continue;
+      e.attackUp=Math.max(e.attackUp||1,effect.multiplier??2);e.attackExpiresAt=state.turn+(effect.durationTurns||1);
+      ring(e.x,e.y,'#c8322b',e.r+28,.6);floatingText(e.x,e.y-e.r-32,'ATK UP ×'+e.attackUp,'#c8322b',13);
+    }else if(effect.type==='clearAttackUp'){
+      if(!(e.attackUp>1))continue;
+      clearAttackUp(e);if(e.alive){ring(e.x,e.y,'#d9b21c',e.r+28,.6);floatingText(e.x,e.y-e.r-32,'ATK UP 解除','#a8860c',13);}
     }else if(effect.type==='grantWeak'){
       if(state.waves[state.wave].noWeakPoints??state.stage.noWeakPoints)continue;
       // 弱点が複数（angles が2つ以上）の時は同時に出さず、ターンごとに交互に出す（v22。controls.js の WEAK SHIFT と同じ weakAngles を使う）
@@ -198,11 +214,13 @@ function resolveEnemyDefeat(enemy){
     for(const effect of group.effects||[])applyEnemyEffect(effect,enemy);
   }
 }
-// 剣持ち敵：直接触れた手番キャラの攻撃力（友情コンボ含む）がそのターンだけ上がる。複数の剣持ち敵に触れても上がるのは1ターンに1回まで。
+// 剣持ち敵：直接触れたキャラ本人の攻撃力（直殴りのみ。友情コンボには乗らない）がそのターンだけ上がる。他の味方には付かない。複数の剣持ち敵に触れても上がるのは1キャラにつき1ターンに1回まで（12/30 ユーザー指定）。
 // 剣持ち敵はダメージを受けてもHPが1残り、他の敵が全滅すると撤退する（retreatWhenAlone）。
+const swordEnemyMultiplier=owner=>owner?.swordBoost||1; // 直殴りの倍率（battle.js の damageEnemy）
+function resetSwordBoost(){for(const u of state.units)u.swordBoost=1;}
 function touchSwordEnemy(unit,enemy){
-  if(!enemy?.sword||(state.swordBoost||1)>1)return;
-  state.swordBoost=enemy.sword;state.swordToucher=unit.id;
+  if(!enemy?.sword||swordEnemyMultiplier(unit)>1)return;
+  unit.swordBoost=enemy.sword;
   floatingText(unit.x,unit.y-54,'SWORD ×'+enemy.sword,'#c47d12',18);floatingText(enemy.x,enemy.y-enemy.r-26,'ATK UP','#c47d12',13);
   ring(enemy.x,enemy.y,'#f0b23a',enemy.r+60,.6);ring(unit.x,unit.y,'#f4b73c',70,.5);burst(unit.x,unit.y,'#f4b73c',16,220);tone(760,.12,'sawtooth',.02,0,1200);
 }
@@ -251,14 +269,16 @@ function resolveRetreats(){
   }
   finally{state.resolvingRetreats=false;}
 }
-// 敵移動：route（出発点＋移動先）を行ったり来たりする。次の位置は peekMove で確認できる（描画用）。
+// 敵移動・進撃移動：route（出発点＋移動先）を行ったり来たりする。次の位置は peekMove で確認できる（描画用）。
 function peekMove(enemy){
-  const a=enemy.attacks?.find(q=>q.kind==='move');if(!a)return null;
+  const a=enemy.attacks?.find(q=>q.route);return a?nextRoutePoint(a):null;
+}
+function nextRoutePoint(a){
   let dir=a.dir,next=a.index+dir;if(next>=a.route.length||next<0){dir*=-1;next=a.index+dir;}
   return {attack:a,index:next,dir,pos:a.route[next]};
 }
 function moveEnemy(enemy,attack){
-  const m=peekMove(enemy);if(!m||m.attack!==attack)return;
+  const m=nextRoutePoint(attack);
   attack.index=m.index;attack.dir=m.dir;
   ring(enemy.x,enemy.y,'#9aa3ad',enemy.r+20,.5);
   enemy.trail={x:enemy.x,y:enemy.y,age:0};
@@ -266,8 +286,8 @@ function moveEnemy(enemy,attack){
   ring(enemy.x,enemy.y,'#7f8a97',enemy.r+30,.6);
 }
 function stageGimmickNamesRaw(stage){
-  const names=new Set(),map={powerUpWalls:'パワーアップウォール',throughWalls:'スルーウォール',damageLines:'ダメージライン',mines:'地雷',photons:'エナジーフォトン',gravity:'重力バリア',blocks:'ブロック',walls:'ダメージウォール',warps:'ワープ',boosts:'加速パネル',winds:'ウィンド',powerAreas:'パワーエリア',hearts:'ハートパネル',slowWalls:'減速壁',slowFloors:'減速床',swords:'剣パネル',powerSwitches:'パワースイッチ',typePanels:'撃種変化パネル',transPanels:'透明パネル',containers:'フォトンコンテナ',barriers:'結界',typeBoosts:'撃種加速パネル',launchers:'ランチャーパネル',poisonFog:'ウィンド',sparkWalls:'スパークウォール',sparkContainers:'スパークコンテナ',vectorWalls:'ベクトルウォール',vanishBoxes:'バニッシュボックス'}; // poisonFog（敵の攻撃・毒霧）はギミック上ウィンド扱い
-  const addEffect=e=>{if(e.type==='transparent')names.add('透明化');if(e.type==='heartPanel')names.add('ハートパネル');if(e.type==='revive')names.add('蘇生');if(e.type==='photons')names.add('エナジーフォトン');if(e.type==='defenseDown')names.add('防御ダウン（'+(e.multiplier??2)+'倍）');if(e.type==='defenseUp')names.add('防御アップ（'+(e.multiplier??2)+'倍）');if(e.type==='grantWeak'){names.add('弱点付与');if(e.internal)names.add('内部弱点');}if(e.type==='moveWeak')names.add('弱点移動');};
+  const names=new Set(),map={powerUpWalls:'パワーアップウォール',throughWalls:'スルーウォール',damageLines:'ダメージライン',mines:'地雷',photons:'エナジーフォトン',gravity:'重力バリア',blocks:'ブロック',walls:'ダメージウォール',warps:'ワープ',boosts:'加速パネル',winds:'ウィンド',powerAreas:'パワーエリア',hearts:'ハートパネル',slowWalls:'減速壁',slowFloors:'減速床',swords:'剣パネル',powerSwitches:'パワースイッチ',typePanels:'撃種変化パネル',transPanels:'透明パネル',containers:'フォトンコンテナ',barriers:'結界',typeBoosts:'撃種加速パネル',launchers:'ランチャーパネル',poisonFog:'ウィンド',sparkWalls:'スパークウォール',sparkContainers:'スパークコンテナ',vectorWalls:'ベクトルウォール',vanishBoxes:'バニッシュボックス',powerDownWalls:'減攻壁'}; // poisonFog（敵の攻撃・毒霧）はギミック上ウィンド扱い
+  const addEffect=e=>{if(e.type==='transparent')names.add('透明化');if(e.type==='heartPanel')names.add('ハートパネル');if(e.type==='revive')names.add('蘇生');if(e.type==='photons')names.add('エナジーフォトン');if(e.type==='defenseDown')names.add('防御ダウン（'+(e.multiplier??2)+'倍）');if(e.type==='defenseUp')names.add('防御アップ（'+(e.multiplier??2)+'倍）');if(e.type==='attackUp')names.add('敵の攻撃力アップ（'+(e.multiplier??2)+'倍）');if(e.type==='grantWeak'){names.add('弱点付与');if(e.internal)names.add('内部弱点');}if(e.type==='moveWeak')names.add('弱点移動');};
   for(const wave of stage.waves){
     if(stage.underwater)names.add('水中');
     if(wave.allyTouchMultiplier??stage.allyTouchMultiplier)names.add('味方に触れると攻撃力アップ（'+(wave.allyTouchMultiplier??stage.allyTouchMultiplier)+'）');
@@ -290,6 +310,7 @@ function stageGimmickNamesRaw(stage){
     if(wave.gimmicks?.cannonContainers?.length)names.add('キャノンコンテナ（'+(wave.cannonMultiplier??stage.cannonMultiplier??2)+'倍）');
     if(wave.gimmicks?.visionBases?.length)names.add('ビジョンベース（'+(wave.visionMultiplier??stage.visionMultiplier??1)+'倍）'); // ビジョンベース（第17層・青文字）
     if(wave.gimmicks?.laserBases?.length)names.add('一斉発射式レーザーベース（'+(wave.laserBaseMultiplier??stage.laserBaseMultiplier??1)+'倍）'); // 一斉発射式レーザーベース（S-6・青文字）
+    if(wave.gimmicks?.wallCountContainers?.length)names.add('ウォールカウントコンテナ（'+(wave.wallCountMultiplier??stage.wallCountMultiplier??WALL_COUNT_DEFAULT_MULTIPLIER)+'倍）'); // ウォールカウントコンテナ（第43層・青文字）
     if(wave.weakRoutes?.length)names.add('弱点移動');
     const direct=wave.directMultiplier??stage.directMultiplier??1;
     if(direct!==1)names.add('直殴り倍率アップ（'+direct+'倍）');
@@ -297,7 +318,7 @@ function stageGimmickNamesRaw(stage){
     if(weak!==3)names.add('弱点倍率アップ（'+weak+'倍）');if(photon!==2)names.add('フォトン倍率アップ（'+photon+'倍）');
     for(const e of [...wave.enemies,...(wave.reserves||[])]){
       if(e.retreatWhenAlone)names.add('撤退');if(e.counterEffects?.length||e.timedCounterEffects?.length){names.add('反撃モード');(e.counterEffects||e.timedCounterEffects).forEach(addEffect);}
-      if(e.convergenceWeak)names.add('収束弱点');if(e.gravity)names.add('重力バリア');if(e.startTransparent)names.add('透明化');if(e.sword)names.add('剣持ち敵（'+e.sword+'倍）');if(e.hpShare?.length)names.add('HP共有');if(e.midBoss)names.add('中ボス');if(e.attacks?.some(a=>a.kind==='move'))names.add('敵移動');if(e.restriction)names.add(e.restriction==='reflect'?'反射制限':'貫通制限');if(e.layerGuard)names.add('レイヤーガード');
+      if(e.convergenceWeak)names.add('収束弱点');if(e.gravity)names.add('重力バリア');if(e.startTransparent)names.add('透明化');if(e.sword)names.add('剣持ち敵（'+e.sword+'倍）');if(e.hpShare?.length)names.add('HP共有');if(e.midBoss)names.add('中ボス');if(e.attacks?.some(a=>a.kind==='move'))names.add('敵移動');if(e.restriction)names.add(e.restriction==='reflect'?'反射制限':'貫通制限');if(e.layerGuard)names.add('レイヤーガード');if(e.directionAttack)names.add('ディレクションアタック'); // ディレクションアタック（第45層・青文字）
       if(!e.boss&&e.weakPoint&&!e.weakPoint.internal)names.add('雑魚敵に弱点');if(e.internalWeak||e.weakPoint?.internal)names.add('内部弱点');if(e.noWeak)names.add('一部のボスは弱点なし');if(e.weakMoveOnHit)names.add('弱点移動');
       if(e.skullEffects?.length){names.add('ドクロ');e.skullEffects.forEach(addEffect);}
       if(e.weakMultiplier&&e.weakMultiplier!==3)names.add('弱点倍率アップ（'+e.weakMultiplier+'倍）');
@@ -311,14 +332,14 @@ function stageGimmickNamesRaw(stage){
 }
 // ステージ選択画面のギミック表示：赤（危険）→青（強化）→灰色（その他）の順に並べ、色分けする。
 // 防御アップは v16 から青文字（GIMMICK_TONE_BLUE）
-const GIMMICK_TONE_RED=['ダメージウォール','重力バリア','地雷','ウィンド','減速壁','ダメージライン','フレアピラー','減速床','反射制限','貫通制限'];
-const GIMMICK_DEFAULT_RED_ORDER=['ダメージウォール','重力バリア','ワープ','地雷','ウィンド','ブロック','減速壁','ダメージライン','フレアピラー','減速床','反射制限','貫通制限'];
+const GIMMICK_TONE_RED=['ダメージウォール','重力バリア','地雷','ウィンド','減速壁','ダメージライン','フレアピラー','減速床','減攻壁','反射制限','貫通制限'];
+const GIMMICK_DEFAULT_RED_ORDER=['ダメージウォール','重力バリア','ワープ','地雷','ウィンド','ブロック','減速壁','ダメージライン','フレアピラー','減速床','減攻壁','反射制限','貫通制限'];
 const GIMMICK_TONE_GREEN=['直殴り倍率アップ','弱点倍率アップ','フォトン倍率アップ','防御ダウン'];
-const GIMMICK_TONE_BLUE=['リング','バニッシュボックス','パワーバトン','パワーエリアショット','ハート無し','レイヤーガード','一斉発射式レーザーベース','カウントブーストウォール','パワーチェンジウォール','ビジョンベース','スパークウォール','スパークコンテナ','防御アップ','撃種加速パネル','透明パネル','フォトンコンテナ','剣持ち敵','エナジーフォトン','パワーエリア','パワースイッチ','剣パネル','結界','HP共有','レーザージェネレーター','キューブ状態','触れた味方の数に応じて攻撃力アップ','スピードが下がるにつれて攻撃力アップ','味方に触れると撃種が変化'];
+const GIMMICK_TONE_BLUE=['ディレクションアタック','ウォールカウントコンテナ','リング','バニッシュボックス','パワーバトン','パワーエリアショット','ハート無し','レイヤーガード','一斉発射式レーザーベース','カウントブーストウォール','パワーチェンジウォール','ビジョンベース','スパークウォール','スパークコンテナ','防御アップ','撃種加速パネル','透明パネル','フォトンコンテナ','剣持ち敵','エナジーフォトン','パワーエリア','パワースイッチ','剣パネル','結界','HP共有','レーザージェネレーター','キューブ状態','触れた味方の数に応じて攻撃力アップ','スピードが下がるにつれて攻撃力アップ','味方に触れると撃種が変化'];
 // ディープ第7層のブロックは v19 調整（ユーザー指定）で青文字に。
-const GIMMICK_RED_BLOCK_STAGES=['3-5','6-2','8-5','10-1','10-6','6-EX','11','13','20','24','26','31']; // '11'・'13'・'20'・'24'・'26'・'31'＝ディープ第11・13・20・24・26・31層
-// ワープは原則として赤（危険）。対策が不要な 3-2・8-2 だけ青（強化）で表示する。
-const GIMMICK_BLUE_WARP_STAGES=['3-2','8-2','10-EX'];
+const GIMMICK_RED_BLOCK_STAGES=['3-5','6-2','8-5','10-1','10-6','6-EX','11','13','20','24','26','31','41','45','49']; // '11'・'13'・'20'・'24'・'26'・'31'・'41'・'45'・'49'＝ディープ第11・13・20・24・26・31・41・45・49層
+// ワープは原則として赤（危険）。対策が不要な 3-2・8-2 などと、ユーザー指定の第41層だけ青（強化）で表示する。
+const GIMMICK_BLUE_WARP_STAGES=['3-2','8-2','10-EX','41'];
 function gimmickTone(name,stage){
   if(stage?.id==='S-5'&&name.startsWith('フレアピラー'))return 'blue';
   if(name==='ブロック')return GIMMICK_RED_BLOCK_STAGES.includes(stage?.id)?'red':'blue';

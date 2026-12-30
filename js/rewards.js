@@ -2,8 +2,8 @@
 // ===========================================================================
 // 受け取り・コード（v46。12/18 ユーザー指定でこのファイルで管理）：編成画面の「受け取り・コード」から。
 // index.html では missions.js の直後に読み込む（報酬の表示 missionRewardText・missionClaimMessage を使うため）。
-// ・REWARD_GIFTS：アップデート・お詫びなどで配る報酬。各1回のみ。追加は {id,text,reward} を足すだけ（id は保存に使うので後から変えない）。
-// ・REWARD_CODES：コード入力。各コード1回のみ。キーがコード（大文字・半角）、reward は {stones,shards,medals}。
+// ・REWARD_GIFTS：アップデート・お詫びなどで配る報酬。各1回のみ。追加は {id,text,reward} を足すだけ。reward の書き方はコードと同じ（id は保存に使うので後から変えない）。
+// ・REWARD_CODES：コード入力。各コード1回のみ。キーがコード（大文字・半角）、reward は {stones,shards,medals,orbs:{small,medium,large,huge}}。
 //   報酬以外に何か起こすコードは run() を書く（保存の前に呼ぶ。メッセージを返すと表示に追加。保存に失敗したら chipSave を元に戻す）。
 //   stage を書いたコードは、ノイズの演出（noise の文字を出す）の後そのままそのステージの戦闘を始める（隠しステージ。12/24）。このコードだけは何度でも入力できる。
 //   入力は全角→半角・小文字→大文字にして空白を除いてから照合する。
@@ -12,13 +12,16 @@
 const REWARD_GIFTS=[
  {id:'rewardsOpen',text:'「受け取り・コード画面」開設記念',reward:{stones:10}},
  {id:'gachaRateApology',text:'ガチャの排出率の修正によるお詫び',reward:{stones:50}},
- {id:'31~40update',text:'V1.46アップデート。第31層～第40層追加しました',reward:{stones:10}}
+ {id:'31~40update',text:'V1.46アップデート。第31層～第40層追加しました',reward:{stones:10}},
+ {id:'41~50update',text:'V1.52アップデート。第41層～第50層追加しました',reward:{stones:10}},
+ {id:'growthOpen',text:'育成を実装。手始めにオーブをプレゼント',reward:{orbs:{medium:30,large:5}}}
 ];
 const REWARD_CODES={
  STRIKEGIFT:{reward:{stones:200}},
  GACHASTONE:{reward:{stones:50}},
  CHIP:{reward:{shards:500}},
  MEDAL:{reward:{medals:5}},
+ ORB:{reward:{orbs:{large:20}}},
  WELCOMETOHELL:{stage:'S-???',noise:'WELCOME TO HELL'}
 };
 {
@@ -30,15 +33,18 @@ const pendingRewardCount=()=>REWARD_GIFTS.filter(r=>!chipSave.progress.rewards.c
 // reward を付与し mark() で受け取り済みを記録して保存。戻り値：mark() が返したメッセージ（保存失敗は null）
 function grantReward(reward,mark){
  const before=structuredClone(chipSave),g=chipSave.gacha;
- g.stones+=reward.stones||0;g.shards+=reward.shards||0;g.medals+=reward.medals||0;
+ g.stones+=reward.stones||0;g.shards+=reward.shards||0;g.medals+=reward.medals||0;addOrbs(reward.orbs||{});
  const note=mark()||'';
  if(!saveChips()){Object.assign(chipSave,before);return null;}
  return note;
 }
-// ids の受け取りを全て受け取る。戻り値：{stones,shards,medals,count}（保存失敗は null）
+// ids の受け取りを全て受け取る。戻り値：{stones,shards,medals,orbs,count}（保存失敗は null）
 function claimRewardGifts(ids=REWARD_GIFTS.map(r=>r.id)){
- const claimed=chipSave.progress.rewards.claimed,list=REWARD_GIFTS.filter(r=>ids.includes(r.id)&&!claimed[r.id]),got={stones:0,shards:0,medals:0,count:list.length};
- for(const r of list)for(const k of ['stones','shards','medals'])got[k]+=r.reward[k]||0;
+ const claimed=chipSave.progress.rewards.claimed,list=REWARD_GIFTS.filter(r=>ids.includes(r.id)&&!claimed[r.id]),got={stones:0,shards:0,medals:0,orbs:{},count:list.length};
+ for(const r of list){
+  for(const k of ['stones','shards','medals'])got[k]+=r.reward[k]||0;
+  for(const [id,n] of Object.entries(r.reward.orbs||{}))got.orbs[id]=(got.orbs[id]||0)+n;
+ }
  if(!list.length)return got;
  return grantReward(got,()=>{for(const r of list)claimed[r.id]=true;})===null?null:got;
 }

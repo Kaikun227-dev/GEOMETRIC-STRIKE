@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f5f7fa">
-  <meta name="description" content="引っぱって、狙って、弾け。シンプルな図形で遊ぶ、爽快な反射アクションゲーム。">
-  <title>GEOMETRIC STRIKE — ひらめきを、弾け。</title>
+  <meta name="description" content="引っぱって弾く反射アクションゲーム。">
+  <title>GEOMETRIC STRIKE</title>
   <link rel="stylesheet" href="styles.css">
   <script src="js/core.js" defer></script>
   <script src="js/data.js" defer></script>
@@ -56,7 +56,6 @@
       <span class="brand-mark"><span></span></span>
       <span class="brand-name">GEOMETRIC<span>STRIKE<span class="brand-dot">.</span></span></span>
     </a>
-    <span class="header-caption">A LITTLE GEOMETRY. A LOT OF IMPACT.</span>
     <button class="help-button" id="help-button" type="button"><svg class="icon"><use href="#i-help"/></svg><span>遊び方</span></button>
   </header>
 
@@ -65,7 +64,6 @@
     <section class="screen title-screen" id="screen-title" data-screen="title" aria-labelledby="title-heading">
       <div class="title-copy">
         <h1 id="title-heading" class="title-logo">GEOMETRIC<br>STRIKE<span class="brand-dot">.</span></h1>
-        <p class="title-lead">引っぱって、狙って、弾く。<br>円・三角・ひし形・四角の仲間と、<br>反射と連鎖を楽しむアクションゲーム。</p>
         <div class="title-actions">
           <button class="primary-button title-button" id="title-start" type="button">スタート</button>
           <button class="outline-button" id="title-maker" type="button">ステージメーカー</button>
@@ -87,41 +85,42 @@
 
     <!-- 2. FORMATION -->
     <section class="screen" id="screen-mycharacters" aria-labelledby="mycharacters-heading" hidden>
-      <div class="screen-head"><div><p class="eyebrow">MY CHARACTERS</p><h2 id="mycharacters-heading" tabindex="-1">マイキャラ</h2><p>1-EX〜4-EXをクリアすると、それぞれ1体ずつ入手できます。</p></div><button id="mycharacters-back" class="outline-button" type="button">戻る</button></div>
+      <div class="screen-head"><div><h2 id="mycharacters-heading" tabindex="-1">マイキャラ</h2><p>1-EX〜4-EXをクリアすると、それぞれ1体ずつ入手できます。</p></div><button id="mycharacters-back" class="outline-button" type="button">戻る</button></div>
       <p>アビリティは1体につき最大5つ。同じアビリティはマイキャラ全体で1体のみ使用できます。通常版・超版、無印・Mはそれぞれ別のアビリティです。</p>
       <div id="mycharacters-tabs" class="mycharacters-tabs"></div><div id="mycharacters-editor"></div><p id="mycharacters-status" role="status"></p>
     </section>
     <section class="screen" id="screen-gacha" aria-labelledby="gacha-heading" hidden>
-      <div class="screen-head"><div><p class="eyebrow">GACHA</p><h2 id="gacha-heading" tabindex="-1">ガチャ</h2><p class="screen-sub">ストーンでガチャを引けます（1回5ストーン／10回50ストーン）。</p></div><button id="gacha-back" class="outline-button" type="button">戻る</button></div>
+      <div class="screen-head"><div><h2 id="gacha-heading" tabindex="-1">ガチャ</h2><p class="screen-sub">ストーンでガチャを引けます（1回5ストーン／10回50ストーン）。</p></div><button id="gacha-back" class="outline-button" type="button">戻る</button></div>
       <div id="gacha-wallet" class="gacha-wallet"></div>
       <div id="gacha-tabs" class="mycharacters-tabs gacha-tabs"></div><p id="gacha-status" class="gacha-status" role="status"></p><div id="gacha-body"></div>
       <dialog class="gacha-dialog" id="gacha-dialog" aria-labelledby="gacha-dialog-title"><div class="gacha-show" id="gacha-show"></div></dialog>
     </section>
     <section class="screen" id="screen-chipforge" aria-labelledby="chipforge-heading" hidden>
-      <div class="screen-head"><div><p class="eyebrow">CHIP FORGE</p><h2 id="chipforge-heading" tabindex="-1">チップ生成</h2><p class="screen-sub">ガチャやステージクリアで手に入るチップの欠片を消費して、好きなチップを生成できます（等級30／M60／L100）。</p></div><button id="chipforge-back" class="outline-button" type="button">戻る</button></div>
+      <div class="screen-head"><div><h2 id="chipforge-heading" tabindex="-1">チップ生成</h2><p class="screen-sub">ガチャやステージクリアで手に入るチップの欠片を消費して、好きなチップを生成できます（等級30／M60／L100）。</p></div><button id="chipforge-back" class="outline-button" type="button">戻る</button></div>
       <div id="chipforge-wallet" class="gacha-wallet"></div>
       <div id="chipforge-body"></div><p id="chipforge-status" class="gacha-status" role="status"></p>
     </section>
     <section class="screen" id="screen-medal" aria-labelledby="medal-heading" hidden>
-      <div class="screen-head"><div><p class="eyebrow">MEDAL EXCHANGE</p><h2 id="medal-heading" tabindex="-1">メダル交換</h2><p class="screen-sub">メダルでチップの欠片・拡張・メダル交換限定のキャラと交換できます（メダルはディープ・スペシャルのクリア時に5%でドロップ）。</p></div><button id="medal-back" class="outline-button" type="button">戻る</button></div>
+      <div class="screen-head"><div><h2 id="medal-heading" tabindex="-1">メダル交換</h2><p class="screen-sub">メダルでチップの欠片・拡張・メダル交換限定のキャラと交換できます（メダルはディープ・スペシャルのクリア時に5%でドロップ）。</p></div><button id="medal-back" class="outline-button" type="button">戻る</button></div>
       <div id="medal-wallet" class="gacha-wallet"></div>
       <p id="medal-status" class="gacha-status" role="status"></p><div id="medal-body"></div>
     </section>
     <section class="screen" id="screen-missions" aria-labelledby="missions-heading" hidden>
-      <div class="screen-head"><div><p class="eyebrow">MISSIONS</p><h2 id="missions-heading" tabindex="-1">ミッション</h2><p class="screen-sub">ミッションを達成すると報酬を受け取れます。クリア回数のミッションは、達成した回数分を貯めて受け取れます。</p></div><button id="missions-back" class="outline-button" type="button">戻る</button></div>
+      <div class="screen-head"><div><h2 id="missions-heading" tabindex="-1">ミッション</h2><p class="screen-sub">ミッションを達成すると報酬を受け取れます。クリア回数のミッションは、達成した回数分を貯めて受け取れます。</p></div><button id="missions-back" class="outline-button" type="button">戻る</button></div>
       <div id="missions-wallet" class="gacha-wallet"></div>
       <p id="missions-status" class="gacha-status" role="status"></p><div id="missions-body"></div>
     </section>
     <section class="screen" id="screen-rewards" aria-labelledby="rewards-heading" hidden>
-      <div class="screen-head"><div><p class="eyebrow">REWARDS &amp; CODES</p><h2 id="rewards-heading" tabindex="-1">受け取り・コード</h2><p class="screen-sub">アップデートなどで配布された報酬の受け取りと、コードの入力ができます。受け取りは各1回、コードも各コード1回のみ使用できます。</p></div><button id="rewards-back" class="outline-button" type="button">戻る</button></div>
+      <div class="screen-head"><div><h2 id="rewards-heading" tabindex="-1">受け取り・コード</h2><p class="screen-sub">アップデートなどで配布された報酬の受け取りと、コードの入力ができます。受け取りは各1回、コードも各コード1回のみ使用できます。</p></div><button id="rewards-back" class="outline-button" type="button">戻る</button></div>
       <div id="rewards-wallet" class="gacha-wallet"></div>
       <p id="rewards-status" class="gacha-status" role="status"></p><div id="rewards-body"></div>
     </section>
     <section class="screen formation-screen" id="screen-formation" data-screen="formation" aria-labelledby="formation-heading" hidden>
       <div class="screen-head">
-        <div><p class="eyebrow"><span class="tiny-line"></span> FORMATION</p><h2 id="formation-heading" tabindex="-1">編成</h2><span class="formation-links"><button id="formation-mycharacters" class="outline-button" type="button">マイキャラを編集</button><button id="formation-gacha" class="outline-button" type="button">ガチャ</button><button id="formation-chipforge" class="outline-button" type="button">チップ生成</button><button id="formation-medal" class="outline-button" type="button">メダル交換</button><button id="formation-missions" class="outline-button" type="button">ミッション</button><button id="formation-rewards" class="outline-button" type="button">受け取り・コード</button></span><p class="screen-sub">最大4体まで選べます。出番は左のキャラから順に回ります。編成を空にもできますが、1体以上いないと決定できません。</p></div>
-        <div class="team-total"><span>チームHP</span><strong id="formation-hp">12,000</strong></div>
+        <div><h2 id="formation-heading" tabindex="-1">編成</h2><span class="formation-links"><button id="formation-mycharacters" class="outline-button" type="button">マイキャラを編集</button><button id="formation-gacha" class="outline-button" type="button">ガチャ</button><button id="formation-chipforge" class="outline-button" type="button">チップ生成</button><button id="formation-medal" class="outline-button" type="button">メダル交換</button><button id="formation-missions" class="outline-button" type="button">ミッション</button><button id="formation-rewards" class="outline-button" type="button">受け取り・コード</button></span><p class="screen-sub">最大4体まで選べます。出番は左のキャラから順に回ります。編成を空にもできますが、1体以上いないと決定できません。</p></div>
+        <button type="button" class="team-total" id="team-growth-toggle" aria-expanded="false" aria-controls="team-growth"><span>チームHP</span><strong id="formation-hp">12,000</strong><small id="team-growth-level"></small></button>
       </div>
+      <section class="panel-block" id="team-growth" aria-label="チームHPの強化" hidden><div id="team-growth-body"></div><p id="team-growth-status" class="gacha-status" role="status"></p></section>
       <div class="formation-layout">
         <div class="formation-main">
           <section class="panel-block" aria-labelledby="slots-heading">
@@ -129,21 +128,24 @@
             <ol class="team-slots" id="team-slots"></ol>
           </section>
           <section class="panel-block" aria-labelledby="roster-heading">
-            <div class="section-label"><h3 id="roster-heading">キャラクター</h3><span class="tag">タップでステータスを確認</span></div>
+            <div class="section-label"><h3 id="roster-heading">キャラクター</h3><span class="tag">「詳細」でステータス・育成・チップ</span></div>
             <div class="roster-filters" aria-label="キャラクターを絞り込み">
               <label>撃種<select id="filter-shot"><option value="">すべて</option><option value="reflect">反射</option><option value="pierce">貫通</option></select></label>
               <label>戦型<select id="filter-style"><option value="">すべて</option><option value="balance">バランス型</option><option value="speed">スピード型</option><option value="power">パワー型</option><option value="artillery">砲撃型</option></select></label>
+              <label>入手方法<select id="filter-source"><option value="">すべて</option><option value="initial">初期から</option><option value="gacha">ガチャ</option><option value="chip">チップの欠片</option><option value="medal">メダル</option><option value="clear">クリア報酬</option></select></label>
+              <label>形態<select id="filter-form"><option value="">すべて</option><option value="normal">通常</option><option value="ultimate">アルティメット</option></select></label>
               <label>アビリティ１<select id="filter-ability"><option value="">すべて</option></select></label>
               <label>アビリティ２<select id="filter-ability2"><option value="">すべて</option></select></label>
               <label>アビリティ３<select id="filter-ability3"><option value="">すべて</option></select></label>
+              <label>アビリティ４<select id="filter-ability4"><option value="">すべて</option></select></label>
               <label>友情コンボ<select id="filter-friendship"><option value="">すべて</option></select></label>
+              <label>友情属性<select id="filter-status"><option value="">すべて</option><option value="poison">毒</option><option value="shock">感電</option><option value="burn">火炎</option></select></label>
               <div class="filter-footer"><span id="filter-count" role="status" aria-live="polite"></span><button type="button" id="filter-reset">絞り込みを解除</button></div>
-              <p class="filter-note">条件を組み合わせて絞り込み。アビリティ１〜３で選んだ条件をすべて満たすキャラを表示します。通常・超アンチは共通の条件です。友情は主・副どちらも対象です。</p>
+              <p class="filter-note">条件を組み合わせて絞り込み。アビリティ１〜４で選んだ条件をすべて満たすキャラを表示します。通常・超アンチは共通の条件です。友情コンボと友情属性は主・副どちらも対象です。友情属性は、その状態異常を敵に付与できる友情コンボを持つキャラを表示します。</p>
             </div>
             <div class="roster" id="roster"></div>
           </section>
         </div>
-        <aside class="char-detail" id="char-detail" aria-label="キャラクターのステータス" aria-live="polite"></aside>
       </div>
       <div class="screen-foot">
         <p class="formation-note" id="formation-note" role="status"></p>
@@ -151,18 +153,24 @@
       </div>
     </section>
 
+    <section class="screen" id="screen-character" aria-labelledby="character-heading" hidden>
+      <div class="screen-head"><div><h2 id="character-heading" tabindex="-1">キャラ詳細</h2></div><button class="outline-button" id="character-back" type="button">戻る</button></div>
+      <p id="character-status" class="gacha-status" role="status"></p>
+      <div class="char-detail" id="char-detail"></div>
+    </section>
+
     <section class="screen" id="screen-category" aria-labelledby="category-heading" hidden>
-      <div class="screen-head"><div><p class="eyebrow">STAGE CATEGORY</p><h2 id="category-heading" tabindex="-1">冒険を選ぶ</h2><p class="screen-sub">挑戦したいステージの種類を選んでください。</p></div><button class="outline-button" id="category-back" type="button">タイトルへ</button></div>
+      <div class="screen-head"><div><h2 id="category-heading" tabindex="-1">カテゴリー選択</h2><p class="screen-sub">挑戦したいステージの種類を選んでください。</p></div><button class="outline-button" id="category-back" type="button">タイトルへ</button></div>
       <div class="category-grid">
-        <button class="category-card" data-category="normal" type="button"><small>NORMAL</small><strong>ノーマル</strong><span>第1〜10章と各章のEXステージ</span><em>ステージを選ぶ →</em></button>
-        <button class="category-card category-deep" data-category="deep" type="button"><small>DEEP</small><strong>ディープ</strong><span>一層ずつ進む、新たな冒険</span><em>ステージを選ぶ →</em></button>
-        <button class="category-card category-special" data-category="special" type="button"><small>SPECIAL</small><strong>スペシャル</strong><span>腕を試す、高難易度のチャレンジ</span><em>ステージを選ぶ →</em></button>
+        <button class="category-card" data-category="normal" type="button"><strong>ノーマル</strong><span>第1〜10章と各章のEXステージ</span><em>ステージを選ぶ →</em></button>
+        <button class="category-card category-deep" data-category="deep" type="button"><strong>ディープ</strong><span>一層ずつ進む、新たな冒険</span><em>ステージを選ぶ →</em></button>
+        <button class="category-card category-special" data-category="special" type="button"><strong>スペシャル</strong><span>腕を試す、高難易度のチャレンジ</span><em>ステージを選ぶ →</em></button>
       </div>
     </section>
     <!-- 3. STAGE SELECT -->
     <section class="screen stage-screen" id="screen-stage" data-screen="stage" aria-labelledby="stage-heading" hidden>
       <div class="screen-head">
-        <div><p class="eyebrow"><span class="tiny-line"></span> STAGE SELECT</p><h2 id="stage-heading" tabindex="-1">ステージ選択</h2><p class="screen-sub">挑戦するステージを選んでください。</p></div>
+        <div><h2 id="stage-heading" tabindex="-1">ステージ選択</h2></div>
         <button class="outline-button" id="stage-back" type="button">カテゴリーへ</button>
       </div>
       <div class="stage-layout">
@@ -213,6 +221,7 @@
       <div class="maker-toolbar">
         <label>既存ステージ <select id="maker-template"></select></label>
         <button type="button" id="maker-use-template">複製して編集</button>
+        <label>背景 <select id="maker-background"></select></label>
       </div>
       <div class="maker-toolbar">
         <label>エリア <select id="maker-wave"></select></label>
@@ -220,6 +229,7 @@
         <button type="button" id="maker-copy">複製</button>
         <button type="button" id="maker-remove-wave">エリア削除</button>
         <button class="outline-button" type="button" id="maker-test-area">このエリアを試す</button>
+        <button class="outline-button" type="button" id="maker-test-from">このエリアから全て試す</button>
         <button class="primary-button" type="button" id="maker-test">全エリアを試す</button>
       </div>
       <p id="maker-status" role="status"></p>
@@ -234,7 +244,8 @@
       <div class="maker-layout">
         <div class="maker-palette" id="maker-tools" aria-label="配置ツール"></div>
         <svg id="maker-board" viewBox="0 0 620 740" role="group" aria-label="ステージ配置盤">
-          <defs><pattern id="maker-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#d9e2e9"/></pattern></defs>
+          <defs><pattern id="maker-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#8fa3b3" stroke-opacity=".35"/></pattern></defs>
+          <image id="maker-board-image" width="620" height="740" preserveAspectRatio="none" pointer-events="none"/>
           <rect x="28" y="28" width="564" height="684" rx="4" fill="url(#maker-grid)" stroke="#8195a4" stroke-width="2"/>
           <g id="maker-pieces"></g>
         </svg>
@@ -247,11 +258,6 @@
 
     <!-- 4. BATTLE -->
     <div class="screen battle-screen" id="screen-battle" data-screen="battle" hidden>
-    <section class="intro" aria-label="ゲーム紹介">
-      <div><p class="eyebrow"><span class="tiny-line"></span> PULL. AIM. RELEASE.</p><h1>ひらめきを、<span>弾け。</span></h1><p class="intro-copy">軌道を描いて、連鎖をつなぐ。図形たちの小さな大冒険。</p></div>
-      <div class="mode-badge"><span class="status-dot"></span> SOLO PLAY <span class="mode-divider"></span><span id="wave-count-badge">3 WAVES</span></div>
-    </section>
-
     <div class="game-layout">
       <section class="game-panel" aria-label="バトルフィールド">
         <div class="battle-toolbar">
@@ -261,10 +267,9 @@
 
         <button class="outline-button" id="maker-return" type="button" hidden>編集に戻る</button>
         <div class="arena-stage">
-          <span class="field-coordinate coordinate-left" aria-hidden="true">FIELD / 001</span><span class="field-coordinate coordinate-right" aria-hidden="true">REFLECTION IS EVERYTHING</span>
           <div class="arena-wrap"><canvas id="arena" width="620" height="740" tabindex="0" aria-label="バトルフィールド。光っている味方を引っぱり、離して発射。キーボードでは矢印キーで方向を調整し、スペースで発射できます。">このゲームにはCanvas対応のブラウザが必要です。</canvas></div>
           <div id="game-overlay" class="game-overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
-            <div class="overlay-card"><div class="overlay-symbol" aria-hidden="true">✦</div><p class="eyebrow" id="overlay-eyebrow">TAKE A BREATH</p><h2 id="overlay-title">ひとやすみ。</h2><p id="overlay-copy">次の一手を、じっくりと。</p><div id="overlay-stats"></div><button id="overlay-primary" class="primary-button" type="button">ゲームに戻る <span>↗</span></button><button id="overlay-secondary" class="secondary-button" type="button">はじめから</button><button id="overlay-tertiary" class="secondary-button" type="button" hidden>ステージ選択へ</button></div>
+            <div class="overlay-card"><h2 id="overlay-title">STOP</h2><p id="overlay-copy"></p><div id="overlay-stats"></div><button id="overlay-primary" class="primary-button" type="button">ゲームに戻る <span>↗</span></button><button id="overlay-secondary" class="secondary-button" type="button">はじめから</button><button id="overlay-tertiary" class="secondary-button" type="button" hidden>ステージ選択へ</button></div>
           </div>
         </div>
 
@@ -272,21 +277,19 @@
       </section>
 
       <aside class="sidebar" aria-label="バトル情報">
-        <section class="score-panel"><div class="section-label"><span>SCORE</span><svg class="icon"><use href="#i-arrow"/></svg></div><div class="score-number" id="score-value">000000</div><div class="best-score"><span>PERSONAL BEST</span><span id="best-value">000000</span></div></section>
+        <section class="score-panel"><div class="section-label"><span>SCORE</span><svg class="icon"><use href="#i-arrow"/></svg></div><div class="score-number" id="score-value">000000</div><div class="best-score"><span>BEST</span><span id="best-value">000000</span></div></section>
 
-        <section class="team-panel"><div class="section-label"><h2>YOUR TEAM</h2><span class="tag" id="team-count-tag">3 UNITS</span></div><div class="hp-caption"><span><svg class="icon"><use href="#i-heart"/></svg>チーム HP</span><span id="hp-value">12,000 / 12,000</span></div><div class="hp-track"><div id="hp-fill"></div></div><span id="hp-percent" class="sr-only">100%</span>
+        <section class="team-panel" aria-label="チーム"><div class="hp-caption"><span><svg class="icon"><use href="#i-heart"/></svg>チーム HP</span><span id="hp-value">12,000 / 12,000</span></div><div class="hp-track"><div id="hp-fill"></div></div><span id="hp-percent" class="sr-only">100%</span>
           <div class="unit-list" id="unit-list"></div>
           <div class="active-info sr-only"><span id="active-name">NOVA</span><span id="active-type">反射 / スピード</span></div>
-          <button class="skill-button" id="skill-button" type="button" disabled><span class="skill-icon"><svg class="icon"><use href="#i-bolt"/></svg></span><span class="skill-text"><strong>ストライクバースト</strong><small>連鎖を重ねて、必殺の一撃。</small></span><span id="skill-percent">35%</span><span class="skill-track"><span id="skill-progress"></span></span></button>
+          <button class="skill-button" id="skill-button" type="button" disabled><span class="skill-icon"><svg class="icon"><use href="#i-bolt"/></svg></span><span class="skill-text"><strong>ストライクバースト</strong><small></small></span><span id="skill-percent">35%</span><span class="skill-track"><span id="skill-progress"></span></span></button>
         </section>
 
-        <section class="progress-panel"><div class="section-label"><h2>STAGE PROGRESS</h2><span class="small-muted" id="progress-range">01 — 03</span></div><div class="wave-steps" id="wave-steps"></div><div class="battle-stats"><span>残りの敵 <strong id="enemy-count">3</strong></span><span>最大コンボ <strong><span id="combo-value">0</span><small> HITS</small></strong></span></div></section>
+        <section class="progress-panel" aria-label="ステージの進行"><div class="wave-steps" id="wave-steps"></div><div class="battle-stats"><span>残りの敵 <strong id="enemy-count">3</strong></span><span>最大コンボ <strong><span id="combo-value">0</span><small> HITS</small></strong></span></div></section>
       </aside>
     </div>
-    <section class="how-to-strip" aria-label="基本操作"><div><span class="instruction-number">01</span><span><strong>引っぱる</strong><small>光る味方をつかむ</small></span><svg class="instruction-art pull-art" viewBox="0 0 60 38" aria-hidden="true"><circle cx="18" cy="19" r="8"/><path d="M29 19h21m-5-5 5 5-5 5"/><circle cx="18" cy="19" r="14"/></svg></div><span class="instruction-separator">→</span><div><span class="instruction-number">02</span><span><strong>狙いを決める</strong><small>壁の反射を味方に</small></span><svg class="instruction-art" viewBox="0 0 60 38" aria-hidden="true"><path d="m8 31 24-24 20 20M24 7h8v8M6 4h48"/></svg></div><span class="instruction-separator">→</span><div><span class="instruction-number">03</span><span><strong>指を離す</strong><small>連鎖を楽しもう</small></span><svg class="instruction-art" viewBox="0 0 60 38" aria-hidden="true"><path d="m30 4 3 11 11-6-6 10 14 2-14 3 6 10-12-6-4 9-2-11-12 5 7-10-12-5 13 1 1-12 7 9Z"/></svg></div></section>
     </div>
 
-    <footer class="page-footer"><span>GEOMETRIC STRIKE <span class="footer-cross">+</span> PLAY WITH POSSIBILITIES.</span><span>シンプルな形。無限のひらめき。</span></footer>
   </main>
 </body>
 </html>

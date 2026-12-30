@@ -137,7 +137,7 @@
     const restoreFocus = !!state && screen === 'battle';
     cancelAim();
     const units = makeUnits();
-    const maxHp = currentStage.teamHp ?? units.reduce((sum, unit) => sum + unit.hp, 0);
+    const maxHp = currentStage.teamHp ?? units.reduce((sum, unit) => sum + unit.hp, teamHpBonus());
     best = loadBest(currentStage.id);
     state = {
       waterLevel:1,waterWallUsed:false,waterPower:false,
@@ -149,7 +149,7 @@
       keyboardAimUntil: 0, phaseTimer: 0, attackQueue: [], friendship: new Set(),
       particles: [], rings: [], floats: [], beams: [], trail: [], effects: [], attackLog: [], shake: 0,
       powerFields: [], tsukumoClones: [],
-      unitStopped: false, moveTime: 0, friendshipCleanupTimer: null,
+      unitStopped: false, stopTime: 0, hitStop: 0, friendshipCleanupTimer: null,
       notice: { title: 'WAVE 01', sub: currentStage.waves[0].name, remaining: 2.1, max: 2.1 },
       comboTime: 0, intro: true, skillFlash: 0,
     };
@@ -177,9 +177,6 @@
   function renderBattleChrome() {
     $('maker-return').hidden = !state.stage.maker;
     setText('stage-label', state.stage.maker||state.stage.category==='deep' ? state.stage.name : `STAGE ${state.stage.id}`);
-    setText('wave-count-badge', `${state.waves.length} WAVES`);
-    setText('team-count-tag', `${state.units.length} UNITS`);
-    setText('progress-range', `01 — ${pad2(state.waves.length)}`);
     const list = $('unit-list');
     if (list) {
       list.innerHTML = state.units.map((unit, i) => `<div class="unit-card" data-unit="${i}" style="${colorVars(unit.color)}"><div class="unit-avatar">${shapeHTML(unit)}<span class="unit-number">${pad2(i + 1)}</span></div><div class="unit-info"><h3>${escapeHTML(unit.name)} <span>${escapeHTML(unit.kana)}</span></h3><p>${unit.type}</p><p class="unit-abilities">${abilityNames(unit)}</p><p class="unit-friendships"><span>主：${friendshipTitle(unit.friendship)}</span>${unit.secondary ? `<span>副：${friendshipTitle(unit.secondary)}</span>` : ''}</p><p class="photon-count" data-photons="${i}"></p></div><span class="unit-turn">WAIT</span></div>`).join('');
@@ -221,7 +218,7 @@
       skillButton.setAttribute('aria-pressed', String(state.skillArmed));
       skillButton.title = state.skillCharge < 100 ? '敵や味方に当ててチャージ' : state.skillArmed ? '次のショットが強化されます。もう一度押すと解除' : '次のショットを強化する';
       const skillCaption = skillButton.querySelector('.skill-text small');
-      if (skillCaption) skillCaption.textContent = state.skillArmed ? '発動準備完了。狙って、はなそう。' : state.skillCharge >= 100 ? 'タップして、次のショットを強化。' : '連鎖を重ねて、必殺の一撃。';
+      if (skillCaption) skillCaption.textContent = state.skillArmed ? '次のショットで発動' : state.skillCharge >= 100 ? 'タップで発動準備' : '';
     }
     const status = state.paused ? 'PAUSED' : state.phase === 'moving' ? 'ショット中' : state.phase === 'flare' ? 'フレアピラー噴出中' : state.phase === 'enemy' ? '敵のターン' : state.phase === 'wave' ? '次のウェーブへ' : state.phase === 'victory' ? 'ALL CLEAR' : state.phase === 'gameover' ? 'GAME OVER' : state.skillArmed ? 'ストライクバースト準備完了' : state.phase === 'aiming' ? 'はなしてショット' : 'ひっぱって、はなす';
     setText('shot-status', status);
@@ -376,7 +373,7 @@
   function weakFollowMark(rec,enemy,hit){let m=weakFollowRecords.get(rec);if(!m){m=new Map();weakFollowRecords.set(rec,m);}m.set(enemy.id,hitsWeak(enemy,hit));}
   function weakFollowUp(rec,enemy,damage,hit,options={}){
     const m=weakFollowRecords.get(rec);
-    if(!m||m.get(enemy.id)!==false||!enemy.alive||!hitsWeak(enemy,hit))return;
+    if(!m||m.get(enemy.id)!==false||!standing(enemy)||!hitsWeak(enemy,hit))return;
     m.set(enemy.id,true);damageEnemy(enemy,damage,true,{...options,hit,weakBonusOnly:true,charge:0});
   }
   function withDamageOwner(owner, action) {
@@ -400,7 +397,9 @@
   const TOUCH_POWER_TABLE=[1,4,8,30];
   function touchPowerActive(){return !!(state.waves[state.wave].touchPower??state.stage.touchPower);}
   function touchPowerTable(){const v=state.waves[state.wave].touchPower??state.stage.touchPower;return Array.isArray(v)?[1,...v]:TOUCH_POWER_TABLE;}
-  function touchPowerMultiplier(owner=state.units[state.activeUnit]){const table=touchPowerTable();return touchPowerActive()&&owner?.id===state.units[state.activeUnit]?.id?table[Math.min(table.length-1,state.touchedAllies?.size||0)]:1;}
+  // 触れた味方の数。減攻壁で打ち消された分（allyTouchLost）は数えない
+  function allyTouchCount(){return Math.max(0,(state.touchedAllies?.size||0)-(state.allyTouchLost||0));}
+  function touchPowerMultiplier(owner=state.units[state.activeUnit]){const table=touchPowerTable();return touchPowerActive()&&owner?.id===state.units[state.activeUnit]?.id?table[Math.min(table.length-1,allyTouchCount())]:1;}
   function powerSwitchMultiplier(){return state.powerSwitchActive?(state.waves[state.wave].switchMultiplier??state.stage.switchMultiplier??1):1;}
   function inPowerArea(unit) {
     if(!unit)return false;
@@ -416,6 +415,7 @@
       else if(t.kind==='poison'&&enemy.poisonTurns>0){mult*=t.mult;if(kind!=='all')kind='poison';}
       else if(t.kind==='gravity'&&enemy.gravity){mult*=t.mult;if(kind!=='all')kind='gravity';}
       else if(t.kind==='first'&&state.firstTouchId!=null&&state.firstTouchId===enemy.id){mult*=t.mult;if(kind!=='all')kind='first';}
+      else if(t.kind==='second'&&state.secondTouchId!=null&&state.secondTouchId===enemy.id){mult*=t.mult;if(kind!=='all')kind='second';}
       // バイタルキラー：その敵自身のHPが50%以上なら t.mult 倍（v22：残りHP割合に比例する方式から、説明文どおりのしきい値方式に修正。チームHPは見ない）
       else if(t.kind==='vital'&&enemy.maxHp>0&&enemy.hp>=enemy.maxHp*VITAL_KILLER_HP_RATIO){mult*=t.mult;if(kind!=='all')kind='vital';}
       // フェイタルキラー（v19）：その敵自身のHPが50%未満なら t.mult 倍
@@ -431,7 +431,7 @@
     if(killer.mult>1&&killer.kind==='all')return ['#348fe5','#9554dd','#ed63b5'];
     if(killer.mult>1&&killer.kind==='boss')return [KILLER_FX_COLORS.boss,KILLER_FX_COLORS.bossNavy]; // ボスキラー（v39）：黄色→紺
     if(shockKiller)return '#30bce6';
-    if(killer.mult>1)return {gravity:'#348fe5',poison:'#a65bd3',first:'#e8553a',vital:KILLER_FX_COLORS.vital,fatal:KILLER_FX_COLORS.fatal,burn:KILLER_FX_COLORS.burn}[killer.kind]||'#dc776c';
+    if(killer.mult>1)return {gravity:'#348fe5',poison:'#a65bd3',first:'#e8553a',second:KILLER_FX_COLORS.second,vital:KILLER_FX_COLORS.vital,fatal:KILLER_FX_COLORS.fatal,burn:KILLER_FX_COLORS.burn}[killer.kind]||'#dc776c';
     return '#dc776c'; // 友情のダメージ表記も直殴りと同じ色（v19 調整）
   }
   function killerEffect(enemy,k,friendship){
@@ -459,10 +459,10 @@
     c.life=c.max=DAMAGE_COUNTER.hold;c.pop=1;
   }
   function damageEnemy(enemy, amount, friendship = false, options = {}) {
-    if (!enemy.alive||(enemy.transparent&&!options.poisonTick&&!options.throughStealth)) return; // throughStealth：透明化中の相手にも届くHP共有（S-3）
+    if (!standing(enemy)||(enemy.transparent&&!options.poisonTick&&!options.throughStealth)) return; // throughStealth：透明化中の相手にも届くHP共有（S-3）
     // HP共有で他の敵から反映されたダメージ（sharedFrom）：倍率・弱点・キラーは再計算せず、受けたダメージ量をそのまま受ける。
     const shared=!!options.sharedFrom||!!options.poisonTick;
-    if(!shared&&!friendship&&state.touchedAllies?.size)amount*=state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier??1;
+    if(!shared&&!friendship&&allyTouchCount())amount*=state.waves[state.wave].allyTouchMultiplier??state.stage.allyTouchMultiplier??1;
     const owner=options.owner||state.damageOwner||(!friendship?state.units[state.activeUnit]:null);
     const weak=!shared&&hitsWeak(enemy,options.hit)&&(!enemy.weakPoint?.internal||friendship||owner&&isPiercing(owner));
     const multiplier=enemyWeakMultiplier(enemy);
@@ -471,13 +471,14 @@
     if(!shared&&friendship)amount*=friendFieldMultiplier(owner); // 友情フィールド（v26r・ultimate.js）：範囲内のキャラの友情×1.5
     if(!shared)amount*=batonMultiplier(owner); // パワーバトン（第33層・simulation.js 末尾）：持っているキャラの与えるダメージ×倍率
     if(!shared)amount*=ringMultiplier(owner); // リング（第38層・simulation.js 末尾）：キャラごとのリングの色の倍率
-    if(!shared)amount*=powerChangeMultiplier(); // パワーチェンジウォール（v31・simulation.js 末尾）：味方全員の与えるダメージ×Lv の倍率
+    if(!shared)amount*=powerDownMultiplier(owner); // 減攻壁（第46層・simulation.js 末尾）：触れたキャラの与えるダメージ−90%
+    if(!shared&&!powerDowned(owner))amount*=powerChangeMultiplier(); // パワーチェンジウォール（v31・simulation.js 末尾）：味方全員の与えるダメージ×Lv の倍率
     const killer=shared?{mult:1,kind:null}:killerMultiplier(owner,enemy);
     if(!shared&&!friendship&&owner?.powerUpWalls?.size){
       amount*=powerUpWallMultiplier(owner);
       owner.powerUpWalls.clear();
     }
-    const resolvedDamage=shared?Math.max(0,Math.round(amount)):Math.round(amount*(friendship?1:enemyTouchMultiplier(owner))*powerAuraMultiplier(owner)*killer.mult*powerAreaMultiplier(owner)*(friendship?1:touchPowerMultiplier(owner))*(friendship?1:countBoostMultiplier(owner))*(state.swordBoost||1)*(friendship?powerSwitchMultiplier():1)*(weak?(options.weakBonusOnly?multiplier-1:multiplier):1)*(enemy.defenseMultiplier||1)*(enemy.switchArmor&&!state.powerSwitchActive?enemy.switchArmor:1)*(options.laserGenerator?1:enemyRestrictionMultiplier(enemy,owner,friendship))*(friendship?1:enemy.armor??1));
+    const resolvedDamage=shared?Math.max(0,Math.round(amount)):Math.round(amount*(friendship?1:enemyTouchMultiplier(owner))*powerAuraMultiplier(owner)*killer.mult*powerAreaMultiplier(owner)*(friendship?1:touchPowerMultiplier(owner))*(friendship?1:countBoostMultiplier(owner))*(friendship?1:swordEnemyMultiplier(owner))*(friendship?powerSwitchMultiplier():1)*(weak?(options.weakBonusOnly?multiplier-1:multiplier):1)*(enemy.defenseMultiplier||1)*(enemy.switchArmor&&!state.powerSwitchActive?enemy.switchArmor:1)*(options.laserGenerator?1:enemyRestrictionMultiplier(enemy,owner,friendship))*(friendship?1:enemy.armor??1));
     const preLinkDamage = resolvedDamage > 0 && layerGuarded(enemy) ? 1 : !options.poisonTick && !options.linkShared && resolvedDamage > 0 && resolvedDamage <= enemy.hardenThreshold ? 1 : resolvedDamage; // レイヤーガード中は何でも1（enemy-gimmicks.js）
     const linked = !options.poisonTick&&!options.linkShared&&!options.sharedFrom ? damageLinkTargets(enemy) : [];
     const damage = linked.length>1 ? Math.floor(preLinkDamage/linked.length)+(preLinkDamage%linked.length) : preLinkDamage;
@@ -515,6 +516,7 @@
     }
     if (enemy.hp <= 0 && enemy.alive) { // HP共有の反映中に撤退済みなら、二重に撃破処理しない
       enemy.alive = false;
+      if(!enemy.boss)enemy.linger=LINGER; // 雑魚・中ボスは1秒だけ残る（enemy-gimmicks.js）
       if(enemy.boss&&state.waves[state.wave].bossPhase===1){state.retreatGhost={x:enemy.x,y:enemy.y,r:enemy.r,sides:enemy.sides,tint:enemy.tint,age:0};floatingText(enemy.x,enemy.y-enemy.r-58,'ボスが撤退！','#618a95',18);}
       if (!scoreDisabled()) state.score += enemy.boss ? 5000 : 1000;
       chargeSkill(enemy.boss ? 15 : 7);
@@ -532,7 +534,7 @@
       try{for(const effect of enemy.counterEffects)applyEnemyEffect(effect,enemy);}finally{enemy.counterResolving=false;}
     }
     resolveRetreats();
-    if(!state.enemies.some(e=>e.alive))state.friendshipCleanupTimer=0;
+    if(!state.enemies.some(standing))state.friendshipCleanupTimer=0;
     if(weak&&!friendship&&enemy.convergenceWeak){
       if(!options.visionClone)consumeConvergenceWeakPoint(enemy,options.hit);
     }
@@ -571,6 +573,7 @@
   }
 
 // 感電・感電キラー・友情ブースト
+const SHOCK_TURNS=2; // 感電の継続ターン数（12/28 ユーザー指定で3→2）。付与したターンの残りと、その後の SHOCK_TURNS ターンに効く
 const tierBoost=(u,prefix)=>{for(const [suffix,m] of [['EL',3],['L',2.5],['M',2],['',1.5]])if(u?.abilities?.includes(prefix+suffix))return m;return 1;};
 const friendBoost=u=>tierBoost(u,'fb');
 // v39（12/15 ユーザー指定）：スパーク系の友情（エナジースパーク・スケーリングスパーク・アブソーブスパーク）も感電属性に。
@@ -588,21 +591,26 @@ function friendshipStatusRoll(enemy,status){
  return state.statusRolls.get(key);
 }
 const friendshipHitStatusRoll=()=>Math.random()<FRIENDSHIP_STATUS_CHANCE;
-// 火炎（v25）：毎ターン（味方のショット終了時）最大HPの BURN.hpRatio のダメージ。火炎中の敵の攻撃は与えるダメージ×BURN.enemyDamage。BURN.turns ターン継続（重ねがけせず、かかり直すとターン数を戻す）。
+// 火炎（v25）：毎ターン（味方のショット終了時）最大HPの BURN.hpRatio のダメージ。火炎中の敵の攻撃は与えるダメージ×BURN.enemyDamage（12/28 ユーザー指定で-20%→-10%）。BURN.turns ターン継続（重ねがけせず、かかり直すとターン数を戻す）。
 // ターン数は敵の攻撃が終わった後（readyNextTurn）に減るので、付与したターンを含めて2回の継続ダメージと2回の攻撃に効く。
-const BURN={turns:2,hpRatio:.005,enemyDamage:.8};
+const BURN={turns:2,hpRatio:.005,enemyDamage:.9};
 // 火炎を付与する友情（v39：当たったら必ず火炎）
 const BURN_KINDS=new Set(['eruption','blazePillar','multiLock','spinningBlade','flameThrower','burningMeteor','molotov','fireBlade','hellFlame']);
+// 編成の絞り込み「友情属性」：その状態異常を敵に付与できる友情か。レールガン・十字火炎瓶は一覧とは別の処理で付与するので STATUS_EXTRA_KINDS に書く
+const POISON_KINDS=new Set(['poisonSpread','poisonMeteor','poisonBomb','poisonHole']);
+const STATUS_EXTRA_KINDS={railgun:'shock',crossMolotov:'burn'};
+const friendshipGivesStatus=(kind,status)=>({poison:POISON_KINDS,shock:ELECTRIC_KINDS,burn:BURN_KINDS})[status].has(kind)||STATUS_EXTRA_KINDS[kind]===status;
 function applyBurn(enemy){
  if(!enemy?.alive||enemy.sword||enemy.transparent)return;
  const fresh=!(enemy.burnTurns>0);enemy.burnTurns=BURN.turns;
- if(fresh){floatingText(enemy.x,enemy.y-enemy.r-28,'火炎 '+BURN.turns+'T','#e8642a',13);ring(enemy.x,enemy.y,'#ff8a3d',enemy.r+15,.4);burst(enemy.x,enemy.y,'#ffb347',8,150);}
+ if(fresh){floatingText(enemy.x,enemy.y-enemy.r-28,'火炎','#e8642a',13);ring(enemy.x,enemy.y,'#ff8a3d',enemy.r+15,.4);burst(enemy.x,enemy.y,'#ffb347',8,150);}
 }
 function tickEnemyBurn(){
  for(const e of state.enemies){if(!e.alive||!(e.burnTurns>0))continue;damageEnemy(e,Math.max(1,Math.round(e.maxHp*BURN.hpRatio)),false,{poisonTick:true,burnTick:true,charge:0});}
 }
 function countDownEnemyBurn(){for(const e of state.enemies)if(e.burnTurns>0)e.burnTurns--;}
 const burnDamageMultiplier=enemy=>enemy?.burnTurns>0?BURN.enemyDamage:1;
+const enemyDamageMultiplier=enemy=>burnDamageMultiplier(enemy)*(enemy?.attackUp||1); // 敵の与えるダメージ：火炎と攻撃力アップ（第49層。enemy-gimmicks.js の attackUp）
 const baseElectricDamage=damageEnemy;
 damageEnemy=function(enemy,amount,friendship=false,options={}){
  const owner=options.owner||state.damageOwner||(!friendship?state.units[state.activeUnit]:null),alive=enemy.alive,hp=enemy.hp;
@@ -613,7 +621,7 @@ damageEnemy=function(enemy,amount,friendship=false,options={}){
  const dealt=Math.max(0,hp-enemy.hp);
  if(!secondary&&!friendship&&shocked&&dealt>0&&tierBoost(owner,'ek')>1&&state.clock-(enemy.shockKillerFxAt??-99)>=.22){enemy.shockKillerFxAt=state.clock;queueEffect({type:'shockKiller',side:'ally',x:enemy.x,y:enemy.y,r:enemy.r,mult:tierBoost(owner,'ek'),age:0,life:.48});}
  if(alive&&!enemy.alive&&owner?.chipSoul)state.hp=Math.min(state.maxHp,state.hp+owner.chipSoul);
- if(!secondary&&dealt>0&&friendship&&ELECTRIC_KINDS.has(state.damageKind)&&enemy.alive&&friendshipStatusRoll(enemy,'shock')){enemy.shockTurns=3;enemy.shockTurn=state.turn;}
+ if(!secondary&&dealt>0&&friendship&&ELECTRIC_KINDS.has(state.damageKind)&&enemy.alive&&friendshipStatusRoll(enemy,'shock')){enemy.shockTurns=SHOCK_TURNS;enemy.shockTurn=state.turn;}
  if(!secondary&&dealt>0&&friendship&&BURN_KINDS.has(state.damageKind)&&enemy.alive&&friendshipHitStatusRoll())applyBurn(enemy);
  if(!secondary&&!friendship&&shocked&&dealt>0){
   const segments=[],from={x:enemy.x,y:enemy.y};

@@ -10,14 +10,14 @@
   }
 
   function livingEnemiesByDistance(from) {
-    return state.enemies.filter(enemy => targetable(enemy)).sort((a, b) => distance(a, from) - distance(b, from));
+    return aimTargets().sort((a, b) => distance(a, from) - distance(b, from));
   }
 
   function friendshipVisualTargets(from) {
     const targets = livingEnemiesByDistance(from);
     if (targets.length) return targets;
     // Transparent enemies are animation targets only; damage checks still use targetable().
-    return state.enemies.filter(enemy => enemy.alive && enemy.transparent).sort((a, b) => distance(a, from) - distance(b, from));
+    return state.enemies.filter(enemy => standing(enemy) && enemy.transparent).sort((a, b) => distance(a, from) - distance(b, from));
   }
 
   // 点から半直線(origin, 単位方向)までの距離
@@ -92,7 +92,7 @@
     queueEffect({ type: 'meteor', side, x:source.x, y:source.y, left:o.count, poison:!!o.poison, damage:o.damage, color:o.color, wait:0, impact:null, age:0 });
   }
   function updateMeteor(effect, dt) {
-    const pool = effect.side === 'ally' ? state.enemies.filter(e=>targetable(e)) : state.units;
+    const pool = effect.side === 'ally' ? aimTargets() : state.units;
     const targets=pool.length?pool:effect.side==='ally'?friendshipVisualTargets(effect):pool;
     if (!targets.length) {
       if(effect.side==='ally')showFriendshipActivation(effect.x,effect.y,effect.color,FRIENDSHIP_KINDS.meteor.label);
@@ -354,7 +354,7 @@
     effect.bullets=next;return effect.life>0&&next.length>0;
   }
   function spawnPiercing(side,source,o){
-    const pool=side==='enemy'?state.units:state.enemies.filter(e=>targetable(e)),aims=[];
+    const pool=side==='enemy'?state.units:aimTargets(),aims=[];
     if(o.weak){for(const e of pool)if(e.weakPoint){const w=weakPosition(e);for(let i=0;i<5;i++)aims.push({x:w.x,y:w.y,delay:i*.055});}if(!aims.length)for(let i=0;i<5;i++)aims.push({x:source.x,y:source.y-100,delay:i*.055});}
     else for(let i=0;i<o.count;i++){const p=pool[Math.floor(Math.random()*pool.length)]||{x:source.x,y:source.y-100};aims.push({x:p.x,y:p.y,delay:i*.055});}
     const bullets=aims.map(p=>{let dx=p.x-source.x,dy=p.y-source.y;if(Math.hypot(dx,dy)<.001)dy=-1;const m=Math.hypot(dx,dy);return{x:source.x,y:source.y,vx:dx/m*700,vy:dy/m*700,from:{x:source.x,y:source.y},to:rayEnd(source.x,source.y,dx/m,dy/m),delay:p.delay,life:2,hitIds:new Set()};});
@@ -388,6 +388,146 @@
     // e.x / e.y は発動元の位置。再照準もドローン位置ではなく、この位置から遠い敵を優先する。
     e.target=friendshipVisualTargets(e).reverse().find(t=>!e.visited.has(t.id));if(!e.target)return false;
     e.visited.add(e.target.id);e.phase='travel';e.travel=0;e.fired=0;e.wait=0;for(const d of e.drones){d.from={x:d.x,y:d.y};d.trail=[];}return true;
+  }
+  // ---- タイプアタック（12/26。本家の「エレメントアタック」が元） ----
+  // 反射制限・貫通制限のどちらか片方だけがあるステージで、最初のエリアの1ターン目に、敵の攻撃とは別に全キャラへ降る。
+  // 制限に合わない撃種（反射制限なら反射タイプ）は weak、合う撃種は safe のダメージを hits 回。両方の制限があるステージでは来ない。
+  const TYPE_ATTACK={hits:4,safe:50,weak:5000,windup:.45,fall:.2,gap:.24,burst:.36};
+  function stageTypeAttack(stage){
+    const kinds=new Set(stage.waves.flatMap(w=>[...w.enemies,...(w.reserves||[])]).map(e=>e.restriction).filter(Boolean));
+    return kinds.size===1?[...kinds][0]:null;
+  }
+  function beginTypeAttack(){
+    if(state.wave!==0||state.turn!==1)return;
+    const restriction=stageTypeAttack(state.stage);if(!restriction)return;
+    const weak=u=>(CHAR_BY_ID[u.charId]?.shotType??u.shotType)===(restriction==='pierce'?'pierce':'reflect'); // 撃種変化の後でも、キャラ本来の撃種で決める（12/26 ユーザー指定）
+    queueEffect({type:'typeAttack',side:'enemy',restriction,targets:state.units.map(unit=>({unit,damage:weak(unit)?TYPE_ATTACK.weak:TYPE_ATTACK.safe})),hit:0,age:0});
+  }
+  function updateTypeAttack(e){
+    while(e.hit<TYPE_ATTACK.hits&&e.age>=TYPE_ATTACK.windup+TYPE_ATTACK.fall+e.hit*TYPE_ATTACK.gap){
+      e.hit++;
+      for(const {unit,damage} of e.targets){damageTeam(damage,unit.x,unit.y,unit);if(state.phase==='gameover')return false;}
+    }
+    return e.age<TYPE_ATTACK.windup+TYPE_ATTACK.fall+(TYPE_ATTACK.hits-1)*TYPE_ATTACK.gap+TYPE_ATTACK.burst;
+  }
+  // ---- 回復弾・拡大爆破弾（敵専用。設定は data.js の ENEMY_ATTACKS）とディレクションアタック（12/26・第45層〜） ----
+  // ディレクションアタック：敵の directionAttack:{kind,…}。手番キャラをショットした瞬間に、その敵がショットと同じ方向へ攻撃を1つ放つ（敵のターンの攻撃とは別）。
+  // 使える攻撃：pierce＝貫通弾を count 発／laser＝太さ width のレーザーを hits 回／healBullet＝回復弾を count 発／growBomb＝拡大爆破弾
+  const GROW_BOMB={speed:560,full:460,size:[13,42],range:.25,power:.3,gap:.18}; // full：この距離で最大になる。range・power：投げた直後の爆発範囲とダメージ（最大時との比）
+  const ENEMY_BULLET={speed:700,gap:.075},HEAL_BULLET={r:26,gap:.05}; // 回復弾は大きめ・短い間隔（12/26 ユーザー指定）
+  const growBombRate=b=>Math.min(1,b.travel/GROW_BOMB.full);
+  const growBombSize=b=>GROW_BOMB.size[0]+(GROW_BOMB.size[1]-GROW_BOMB.size[0])*growBombRate(b);
+  function aimFrom(source,target){const dx=target.x-source.x,dy=target.y-source.y,m=Math.hypot(dx,dy);return m<.001?{x:0,y:1}:{x:dx/m,y:dy/m};}
+  // dirs：弾ごとの向き（単位ベクトル）
+  function spawnEnemyBullets(type,enemy,dirs,extra){
+    const speed=type==='growBomb'?GROW_BOMB.speed:ENEMY_BULLET.speed,gap={growBomb:GROW_BOMB,healBullet:HEAL_BULLET}[type]?.gap??ENEMY_BULLET.gap;
+    return queueEffect({type,side:'enemy',age:0,...extra,bullets:dirs.map((d,i)=>({x:enemy.x,y:enemy.y,vx:d.x*speed,vy:d.y*speed,from:{x:enemy.x,y:enemy.y},to:rayEnd(enemy.x,enemy.y,d.x,d.y),delay:i*gap,life:2,travel:0,hitIds:new Set()}))});
+  }
+  const spawnHealBullets=(enemy,dirs,heal,extra)=>spawnEnemyBullets('healBullet',enemy,dirs,{heal,...extra});
+  const spawnGrowBombs=(enemy,dirs,o,extra)=>spawnEnemyBullets('growBomb',enemy,dirs,{damage:o.damage,radius:o.radius,color:'#ff8a2a',...extra});
+  function updateHealBullets(e,dt){
+    e.bullets=e.bullets.filter(b=>{
+      if(b.delay>0){b.delay-=dt;return true;}
+      const from={x:b.x,y:b.y};b.x+=b.vx*dt;b.y+=b.vy*dt;
+      for(const u of state.units){
+        if(b.hitIds.has(u.id)||segmentDistance(u,from,b)>u.r+HEAL_BULLET.r)continue;
+        b.hitIds.add(u.id);const healed=Math.min(e.heal,state.maxHp-state.hp);state.hp+=healed;
+        ring(u.x,u.y,'#45d99b',58,.4);if(healed>0)floatingText(u.x,u.y-40,'+'+healed,'#35b981',18);tone(660,.1,'sine',.02,0,990);
+      }
+      return bulletInField(b,HEAL_BULLET.r);
+    });
+    return e.bullets.length>0;
+  }
+  const bulletInField=(b,r)=>b.x>=FIELD.left-r&&b.x<=FIELD.right+r&&b.y>=FIELD.top-r&&b.y<=FIELD.bottom+r;
+  // 拡大爆破弾：キャラに当たると爆発する（範囲内のキャラに1回ずつ）。壁では爆発せず、そのまま盤面の外へ消える（12/26 ユーザー指定）
+  function updateGrowBombs(e,dt){
+    // 移動中の手番キャラもすり抜けないよう、キャラが動いた分も合わせて判定する（ワープなどの飛びは除く）
+    const last=e.unitAt,moved=u=>{const p=last?.get(u);return p&&distance(p,u)<160?{x:u.x-p.x,y:u.y-p.y}:{x:0,y:0};},shifts=new Map(state.units.map(u=>[u,moved(u)]));
+    e.unitAt=new Map(state.units.map(u=>[u,{x:u.x,y:u.y}]));
+    e.bullets=e.bullets.filter(b=>{
+      if(b.delay>0){b.delay-=dt;return true;}
+      const from={x:b.x,y:b.y};b.x+=b.vx*dt;b.y+=b.vy*dt;b.travel+=distance(from,b);
+      const size=growBombSize(b);
+      if(!state.units.some(u=>{const s=shifts.get(u);return segmentDistance(u,{x:from.x+s.x,y:from.y+s.y},b)<=u.r+size*.85;}))return bulletInField(b,size);
+      const k=growBombRate(b),grow=(low)=>low+(1-low)*k;
+      b.x=clamp(b.x,FIELD.left,FIELD.right);b.y=clamp(b.y,FIELD.top,FIELD.bottom);
+      spawnExplosion('enemy',b,state.units,{radius:e.radius*grow(GROW_BOMB.range),maxHits:1,damage:e.damage*grow(GROW_BOMB.power),color:e.color});
+      return false;
+    });
+    return e.bullets.length>0;
+  }
+  function enemyAttackSpec(enemy,attack){
+    const spec={...ENEMY_ATTACKS[attack.kind],...attack},base=enemy.boss?1150:370+state.wave*70;
+    return {spec,damage:(spec.damage??base*spec.mult)*enemyDamageMultiplier(enemy)}; // 火炎で-10%、攻撃力アップで×倍率（battle.js）
+  }
+  function fireDirectionAttacks(dx,dy){
+    const m=Math.hypot(dx,dy)||1,d={x:dx/m,y:dy/m},own={direction:true};
+    for(const enemy of state.enemies){
+      const attack=enemy.directionAttack;if(!enemy.alive||!attack)continue;
+      const {spec,damage}=enemyAttackSpec(enemy,attack),dirs=Array(spec.count??1).fill(d),color='#e88478';
+      logAttack('enemy','direction:'+attack.kind);
+      if(attack.kind==='pierce')spawnEnemyBullets('pierce',enemy,dirs,{damage,color,...own});
+      else if(attack.kind==='laser'){spawnLaser('enemy',enemy,{x:enemy.x+d.x,y:enemy.y+d.y},{hits:spec.hits,damage,color,width:spec.width??96});Object.assign(state.effects.at(-1),own);}
+      else if(attack.kind==='healBullet')spawnHealBullets(enemy,dirs,spec.heal,own);
+      else if(attack.kind==='growBomb')spawnGrowBombs(enemy,dirs,{damage,radius:spec.radius},own);
+    }
+  }
+  // ---- 進撃・進撃移動（敵専用。設定は data.js の ENEMY_ATTACKS.march） ----
+  // 地点は敵の体（四角の敵は描いた四角）が盤面からはみ出さない位置まで寄せる。通り道にいるキャラは体で押しのける（ダメージは着いた時の衝撃だけ）。
+  const ENEMY_MARCH={windup:.3,speed:950,minSlide:.18,maxSlide:.65,pause:.22,shove:1500,shake:16}; // shake：着いた時の画面全体の揺れ（ピクセル）
+  function spawnEnemyMarch(enemy,attack,spec,damage,color){
+    const move=attack.route?nextRoutePoint(attack):null;
+    const reach=enemy.r*(enemyIsSquare(enemy)&&!enemyHitSquare(enemy)?Math.SQRT1_2:1);
+    const stops=(attack.points||[]).map(p=>({x:clamp(p.x,FIELD.left+reach,FIELD.right-reach),y:clamp(p.y,FIELD.top+reach,FIELD.bottom-reach)}));
+    if(move&&move.index<attack.index)stops.reverse(); // 帰りは逆の順番で巡る
+    stops.push(move?move.pos:{x:enemy.x,y:enemy.y});
+    enemy.marching=true;
+    queueEffect({type:'march',side:'enemy',enemy,attack,move,stops,leg:0,from:null,slide:0,wait:ENEMY_MARCH.windup,rest:0,radius:spec.radius,push:spec.push,damage,color,age:0});
+  }
+  function updateEnemyMarch(e,dt){
+    const enemy=e.enemy;
+    if(!enemy.alive){enemy.marching=false;return false;}
+    if(e.wait>0)e.wait-=dt;
+    else if(e.leg<e.stops.length){
+      const to=e.stops[e.leg],last=e.leg===e.stops.length-1; // 最後＝着地点（移動先か元の位置）。ここでも振動を出す（12/26 ユーザー指定）
+      e.from??={x:enemy.x,y:enemy.y};
+      e.slide=Math.min(1,e.slide+dt/clamp(distance(e.from,to)/ENEMY_MARCH.speed,ENEMY_MARCH.minSlide,ENEMY_MARCH.maxSlide));
+      const p=last?e.slide*e.slide*(3-2*e.slide):e.slide*e.slide;
+      enemy.x=e.from.x+(to.x-e.from.x)*p;enemy.y=e.from.y+(to.y-e.from.y)*p;
+      if(e.slide>=1){
+        e.leg++;e.from=null;e.slide=0;
+        e.wait=ENEMY_MARCH.pause;state.screenShake=ENEMY_MARCH.shake; // 振動は既存の攻撃をそのまま使う（12/26 ユーザー指定）
+        queueEffect({type:'vibration',side:'enemy',x:enemy.x,y:enemy.y,radius:e.radius,push:e.push,damage:e.damage,color:e.color,age:0,targets:null,progress:0});
+      }
+    }else{
+      if(enemy.marching){enemy.marching=false;if(e.move){e.attack.index=e.move.index;e.attack.dir=e.move.dir;}}
+      e.rest+=dt;
+    }
+    const pushing=shoveUnitsFrom(enemy,dt,e.rest>.6);
+    if(enemy.marching||pushing&&e.rest<=.6)return true;
+    allowSpawnExit(enemy);return false;
+  }
+  // 体が重なったキャラを、一番近い空き位置へ押しのける。instant＝一度に動かす。まだ動かす相手がいれば true
+  function shoveUnitsFrom(enemy,dt,instant){
+    if(enemy.transparent)return false;
+    let pushing=false;
+    for(const u of state.units){
+      if(!enemyOverlaps(u,enemy))continue;
+      const spot=openSpotNear(u,enemy);if(!spot)continue;
+      const d=distance(u,spot),k=instant?1:Math.min(1,ENEMY_MARCH.shove*dt/d);
+      u.x+=(spot.x-u.x)*k;u.y+=(spot.y-u.y)*k;u.vx=0;u.vy=0;pushing=true;
+    }
+    return pushing;
+  }
+  function openSpotNear(u,enemy){
+    const blocks=hasAbility(u,'ab')?[]:state.waves[state.wave].gimmicks?.blocks||[],away=Math.atan2(u.y-enemy.y,u.x-enemy.x);
+    for(let d=6;d<=480;d+=8)for(let i=0;i<32;i++){
+      const a=away+(i%2?-1:1)*Math.ceil(i/2)*TAU/32,p={x:u.x+Math.cos(a)*d,y:u.y+Math.sin(a)*d,r:u.r,vx:0,vy:0};
+      if(p.x<FIELD.left+u.r||p.x>FIELD.right-u.r||p.y<FIELD.top+u.r||p.y>FIELD.bottom-u.r)continue;
+      if(blocks.some(b=>overlapsBlock(p,b))||state.units.some(v=>v!==u&&distance(p,v)<u.r+v.r)||state.enemies.some(q=>q.alive&&!q.transparent&&enemyOverlaps(p,q)))continue;
+      return p;
+    }
+    return null;
   }
   function updateAdvanced(e,dt){
     if(e.type==='vibration'){
@@ -430,7 +570,7 @@
   }
   function updateEffects(dt) {
     if (!state.effects.length) return;
-    if(!state.enemies.some(enemy=>enemy.alive)){
+    if(!state.enemies.some(standing)){
       if(state.friendshipCleanupTimer===null)state.friendshipCleanupTimer=0;
       else state.friendshipCleanupTimer+=dt;
     }
@@ -465,6 +605,10 @@
       else if (effect.type === 'spread') alive = updateSpread(effect, dt);
       else if (effect.type === 'laserGen') alive = updateLaserGen(effect, dt);
       else if (effect.type === 'laser') alive = updateLaser(effect, dt);
+      else if (effect.type === 'typeAttack') alive = updateTypeAttack(effect);
+      else if (effect.type === 'healBullet') alive = updateHealBullets(effect, dt);
+      else if (effect.type === 'growBomb') alive = updateGrowBombs(effect, dt);
+      else if (effect.type === 'march') alive = updateEnemyMarch(effect, dt);
       else if (effect.type === 'rampage') alive = updateRampage(effect, dt);
       else if (effect.type === 'poisonFog') alive = updatePoisonFog(effect, dt);
       else if (effect.type === 'enemySpiralRay') alive = updateEnemySpiralRay(effect, dt); // 敵のスパイラルレイ（friendship2.js）
@@ -478,7 +622,7 @@
     if (state.phase !== 'gameover') {
       const effects=keep.concat(state.effects);
       state.effects=state.friendshipCleanupTimer!==null&&state.friendshipCleanupTimer>=.5
-        ?effects.filter(effect=>effect.side!=='ally')
+        ?effects.filter(effect=>effect.side!=='ally'&&!effect.direction) // direction：ディレクションアタック（敵が全滅したら消す）
         :effects;
     }
   }
@@ -646,7 +790,7 @@
     floatingText(ally.x, ally.y - (f===ally.secondary?62:43), (f===ally.secondary?'SUB / ':'')+kind.label, ally.color, f===ally.secondary?10:12);
     logAttack('ally', f.kind);
     if(f.kind==='copy'){if(!copied&&trigger.friendship.kind!=='copy')fireFriendship(ally,trigger.friendship,trigger,true);return;}
-    if(f.kind==='speedUp'||f.kind==='atkSpeedUp'){if(!state.unitStopped&&state.phase==='moving'){const v=Math.hypot(trigger.vx,trigger.vy);if(v>.01){trigger.vx*=2;trigger.vy*=2;trigger.boostTime=Math.max(trigger.boostTime||0,.7);ring(trigger.x,trigger.y,ally.color,80,.5);}}if(f.kind==='speedUp')return;}
+    if(f.kind==='speedUp'||f.kind==='atkSpeedUp'){if(!state.unitStopped&&state.phase==='moving'){const v=Math.hypot(trigger.vx,trigger.vy);if(v>.01){trigger.vx*=2;trigger.vy*=2;hitStop();trigger.boostTime=Math.max(trigger.boostTime||0,.7);ring(trigger.x,trigger.y,ally.color,80,.5);}}if(f.kind==='speedUp')return;}
     if(f.kind==='atkUp'||f.kind==='atkSpeedUp'){ // 攻撃力アップ：触れた手番キャラのパワーを1.2倍（直殴り）。そのショットの間だけ有効、重ねがけは乗算。
       if(!state.unitStopped&&state.phase==='moving'){
         state.atkUp=(state.atkUp||1)*ATK_UP_MULTIPLIER;
@@ -707,7 +851,7 @@
     else if (f.kind === 'sniper') fireSniper(ally, targets.slice(0, f.count), damage, ally.color);
     else if (f.kind === 'laser') spawnLaser('ally', ally, targets[0], { hits: f.hits, damage, color: ally.color });
     else if (f.kind === 'homing') spawnHoming('ally', ally, targets, { count: f.count, damage, color: ally.color });
-    else if (f.kind === 'explosion') spawnExplosion('ally', ally, targets, { radius: f.radius, maxHits: f.maxHits, damage, color: ally.color });
+    else if (f.kind === 'explosion') spawnExplosion('ally', ally, livingTargets(), { radius: f.radius, maxHits: f.maxHits, damage, color: ally.color });
     tone(720, 0.2, 'sine', 0.035, 0, 1150);
   }
 
@@ -716,17 +860,15 @@
     if (!enemy.alive || state.phase !== 'enemy') return; // 透明な敵・剣持ち敵も攻撃する
     attack.remaining = attack.interval;
     if (attack.needs && !selectEffectTargets(attack.needs).some(e => e.alive)) return; // needs：この敵が誰もいない間は何もしない（第38層の召喚敵）
-    const spec = { ...ENEMY_ATTACKS[attack.kind], ...attack };
+    const { spec, damage } = enemyAttackSpec(enemy, attack);
     if(attack.kind==='reflectCross'||attack.kind==='crossLaser')spec.bounces=2;
-    const base = enemy.boss ? 1150 : 370 + state.wave * 70;
-    const damage = (spec.damage ?? base * spec.mult)*burnDamageMultiplier(enemy); // 火炎中の敵は与えるダメージ-20%（battle.js の BURN）
     const target = state.units[state.activeUnit];
     const color = '#e88478';
     logAttack('enemy', attack.kind);
-    floatingText(enemy.x, enemy.y - enemy.r - 26, ENEMY_ONLY_ATTACK_LABELS[attack.kind]??(FRIENDSHIP_KINDS[attack.kind].enemyLabel??FRIENDSHIP_KINDS[attack.kind].label), '#c65e55', 12);
+    floatingText(enemy.x, enemy.y - enemy.r - 26, attack.kind==='march'&&attack.to?'進撃移動':ENEMY_ONLY_ATTACK_LABELS[attack.kind]??(FRIENDSHIP_KINDS[attack.kind].enemyLabel??FRIENDSHIP_KINDS[attack.kind].label), '#c65e55', 12);
     state.shake = Math.max(state.shake, enemy.boss ? 8 : 3);
     if(['poisonSpread','poisonMeteor','poisonBomb'].includes(attack.kind))spawnPoisonAttack('enemy',enemy,spec,damage);
-    else if(attack.kind==='flarePillar')spawnFlarePillars(burnDamageMultiplier(enemy)<1?{...spec,flareDamage:(spec.flareDamage??15000)*burnDamageMultiplier(enemy)}:spec);
+    else if(attack.kind==='flarePillar')spawnFlarePillars(enemyDamageMultiplier(enemy)!==1?{...spec,flareDamage:(spec.flareDamage??15000)*enemyDamageMultiplier(enemy)}:spec);
     else if(attack.kind==='rampage'){
       // 64方向から重複なしにランダムに選んだ順番で、極太レーザーを1本ずつ放つ
       const order=Array.from({length:64},(_,i)=>i);for(let i=63;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
@@ -742,6 +884,12 @@
     }
     else if(attack.kind==='spiralRay')spawnEnemySpiralRay(enemy,spec,damage,color); // スパイラルレイ（敵・friendship2.js）
     else if(attack.kind==='move')moveEnemy(enemy,attack);
+    else if(attack.kind==='march')spawnEnemyMarch(enemy,attack,spec,damage,color);
+    else if(attack.kind==='healBullet')spawnHealBullets(enemy,Array.from({length:spec.count},()=>aimFrom(enemy,state.units[Math.floor(Math.random()*state.units.length)])),spec.heal);
+    else if(attack.kind==='growBomb'){
+      const near=[...state.units].sort((a,b)=>distance(a,enemy)-distance(b,enemy)); // 近いキャラから順に1発ずつ
+      spawnGrowBombs(enemy,Array.from({length:spec.count},(_,i)=>aimFrom(enemy,near[i%near.length])),{damage,radius:spec.radius});
+    }
     else if(attack.kind==='summon'){
       applyEnemyEffect({type:'summon',keys:spec.keys,freshOnly:true},enemy);
       if(spec.retreat){enemy.alive=false;enemy.hp=0;enemy.retreated=true;floatingText(enemy.x,enemy.y,'撤退','#7c92a8',16);resolveRetreats();}

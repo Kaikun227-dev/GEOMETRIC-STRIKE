@@ -4,7 +4,7 @@
   // ---------------------------------------------------------------------------
   // SCREENS: title / formation / stage select / battle
   // ---------------------------------------------------------------------------
-  const SCREEN_NAMES = ['title', 'mycharacters', 'gacha', 'chipforge', 'medal', 'missions', 'rewards', 'category', 'formation', 'stage', 'battle', 'maker'];
+  const SCREEN_NAMES = ['title', 'mycharacters', 'gacha', 'chipforge', 'medal', 'missions', 'rewards', 'category', 'formation', 'character', 'stage', 'battle', 'maker'];
 
   // ステージメーカーのテストプレイ中だけ使うチーム（maker.js）。テスト開始時に本来のチームをここへ退避し、戦闘画面を出る時に戻す。
   let makerSavedTeam = null;
@@ -24,10 +24,11 @@
     if (name === 'formation') renderFormationMissionBadge();
     if (name === 'category') renderCategorySelect();
     if (name === 'formation') renderFormation();
+    if (name === 'character') { renderCharacterDetail(); setCharacterNote(''); }
     if (name === 'stage') renderStageSelect();
     if (name === 'battle') resize();
     if (options.focus !== false) {
-      const target = { mycharacters: $('mycharacters-heading'), gacha: $('gacha-heading'), chipforge: $('chipforge-heading'), medal: $('medal-heading'), missions: $('missions-heading'), rewards: $('rewards-heading'), title: $('title-start'), category: $('category-heading'), formation: $('formation-heading'), stage: $('stage-heading'), battle: canvas, maker: $('maker-heading') }[name];
+      const target = { mycharacters: $('mycharacters-heading'), gacha: $('gacha-heading'), chipforge: $('chipforge-heading'), medal: $('medal-heading'), missions: $('missions-heading'), rewards: $('rewards-heading'), title: $('title-start'), category: $('category-heading'), formation: $('formation-heading'), character: $('character-heading'), stage: $('stage-heading'), battle: canvas, maker: $('maker-heading') }[name];
       if (target) target.focus({ preventScroll: true });
     }
     if (options.scroll !== false) window.scrollTo(0, 0);
@@ -59,7 +60,7 @@
   }
 
   // Re-render a screen but keep keyboard focus on the same control.
-  const FOCUS_KEYS = [['inspect', 'data-inspect'], ['toggle', 'data-toggle'], ['detailToggle', 'data-detail-toggle'], ['move', 'data-move'], ['remove', 'data-remove'], ['stage', 'data-stage']];
+  const FOCUS_KEYS = [['toggle', 'data-toggle'], ['detailToggle', 'data-detail-toggle'], ['move', 'data-move'], ['remove', 'data-remove'], ['stage', 'data-stage']];
   function rerenderKeepingFocus(root, render) {
     const active = document.activeElement;
     let selector = null;
@@ -78,7 +79,8 @@
     }
   }
 
-  const teamHp = ids => ids.reduce((sum, id) => sum + chipCharacter(CHAR_BY_ID[id],ids).hp, 0);
+  // チームHP：全員のHPの合計＋チームHPの強化（chips.js の teamHpBonus）
+  const teamHp = (ids, level) => ids.length ? ids.reduce((sum, id) => sum + chipCharacter(CHAR_BY_ID[id],ids).hp, teamHpBonus(level)) : 0;
 
   function formationCharacterAvatarHTML(character, extra = '') {
     if (getStageSettings().imageReplacement && character.replacementImage) {
@@ -99,17 +101,22 @@
     setText('formation-note', message || '');
   }
 
-  const rosterFilters={shot:'',style:'',ability:'',ability2:'',ability3:'',friendship:''};
-  function filteredCharacters(){return CHARACTERS.filter(c=>(!rosterFilters.shot||c.shotType===rosterFilters.shot)&&(!rosterFilters.style||c.battleStyle===rosterFilters.style)&&['ability','ability2','ability3'].every(key=>!rosterFilters[key]||c.abilities.some(id=>baseAbilityId(id)===rosterFilters[key]))&&(!rosterFilters.friendship||[c.friendship,c.secondary].some(f=>f?.kind===rosterFilters.friendship))).map((c,i)=>({c,i,g:rosterGroup(c)})).sort((a,b)=>a.g-b.g||a.i-b.i).map(x=>x.c);}
+  const ABILITY_FILTERS=['ability','ability2','ability3','ability4'];
+  const rosterFilters={shot:'',style:'',source:'',form:'',ability:'',ability2:'',ability3:'',ability4:'',friendship:'',status:''};
+  // 入手方法（絞り込み）：マイキャラはEXクリアで入手するのでクリア報酬に入る
+  const characterSource=id=>isMedalExchangeCharacter(id)?'medal':isChipExchangeCharacter(id)?'chip':isGachaCharacter(id)?'gacha':CHARACTER_UNLOCKS[id]?'clear':'initial';
+  function filteredCharacters(){return CHARACTERS.filter(c=>(!rosterFilters.shot||c.shotType===rosterFilters.shot)&&(!rosterFilters.style||c.battleStyle===rosterFilters.style)&&(!rosterFilters.source||characterSource(c.id)===rosterFilters.source)&&(!rosterFilters.form||isUltimateCharacter(c.id)===(rosterFilters.form==='ultimate'))&&ABILITY_FILTERS.every(key=>!rosterFilters[key]||c.abilities.some(id=>baseAbilityId(id)===rosterFilters[key]))&&(!rosterFilters.friendship||[c.friendship,c.secondary].some(f=>f?.kind===rosterFilters.friendship))&&(!rosterFilters.status||[c.friendship,c.secondary].some(f=>f&&friendshipGivesStatus(f.kind,rosterFilters.status)))).map((c,i)=>({c,i,g:rosterGroup(c)})).sort((a,b)=>a.g-b.g||a.i-b.i).map(x=>x.c);}
   // 編成画面のキャラ一覧の並び：通常 → ガチャ → チップ交換 → メダル交換 → アルティメット → マイキャラ（各グループ内は元の順番）。v16 / v18 / v26 / v34
   // アルティメットの中は EX報酬 → スペシャルステージ報酬 → ディープ報酬 → ガチャ → チップ交換 → メダル交換 の順（v26 / v34）。
+  // ガチャキャラは、通常・アルティメットそれぞれの中で Vol.1 → Vol.2 → … の順（js/gacha.js の GACHA_VOLUMES の並び。12/30 ユーザー指定）。
+  const gachaOrder=id=>GACHA_CHARACTER_IDS.indexOf(id)*.0001;
   function rosterGroup(c){
     if(MY_CHARACTER_IDS.includes(c.id))return 9;
     if(isUltimateCharacter(c.id)){
       const unlock=CHARACTER_UNLOCKS[c.id]||'';
-      return isMedalExchangeCharacter(c.id)?7.45:isChipExchangeCharacter(c.id)?7.4:isGachaCharacter(c.id)?7.3:unlock.endsWith('-EX')?7:unlock.startsWith('S-')?7.1:STAGE_BY_ID[unlock]?.category==='deep'?7.2:7.5;
+      return isMedalExchangeCharacter(c.id)?7.45:isChipExchangeCharacter(c.id)?7.4:isGachaCharacter(c.id)?7.3+gachaOrder(c.id):unlock.endsWith('-EX')?7:unlock.startsWith('S-')?7.1:STAGE_BY_ID[unlock]?.category==='deep'?7.2:7.5;
     }
-    return isMedalExchangeCharacter(c.id)?3:isChipExchangeCharacter(c.id)?2:isGachaCharacter(c.id)?1:0;
+    return isMedalExchangeCharacter(c.id)?3:isChipExchangeCharacter(c.id)?2:isGachaCharacter(c.id)?1+gachaOrder(c.id):0;
   }
   // 入手方法のバッジ：GACHA（青）／ CHIP（緑・v34）／ MEDAL（紫・v34）
   const sourceBadgeHTML=id=>isGachaCharacter(id)?'<b class="gacha-badge">GACHA</b>':isChipExchangeCharacter(id)?'<b class="gacha-badge chip-badge">CHIP</b>':isMedalExchangeCharacter(id)?'<b class="gacha-badge medal-badge">MEDAL</b>':'';
@@ -118,7 +125,7 @@
   const baseAbilityId=id=>Object.keys(SUPER_ANTI).find(base=>SUPER_ANTI[base]===id)||id.replace(/(EL|M|L)$/,suffix=>ABILITIES[id.slice(0,-suffix.length)]?'':suffix);
   const filterAbilityName=id=>SUPER_ANTI[id]?ABILITIES[id][0]+'/'+ABILITIES[SUPER_ANTI[id]][0]:[ABILITIES[id][0],...['M','L','EL'].filter(rank=>ABILITIES[id+rank])].join('/');
   const abilityIds=[...new Set(CHARACTERS.flatMap(c=>c.abilities).map(baseAbilityId))];
-  const mainGimmickOrder=['adw','agb','aw','ms','ab','antiWind','asw','adl','afp','asf'];
+  const mainGimmickOrder=['adw','agb','aw','ms','ab','antiWind','asw','adl','afp','asf','apdw'];
   const sortAbilityIds=(a,b)=>{
     const mainA=mainGimmickOrder.indexOf(a),mainB=mainGimmickOrder.indexOf(b);
     if(mainA!==-1||mainB!==-1)return (mainA===-1?Infinity:mainA)-(mainB===-1?Infinity:mainB);
@@ -127,16 +134,31 @@
   abilityIds.sort(sortAbilityIds);
   const group=id=>mainGimmickOrder.includes(id)||id==='ab'||id==='afp'?'メインギミック':ABILITIES[id][0].includes('キラー')?'キラー':'その他';
   const abilityOptions=['メインギミック','キラー','その他'].map(label=>'<optgroup label="'+label+'">'+abilityIds.filter(id=>group(id)===label).map(id=>'<option value="'+id+'">'+filterAbilityName(id)+'</option>').join('')+'</optgroup>').join('');
-  for(const key of ['ability','ability2','ability3'])$('filter-'+key).innerHTML+=abilityOptions;
+  for(const key of ABILITY_FILTERS)$('filter-'+key).innerHTML+=abilityOptions;
   $('filter-friendship').innerHTML+=[...new Set(CHARACTERS.flatMap(c=>[c.friendship.kind,c.secondary.kind]))].sort((a,b)=>FRIENDSHIP_KINDS[a].name.localeCompare(FRIENDSHIP_KINDS[b].name,'ja')).map(id=>'<option value="'+id+'">'+FRIENDSHIP_KINDS[id].name+'</option>').join('');
   for(const key of Object.keys(rosterFilters))$('filter-'+key).addEventListener('change',event=>{
-    rosterFilters[key]=event.target.value;const matches=filteredCharacters();if(matches.length&&!matches.some(c=>c.id===selectedCharId))selectedCharId=matches[0].id;renderFormation();
+    rosterFilters[key]=event.target.value;renderFormation();
   });
   $('filter-reset').addEventListener('click',()=>{for(const key of Object.keys(rosterFilters)){rosterFilters[key]='';$('filter-'+key).value='';}renderFormation();});
+  // チームHPの強化欄（12/30）：「チームHP」を押すと開閉。中身はキャラの育成と同じ欄（chips.js の growthEditor）
+  let teamGrowthOpen = false;
+  const setTeamGrowthNote = message => setText('team-growth-status', message || '');
+  function renderTeamGrowth() {
+    $('team-growth').hidden = !teamGrowthOpen;
+    $('team-growth-toggle').setAttribute('aria-expanded', teamGrowthOpen);
+    if (!teamGrowthOpen) { $('team-growth-body').innerHTML = ''; return; }
+    if (!$('team-growth-body').firstChild) {
+      $('char-detail').innerHTML = ''; // 育成欄は同時に1つだけ
+      $('team-growth-body').innerHTML = growthEditor('team');
+    }
+    syncGrowth();
+  }
+  $('team-growth-toggle').addEventListener('click', () => { teamGrowthOpen = !teamGrowthOpen; setTeamGrowthNote(''); renderTeamGrowth(); });
   function renderFormation() {
-    if (!selectedCharId || !CHAR_BY_ID[selectedCharId]) selectedCharId = team[0] || CHARACTERS[0].id;
     setText('formation-count', `${team.length} / ${MAX_TEAM}`);
     setText('formation-hp', fmt(teamHp(team)));
+    setText('team-growth-level', `Lv.${teamGrowthLevel()}（+${fmt(teamHpBonus())}）`);
+    renderTeamGrowth();
     const confirm = $('formation-confirm');
     if (confirm) confirm.disabled = team.length < 1;
     if (!team.length) setFormationNote('編成が空です。1体以上選ぶと「この編成で決定」を押せます。');
@@ -146,9 +168,9 @@
       if (!id) return `<li class="team-slot is-empty"><span class="slot-order">${i + 1}</span><span class="slot-empty">空き</span></li>`;
       const c = CHAR_BY_ID[id];
       return `<li class="team-slot${id === selectedCharId ? ' is-selected' : ''}" style="${colorVars(c.color)}">
-        <button type="button" class="slot-body" data-inspect="${id}" aria-label="${escapeHTML(c.name)}のステータスを見る（${i + 1}番手）">
+        <button type="button" class="slot-body" data-inspect="${id}" aria-label="${escapeHTML(c.name)}の詳細（${i + 1}番手）">
           <span class="slot-order">${i + 1}</span><span class="slot-avatar">${formationCharacterAvatarHTML(c)}</span>
-          <span class="slot-name">${escapeHTML(c.name)}<small>${escapeHTML(c.kana)}</small></span>
+          <span class="slot-name">${escapeHTML(c.name)}<small>${escapeHTML(c.kana)}</small><small class="char-level">${levelText(characterLevel(id))}</small></span>
         </button>
         <span class="slot-tools">
           <button type="button" data-move="${i}" data-dir="-1" aria-label="${escapeHTML(c.name)}を前に出す"${i === 0 ? ' disabled' : ''}>◀</button>
@@ -162,33 +184,60 @@
       const inTeam = team.includes(c.id);
       const full = !inTeam && team.length >= MAX_TEAM;
       return `<div class="roster-card${inTeam ? ' in-team' : ''}${c.id === selectedCharId ? ' is-selected' : ''}" style="${colorVars(c.color)}">
-        <button type="button" class="roster-main" data-inspect="${c.id}" aria-label="${escapeHTML(c.name)}のステータスを見る">
+        <button type="button" class="roster-main" data-inspect="${c.id}" aria-label="${escapeHTML(c.name)}の詳細">
           <span class="roster-avatar">${formationCharacterAvatarHTML(c)}</span>
           <span class="roster-name">${escapeHTML(c.name)}${isUltimateCharacter(c.id)?'<b class="ult-badge">ULT</b>':''}${sourceBadgeHTML(c.id)}<small>${escapeHTML(c.kana)}</small></span>
-          <span class="roster-meta">${c.type}</span>
+          <span class="roster-meta">${c.type}<b class="char-level">${levelText(characterLevel(c.id))}</b></span>
           <span class="roster-abilities">${abilityNames(c)}</span>
           <span class="roster-friend"><span>主：${friendshipTitle(c.friendship)}</span><span>副：${friendshipTitle(c.secondary)}</span></span>
         </button>
-        <button type="button" class="roster-toggle" data-toggle="${c.id}"${full || !isCharacterUnlocked(c.id) ? ' disabled' : ''}>${!isCharacterUnlocked(c.id) ? characterUnlockText(c.id) : inTeam ? '外す' : full ? '満員' : '加える'}</button>
+        <span class="roster-actions"><button type="button" class="roster-toggle" data-toggle="${c.id}"${full || !isCharacterUnlocked(c.id) ? ' disabled' : ''}>${!isCharacterUnlocked(c.id) ? characterUnlockText(c.id) : inTeam ? '外す' : full ? '満員' : '加える'}</button>
+        <button type="button" class="roster-toggle roster-detail" data-detail="${c.id}">詳細</button></span>
       </div>`;
     }).join('');
 
     if(!matches.length)$('roster').innerHTML='<p class="roster-empty">条件に合うキャラクターがいません。絞り込み条件を変更してください。</p>';
+    syncReplacementAvatars();
+  }
+
+  // キャラ詳細画面（12/30。編成画面の右側にあった表示を移動）：アビリティ・友情・ステータス・チップの装備と、育成（chips.js の growthEditor）
+  let formationScroll = 0;
+  function openCharacterDetail(id) {
+    selectedCharId = id;
+    formationScroll = window.scrollY;
+    showScreen('character');
+  }
+  function closeCharacterDetail() {
+    showScreen('formation', { focus: false, scroll: false });
+    window.scrollTo(0, formationScroll);
+    ($('roster').querySelector(`[data-detail="${selectedCharId}"]`) || $('formation-heading')).focus({ preventScroll: true });
+  }
+  const setCharacterNote = message => setText('character-status', message || '');
+  function renderCharacterDetail() {
+    if (!CHAR_BY_ID[selectedCharId]) selectedCharId = team[0] || CHARACTERS[0].id;
     const c = chipCharacter(CHAR_BY_ID[selectedCharId],team.includes(selectedCharId)?team:[...team,selectedCharId]);
     const f = c.friendship;
     const inTeam = team.includes(c.id);
     const full = !inTeam && team.length >= MAX_TEAM;
     const detail = $('char-detail');
+    $('team-growth-body').innerHTML = '';
     detail.setAttribute('style', colorVars(c.color));
     detail.innerHTML = `
       <div class="detail-head"><span class="detail-avatar">${formationCharacterAvatarHTML(c, 'big')}</span>
-        <div><p class="eyebrow">STATUS</p><h3>${escapeHTML(c.name)}${isUltimateCharacter(c.id)?'<b class="ult-badge">ULTIMATE</b>':''}${sourceBadgeHTML(c.id)}<small>${escapeHTML(c.kana)}</small></h3><div class="detail-type">${c.type}<details class="type-help"><summary aria-label="撃種と戦型の説明">？</summary><p>${BATTLE_STYLES[c.battleStyle]}<br>${isPiercing(c)?"敵を貫通して移動。":"敵に当たると反射。"} 敵接触後の速度：${Math.round(enemyHitRetention(c)*100)}%。</p></details></div></div></div>
+        <div><h3>${escapeHTML(c.name)}${isUltimateCharacter(c.id)?'<b class="ult-badge">ULTIMATE</b>':''}${sourceBadgeHTML(c.id)}<small>${escapeHTML(c.kana)}</small></h3><div class="detail-type"><b class="char-level">${levelText(characterLevel(c.id))}</b>${c.type}<details class="type-help"><summary aria-label="撃種と戦型の説明">？</summary><p>${BATTLE_STYLES[c.battleStyle]}<br>${isPiercing(c)?"敵を貫通して移動。":"敵に当たると反射。"} 敵接触後の速度：${Math.round(enemyHitRetention(c)*100)}%。</p></details></div></div></div>
+      <div class="detail-columns"><div>
+      <dl class="stat-list">${statRow('HP', c.hp, 8000)}${statRow('攻撃', c.atk, 2500)}${statRow('スピード', c.speed, 600)}</dl>
       <div class="ability-box">${c.abilities.map(id=>'<p><strong>'+ABILITIES[id][0]+'</strong><br>'+ABILITIES[id][1]+'</p>').join('')}</div>
-      ${isCharacterUnlocked(c.id) ? chipEditor(c) + ultimateEditor(c) : ""}<dl class="stat-list">${statRow('HP', c.hp, 6000)}${statRow('攻撃', c.atk, 2000)}${statRow('スピード', c.speed, 400)}</dl>
       <div class="friend-box"><p class="friend-label">友情コンボ</p><p class="friend-name">${friendshipTitle(f)} <span class="friend-power">基礎威力 ${formationFriendPower(c, f)}</span></p><p class="friend-desc">${FRIENDSHIP_KINDS[f.kind].describe(f)}</p></div>
       <div class="friend-box"><p class="friend-label">副友情コンボ</p><p class="friend-name">${friendshipTitle(c.secondary)} <span class="friend-power">基礎威力 ${formationFriendPower(c, c.secondary)}</span></p><p class="friend-desc">${FRIENDSHIP_KINDS[c.secondary.kind].describe(c.secondary)}</p></div>
-      <button type="button" class="${inTeam ? 'outline-button' : 'primary-button'} wide-button" data-detail-toggle="${c.id}"${full || !isCharacterUnlocked(c.id) ? ' disabled' : ''}>${!isCharacterUnlocked(c.id) ? characterUnlockText(c.id) : inTeam ? '編成から外す' : full ? '編成がいっぱいです' : '編成に加える'}</button>`;
+      ${isCharacterUnlocked(c.id) ? ultimateEditor(c) : ''}</div>
+      <div>${isCharacterUnlocked(c.id) ? growthEditor(c.id) + chipEditor(c) : ''}
+      <button type="button" class="${inTeam ? 'outline-button' : 'primary-button'} wide-button" data-detail-toggle="${c.id}"${full || !isCharacterUnlocked(c.id) ? ' disabled' : ''}>${!isCharacterUnlocked(c.id) ? characterUnlockText(c.id) : inTeam ? '編成から外す' : full ? '編成がいっぱいです' : '編成に加える'}</button></div></div>`;
+    syncGrowth();
+    syncReplacementAvatars();
+  }
 
+  function syncReplacementAvatars() {
     document.querySelectorAll('.replacement-avatar-image').forEach(image => {
       const fallback = image.previousElementSibling;
       const hideFallback = () => { fallback.hidden = true; };
@@ -235,18 +284,23 @@
     formationScreen.addEventListener('click', event => {
       const button = event.target.closest('button');
       if (!button || button.disabled || !formationScreen.contains(button)) return;
+      const detailId = button.dataset.detail || button.dataset.inspect;
+      if (detailId) { openCharacterDetail(detailId); return; }
       rerenderKeepingFocus(formationScreen, () => {
-        if (button.dataset.inspect) selectedCharId = button.dataset.inspect;
-        else if (button.dataset.toggle) { selectedCharId = button.dataset.toggle; toggleMember(button.dataset.toggle); }
-        else if (button.dataset.detailToggle) toggleMember(button.dataset.detailToggle);
+        if (button.dataset.toggle) toggleMember(button.dataset.toggle);
         else if (button.dataset.move !== undefined) moveMember(Number(button.dataset.move), Number(button.dataset.dir));
         else if (button.dataset.remove) toggleMember(button.dataset.remove);
         else return;
         renderFormation();
       });
-      if(button.dataset.inspect&&window.matchMedia("(max-width:950px)").matches)$("char-detail").scrollIntoView({behavior:"smooth",block:"start"});
     });
   }
+  $('character-back').addEventListener('click', closeCharacterDetail);
+  $('char-detail').addEventListener('click', event => {
+    const button = event.target.closest('[data-detail-toggle]');
+    if (!button || button.disabled) return;
+    rerenderKeepingFocus($('char-detail'), () => { toggleMember(button.dataset.detailToggle); renderCharacterDetail(); });
+  });
   if ($('formation-confirm')) $('formation-confirm').addEventListener('click', confirmFormation);
 
   const chapterSelections={};
@@ -263,32 +317,35 @@
   const gimmickListHTML=stage=>{const entries=stageGimmickEntries(stage);return entries.length?entries.map(e=>'<span class="gimmick-'+e.tone+'">'+e.name+'</span>').join('<span class="gimmick-sep">・</span>'):'ギミックなし';};
   const GIMMICK_ANTI_ABILITIES=[
     ['ダメージウォール','adw'],['重力バリア','agb'],['地雷','ms'],['ウィンド','antiWind'],
-    ['減速壁','asw'],['ダメージライン','adl'],['フレアピラー','afp'],['減速床','asf'],['ブロック','ab'],['ワープ','aw'],
+    ['減速壁','asw'],['ダメージライン','adl'],['フレアピラー','afp'],['減速床','asf'],['ブロック','ab'],['ワープ','aw'],['減攻壁','apdw'],
   ];
-  function recommendedCharacters(stage){
+  // 赤文字のギミックごとの条件（対応するアビリティ、または撃種。対応がないものは null）
+  function gimmickRequirements(stage){
     const redGimmicks=stageGimmickEntries(stage).filter(entry=>entry.tone==='red');
-    const requirements=redGimmicks.map(entry=>{
+    return redGimmicks.map(entry=>{
       const match=GIMMICK_ANTI_ABILITIES.find(([name])=>entry.name.startsWith(name));
       if(match)return {ability:match[1]};
       if(entry.name.startsWith('反射制限'))return {shotType:'pierce'};
       if(entry.name.startsWith('貫通制限'))return {shotType:'reflect'};
       return null;
     });
+  }
+  // キャラが対応している赤文字のギミックの数（ステージメーカーの自動編成で使う）
+  function coveredGimmickCount(character,requirements){
+    const abilities=new Set(character.abilities.map(baseAbilityId)),shotTypes=new Set(requirements.map(requirement=>requirement?.shotType).filter(Boolean));
+    return requirements.filter(requirement=>requirement&&(requirement.ability?abilities.has(requirement.ability):shotTypes.size>1||requirement.shotType===character.shotType)).length;
+  }
+  function recommendedCharacters(stage){
+    const requirements=gimmickRequirements(stage);
     if(!requirements.length||requirements.some(requirement=>!requirement))return [];
-    const requiredAbilities=requirements.filter(requirement=>requirement.ability).map(requirement=>requirement.ability);
-    const requiredShotTypes=new Set(requirements.filter(requirement=>requirement.shotType).map(requirement=>requirement.shotType));
-    return CHARACTERS.filter(character=>{
-      const abilities=new Set(character.abilities.map(baseAbilityId));
-      return requiredAbilities.every(ability=>abilities.has(ability))&&
-        (!requiredShotTypes.size||requiredShotTypes.size>1||requiredShotTypes.has(character.shotType));
-    });
+    return CHARACTERS.filter(character=>coveredGimmickCount(character,requirements)===requirements.length);
   }
   const stageRecommendationsHTML=stage=>{
     const characters=recommendedCharacters(stage);
     const groupHTML=(shotType,label)=> {
       const members=characters.filter(character=>character.shotType===shotType);
       return members.length?`<section class="stage-recommendation-group" data-shot-type="${shotType}"><strong>${label}</strong>
-        <div class="stage-recommendation-list">${members.map(c=>`<span class="stage-recommendation" data-character="${c.id}" title="${escapeHTML(c.name)}（${label}）"><span class="roster-avatar" style="${colorVars(c.color)}">${formationCharacterAvatarHTML(c)}</span><span>${escapeHTML(c.kana)}</span></span>`).join('')}</div></section>`:'';
+        <div class="stage-recommendation-list">${members.map(c=>`<span class="stage-recommendation${isCharacterUnlocked(c.id)?'':' is-unowned'}" data-character="${c.id}" title="${escapeHTML(c.name)}（${label}${isCharacterUnlocked(c.id)?'':'・未所持'}）"><span class="roster-avatar" style="${colorVars(c.color)}">${formationCharacterAvatarHTML(c)}</span><span>${escapeHTML(c.kana)}</span></span>`).join('')}</div></section>`:'';
     };
     return `<div class="stage-recommendations"><button type="button" class="stage-recommendation-toggle" aria-expanded="false" aria-controls="stage-recommendation-panel">適正キャラ</button>
       <div class="stage-recommendation-panel" id="stage-recommendation-panel" hidden>${characters.length?

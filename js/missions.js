@@ -9,7 +9,7 @@
 // 挑戦系の「全てのノーマルEXクリア」はクリア記録から判定するので遡って達成できる。編成条件のある挑戦系は記録がないため、v34以降のクリアから。
 // ===========================================================================
 const MISSIONS=[
- {id:'clear10',group:'repeat',text:'ステージを10回クリアしよう',count:'all',need:10,reward:{shards:100}},
+ {id:'clear10',group:'repeat',text:'ステージを10回クリアしよう',count:'all',need:10,reward:{shards:100,orbs:{large:10}}},
  {id:'normal5',group:'repeat',text:'ノーマルステージを5回クリアしよう',count:'normal',need:5,reward:{stones:5}},
  {id:'deep5',group:'repeat',text:'ディープステージを5回クリアしよう',count:'deep',need:5,reward:{stones:10}},
  {id:'special5',group:'repeat',text:'スペシャルステージを5回クリアしよう',count:'special',need:5,reward:{stones:20}},
@@ -41,18 +41,19 @@ function missionStatus(mission){
  const done=!!(m.done[mission.id]||mission.check?.());
  return {value:done?1:0,need:1,times:done?1:0,claimable:done&&!claimed?1:0,claimed};
 }
-const missionRewardText=r=>[r.stones&&'ストーン ×'+r.stones,r.shards&&'チップの欠片 ×'+r.shards,r.medals&&'メダル ×'+r.medals].filter(Boolean).join(' ／ ');
-// ids のミッションの受け取れる分を全て受け取る。戻り値：{stones,shards,medals,count}（保存失敗は null）
+const missionRewardText=r=>[r.stones&&'ストーン ×'+r.stones,r.shards&&'チップの欠片 ×'+r.shards,r.medals&&'メダル ×'+r.medals,...EXP_ORBS.map(o=>r.orbs?.[o.id]&&'経験値'+o.name+' ×'+r.orbs[o.id])].filter(Boolean).join(' ／ ');
+// ids のミッションの受け取れる分を全て受け取る。戻り値：{stones,shards,medals,orbs,count}（保存失敗は null）
 function claimMissions(ids=MISSIONS.map(m=>m.id)){
- const g=chipSave.gacha,m=chipSave.progress.missions,previousGacha=structuredClone(g),previousMissions=structuredClone(m),got={stones:0,shards:0,medals:0,count:0};
+ const g=chipSave.gacha,m=chipSave.progress.missions,previousGacha=structuredClone(g),previousMissions=structuredClone(m),previousGrowth=structuredClone(chipSave.growth),got={stones:0,shards:0,medals:0,orbs:{},count:0};
  for(const mission of MISSIONS){
   if(!ids.includes(mission.id))continue;
   const n=missionStatus(mission).claimable;if(!n)continue;
   for(const k of ['stones','shards','medals'])got[k]+=(mission.reward[k]||0)*n;
+  for(const [id,amount] of Object.entries(mission.reward.orbs||{}))got.orbs[id]=(got.orbs[id]||0)+amount*n;
   m.claimed[mission.id]=(m.claimed[mission.id]||0)+n;got.count+=n;
  }
- g.stones+=got.stones;g.shards+=got.shards;g.medals+=got.medals;
- if(got.count&&!saveChips()){chipSave.gacha=previousGacha;chipSave.progress.missions=previousMissions;return null;}
+ g.stones+=got.stones;g.shards+=got.shards;g.medals+=got.medals;addOrbs(got.orbs); // orbs：経験値オーブ（chips.js）
+ if(got.count&&!saveChips()){chipSave.gacha=previousGacha;chipSave.progress.missions=previousMissions;chipSave.growth=previousGrowth;return null;}
  return got;
 }
 const pendingMissionCount=()=>MISSIONS.reduce((n,m)=>n+missionStatus(m).claimable,0);

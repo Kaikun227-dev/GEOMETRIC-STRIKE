@@ -19,7 +19,7 @@ const ULTIMATE_CHARACTERS={
     shot:{name:'三重奏',text:'3体の敵に触れると攻撃力（直殴り）が20%アップする'},
     support:{name:'堅牢な願い',text:'ハートの出現確率が15%アップする'}},
   aegisblade:{
-    shot:{name:'疾風の剣',text:'敵に触れると稀に加速する（発動確率60%。発動するたびに確率が半分になる）'},
+    shot:{name:'疾風の剣',text:'敵に触れると稀に加速する（発動確率80%。発動するたびに確率が半分になる）'},
     support:{name:'盾の加護',text:'攻撃力（直殴り）が10%アップする'}},
   omega:{
     shot:{name:'オーバーブースト',text:'壁に触れると一度だけ加速する'}, // v22：「守護の継承（最初に触れた味方にバリア300）」から変更
@@ -53,11 +53,11 @@ const ULTIMATE_CHARACTERS={
     support:{name:'無限の浄化',text:'毒、猛毒によるダメージを半減させる'}},
   // v26b：エル（解放条件なし）。スキル名は Claude の仮決め
   eru:{
-    shot:{name:'疾風の翼',text:'壁に触れると稀に加速する（発動確率60%。発動するたびに確率が半分になる）'},
+    shot:{name:'疾風の翼',text:'壁に触れると稀に加速する（発動確率80%。発動するたびに確率が半分になる）'},
     support:{name:'光翼の加護',text:'攻撃力（直殴り）が250アップする'}},
   // v26c：マクスウェル（ガチャ産）。スキル名は Claude の仮決め
   maxwell:{
-    shot:{name:'悪魔の気まぐれ',text:'敵に触れると稀に加速する（発動確率60%。発動するたびに確率が半分になる）'},
+    shot:{name:'悪魔の気まぐれ',text:'敵に触れると稀に加速する（発動確率80%。発動するたびに確率が半分になる）'},
     support:{name:'熱の循環',text:'撃種が貫通のキャラは、毎ターン終了時にHPを300回復する'}},
   // v26d：エボニー＆アイボリー（チップ交換）。スキル名は Claude の仮決め
   eboivory:{
@@ -84,7 +84,7 @@ const ULTIMATE_CHARACTERS={
     support:{name:'癒やしの花弁',text:'いずれかの状態異常（毒・感電・火炎）の敵に触れると、1度だけHPを1000回復する'}},
   // v35b：ナイトメア（チップ交換）。スキル内容はユーザー指定、スキル名は Claude の仮決め
   nightmare:{
-    shot:{name:'悪夢の疾駆',text:'敵に触れると稀に加速する（発動確率60%。発動するたびに確率が半分になる）'},
+    shot:{name:'悪夢の疾駆',text:'敵に触れると稀に加速する（発動確率80%。発動するたびに確率が半分になる）'},
     support:{name:'夢魔の加護',text:'撃種が貫通のキャラのHPが2000アップする'}},
   // v37：カムイ・スカーレット（チップ交換）。スキル内容はユーザー指定、スキル名は Claude の仮決め
   kamui:{
@@ -120,11 +120,22 @@ const ULTIMATE_CHARACTERS={
   isolde:{
     shot:{name:'癒し手の献身',text:'触れた味方の毒状態（猛毒も含む）を解除する。解除した場合、自身はアイテム「剣」の効果を獲得する'},
     support:{name:'白き手の庇護',text:'受けるダメージを10%軽減する'}},
+  // テキーラ（ディープ第50層の初クリア報酬）・妲己（チップ交換）。スキル内容はユーザー指定、スキル名は Claude の仮決め
+  tekira:{
+    shot:{name:'蒼蓮の疾走',text:'敵に触れると稀に加速する（発動確率80%。発動するたびに確率が半分になる）'},
+    support:{name:'蒼蓮の清め',text:'このキャラに触れると、状態異常と攻撃力ダウン（減攻壁）を解除する'}},
+  dakki:{
+    shot:{name:'傾国の毒',text:'触れた敵を毒状態にする'},
+    support:{name:'妖狐の結界',text:'ボスエリアに入った時、バリア（耐久値1500）を付与する'}},
+  // サーティーン（ガチャ）。スキル内容はユーザー指定、スキル名は Claude の仮決め
+  sath:{
+    shot:{name:'死神の疾走',text:'各壁面に初めて触れる度に加速する（1ショットに最大4回）'},
+    support:{name:'死神の泡',text:'このキャラに触れるとバブリー状態となり、一度だけ加速する'}},
 };
 const ULTIMATE_MEBIUS={atk:1.2}; // ショットスキルの剣は simulation.js のステージアイテム「剣」と同じ効果（そのキャラの次の手番が終わるまで）
 const ULTIMATE_BOMB={power:320,radius:140,maxHits:3};
 const ULTIMATE_SUPPORT_HEAL=500,ULTIMATE_WALL_HEAL=2000,ULTIMATE_ATK_UP=1.2,ULTIMATE_ATK_TOUCHES=3,ULTIMATE_BUBBLY_TURNS=4;
-const ULTIMATE_AEGIS={chance:.6,support:1.1},ULTIMATE_OMEGA={speed:1.3,hpRatio:.5};
+const ULTIMATE_AEGIS={chance:.8,support:1.1},ULTIMATE_OMEGA={speed:1.3,hpRatio:.5};
 const ULTIMATE_NEO={heal:400,fieldTurns:3},ULTIMATE_MAESTRO={heart:.15},ULTIMATE_PHILO={power:666,support:1.2};
 const ULTIMATE_ARCANA={heal:200,atkStep:.05,keepChance:.5};
 // v19：マエストロ（新）・ヤクモ・マサムネ（マエストロの旧スキル）・プルメリア
@@ -132,8 +143,8 @@ const ULTIMATE_MAESTRO_NEW={barrier:500,allyHeal:100};
 const ULTIMATE_YAKUMO={hpRatio:.3,barrier:1000};
 const ULTIMATE_PLUMERIA={highRatio:.8,lowRatio:.4,highMult:3,lowMult:2,killStep:.05};
 const ULTIMATE_INFINITY={barrier:5000,poison:.5};
-const ULTIMATE_ERU={chance:.6,atk:250};
-const ULTIMATE_MAXWELL={chance:.6,heal:300};
+const ULTIMATE_ERU={chance:.8,atk:250};
+const ULTIMATE_MAXWELL={chance:.8,heal:300};
 const ULTIMATE_EBOIVORY={friend:1.5};
 // v33：ルシファー（サポート：砲撃型のHP+2000）・ノストラダムス（ショット：最初の壁で攻撃力+200、星弾の威力 power。星弾の処理・描画は friendship3.js の (10)（v35 で friendship2.js から移動））
 const ULTIMATE_LUCIFER={hp:2000};
@@ -141,7 +152,7 @@ const ULTIMATE_NOSTRA={atk:200,power:450,recallPower:900};
 // v35：アネモネ（ショット：中ボス・ボスに触れると加速（1ショットに最大 accel 回）／サポート：状態異常の敵に触れるとHP heal 回復（1ショットに1度））
 const ULTIMATE_ANEMONE={accel:2,heal:1000};
 // v35b：ナイトメア（ショット：敵に触れると稀に加速（マクスウェルと同じ確率）／サポート：アルティメット以外の貫通キャラのHP+hp）
-const ULTIMATE_NIGHTMARE={chance:.6,hp:2000};
+const ULTIMATE_NIGHTMARE={chance:.8,hp:2000};
 // v37：カムイ（ショット：壁に触れる度に攻撃力+atk、最大 max 回／サポート：アルティメット以外の攻撃力（直殴り）×support）
 // スカーレット（ショット：触れた敵を火炎状態に。停止後の炎のレーザー砲は friendship3.js の (12) SCARLET_BLAZE / spawnScarletBlaze。サポートは全ての壁で1度だけ加速）
 const ULTIMATE_KAMUI={atk:50,max:6,support:1.1};
@@ -157,6 +168,9 @@ const ULTIMATE_BIGCRUNCH={atk:50,max:5,heal:200};
 const ULTIMATE_TSUKUMO={support:1.2};
 // v64：イゾルデ（サポート：アルティメット以外の味方が受ける全てのダメージ×taken）
 const ULTIMATE_ISOLDE={taken:.9};
+// テキーラ（ショット：敵に触れると稀に加速（マクスウェル・ナイトメアと同じ確率））・妲己（サポート：ボスエリア開始時にアルティメット以外の味方へバリア barrier）
+const ULTIMATE_TEKIRA={chance:.8};
+const ULTIMATE_DAKKI={barrier:1500};
 // 風神＆雷神（v26e）：ショットスキルの電撃は friendship2.js の FUJIN_STORM / spawnFujinStorm
 const POWER_FIELD={radius:210,mult:1.5};
 // 友情フィールド（v26r・友情コンボ）：パワーフィールドと同じ仕組みで、範囲内のキャラ（発動キャラ自身も含む）の友情の威力×1.5
@@ -186,7 +200,7 @@ function ultimateHeal(unit,amount,label,color){const heal=Math.min(amount,state.
 // ショット開始時：1ショットごとの状態をリセット（state.skillShot は確定済み）
 function ultimateOnLaunch(unit){
   for(const u of state.units)u.ultAtkUp=1;
-  state.ult={eruChance:ULTIMATE_ERU.chance,maxwellChance:ULTIMATE_MAXWELL.chance,nightmareChance:ULTIMATE_NIGHTMARE.chance,touched:new Set(),bombFired:false,wallHealed:false,supportHealed:false,supportAccel:false,aegisChance:ULTIMATE_AEGIS.chance,invincibleNote:0,lastAlly:null,yakumoAccel:false,omegaAccel:false,fujinAccel:false,fujinShotAccel:false,mebiusSword:false,mebiusAtk:false,nosAtk:false,nosTouched:new Set(),nosStars:null,nosMineAccel:false,anemoneAccel:0,anemoneHealed:false,giltySword:false,carmillaBlast:false,alphaAccel:false,plumeriaUsed:false};
+  state.ult={eruChance:ULTIMATE_ERU.chance,maxwellChance:ULTIMATE_MAXWELL.chance,nightmareChance:ULTIMATE_NIGHTMARE.chance,tekiraChance:ULTIMATE_TEKIRA.chance,touched:new Set(),bombFired:false,wallHealed:false,supportHealed:false,supportAccel:false,aegisChance:ULTIMATE_AEGIS.chance,invincibleNote:0,lastAlly:null,yakumoAccel:false,omegaAccel:false,fujinAccel:false,fujinShotAccel:false,mebiusSword:false,mebiusAtk:false,nosAtk:false,nosTouched:new Set(),nosStars:null,nosMineAccel:false,anemoneAccel:0,anemoneHealed:false,giltySword:false,carmillaBlast:false,alphaAccel:false,plumeriaUsed:false};
 }
 const ultState=unit=>state.ult||(ultimateOnLaunch(unit),state.ult);
 // 発射速度の倍率（オメガのサポート：アルティメット以外の味方は、HP50%以上でスピード1.3倍）
@@ -212,6 +226,8 @@ function ultimateEnemyTouch(unit,enemy){
   if(ultimateSkillOn(unit,'aegisblade')&&Math.random()<s.aegisChance){s.aegisChance/=2;superAccelerate(unit);}
   if(ultimateSkillOn(unit,'maxwell')&&!unit.launching&&Math.random()<s.maxwellChance){s.maxwellChance/=2;superAccelerate(unit);} // マクスウェルのショットスキル（v26c）
   if(ultimateSkillOn(unit,'nightmare')&&!unit.launching&&Math.random()<s.nightmareChance){s.nightmareChance/=2;superAccelerate(unit);} // ナイトメアのショットスキル（v35b）
+  if(ultimateSkillOn(unit,'tekira')&&!unit.launching&&Math.random()<s.tekiraChance){s.tekiraChance/=2;superAccelerate(unit);} // テキーラのショットスキル
+  if(ultimateSkillOn(unit,'dakki')&&!unit.launching&&unit===activeMover())applyPoison(enemy); // 妲己のショットスキル：触れた敵を毒状態に
   if(ultimateSkillOn(unit,'philosophia')&&typeof applyPoison==='function')applyPoison(enemy);
   if(ultimateSkillOn(unit,'scarlet')&&!unit.launching&&unit===activeMover()&&typeof applyBurn==='function')applyBurn(enemy); // スカーレットのショットスキル（v37）：触れた敵を火炎状態に
   // カーミラのショットスキル（v38）：敵に触れると1ショットに1度だけ、触れた位置で爆発（味方の友情も誘発する通常の爆発）
@@ -234,7 +250,7 @@ function ultimateEnemyTouch(unit,enemy){
   // ノストラダムスのショットスキル（v33）：敵に初めて触れる度に、それまでに触れた全ての敵（今の敵も含む）へ星弾を1発ずつ放つ
   if(ultimateSkillOn(unit,'nostradamus')&&!unit.launching&&unit===activeMover()&&!s.nosTouched.has(enemy.id)){
     s.nosTouched.add(enemy.id);
-    const targets=state.enemies.filter(e=>e.alive&&s.nosTouched.has(e.id));
+    const targets=state.enemies.filter(e=>standing(e)&&s.nosTouched.has(e.id));
     if(targets.length&&typeof fireNostraStars==='function')fireNostraStars(unit,targets);
   }
   // アネモネ（v35）：ショットスキル＝中ボス・ボスに触れる度に加速（1ショットに最大2回）。サポート＝アルティメット以外の手番キャラが状態異常の敵に触れると1度だけHP1000回復
@@ -272,6 +288,8 @@ function ultimateWallTouch(unit){
   if(ultimateSkillOn(unit,'nostradamus')&&!unit.launching&&!s.nosAtk){s.nosAtk=true;floatingText(unit.x,unit.y-70,'ATK +'+ULTIMATE_NOSTRA.atk,unit.color,15);ring(unit.x,unit.y,unit.color,70,.45);} // ノストラダムスのショットスキル（v33）
   if(ultimateSkillOn(unit,'eru')&&!unit.launching&&Math.random()<s.eruChance){s.eruChance/=2;superAccelerate(unit);} // エルのショットスキル（v26b）
   if(ultimateSkillOn(unit,'omega')&&!s.omegaAccel){s.omegaAccel=true;superAccelerate(unit);} // オメガのショットスキル（v22）：壁に触れると1ショット1回加速
+  // サーティーンのショットスキル：各壁面に初めて触れる度に加速（角で2面に同時に触れた時は、面の数だけ加速）
+  if(ultimateSkillOn(unit,'sath')&&!unit.launching&&unit===activeMover())for(const n=state.wallSides?.size||0;(s.sathWalls||0)<n;){s.sathWalls=(s.sathWalls||0)+1;superAccelerate(unit);}
   if(ultimateSkillOn(unit,'blossom')&&!s.wallHealed){s.wallHealed=true;ultimateHeal(unit,ULTIMATE_WALL_HEAL,'BLOSSOM HEAL','#e0558a');}
   if(supportActive('mebius')&&supportTarget(unit)&&!unit.launching&&unit===activeMover()&&!s.mebiusAtk&&(state.wallSides?.size||0)>=4){ // メビウスのサポート（v26n）：そのショットの間、攻撃力+20%
     s.mebiusAtk=true;unit.ultAtkUp=(unit.ultAtkUp||1)*ULTIMATE_MEBIUS.atk;floatingText(unit.x,unit.y-84,'ATK +20%','#2f9a85',14);ring(unit.x,unit.y,'#3fb9a0',70,.45);
@@ -294,6 +312,18 @@ function giveUltimateBarrier(ally,amount,color){
 function ultimateAllyContact(unit,ally){
   if(unit.launching||unit!==activeMover())return;
   ultState(unit).lastAlly=ally;
+  if(isUltimateUnit(ally)&&ally.charId==='tekira'&&supportTarget(unit))ultimateCleanse(unit); // テキーラのサポート：触れ直した時も効く
+}
+// テキーラのサポート：毒・猛毒と、減攻壁の攻撃力ダウンを解除（解除した後にもう一度減攻壁に触れれば、またダウンする）
+function ultimateCleanse(unit){
+  const names=[];
+  if(unit.poisonTurns>0){unit.poisonTurns=0;unit.poisonDamage=ALLY_POISON_DAMAGE;names.push('毒');}
+  if(powerDowned(unit)){endPowerDown(unit);unit.powerDownLabel=false;names.push('攻撃力ダウン');}
+  if(names.length){floatingText(unit.x,unit.y-unit.r-28,names.join('・')+' 解除','#2a62c9',14);ring(unit.x,unit.y,'#7fc4f0',unit.r+30,.45);}
+}
+// エリア開始時（simulation.js の setupArea から呼ばれる）：妲己のサポート。ボスのいるエリアに入ると、アルティメット以外の味方全員にバリア1500（既に1500以上のバリアがあればそのまま）
+function ultimateAreaStart(){
+  if(supportActive('dakki')&&state.enemies.some(e=>e.boss))for(const u of state.units)if(supportTarget(u))giveUltimateBarrier(u,ULTIMATE_DAKKI.barrier,'#a03cc0');
 }
 // そのショットで新しい味方に触れる度（v19）：ヤクモのショットスキル・マエストロのサポートスキル
 function ultimateEachAllyTouch(unit,ally){
@@ -303,6 +333,10 @@ function ultimateEachAllyTouch(unit,ally){
   // カエサル（v59）：ショットスキル＝味方に触れると1ショットに1度だけ加速。サポート＝アルティメット以外の手番キャラがカエサルに触れると1ショットに1度だけ加速
   if(ultimateSkillOn(unit,'caesar')&&!s.caesarAccel){s.caesarAccel=true;superAccelerate(unit);}
   if(isUltimateUnit(ally)&&ally.charId==='caesar'&&supportTarget(unit)&&!s.caesarSupport){s.caesarSupport=true;superAccelerate(unit);}
+  // サーティーンのサポート：アルティメット以外の手番キャラがサーティーンに触れると、バブリー状態（そのターンのみ）＋1ショットに1度だけ加速
+  if(isUltimateUnit(ally)&&ally.charId==='sath'&&supportTarget(unit)&&!s.sathSupport){
+    s.sathSupport=true;unit.bubblyGift=true;floatingText(unit.x,unit.y-70,'BUBBLY','#3aa7d8',15);ring(unit.x,unit.y,'#7fd8ff',70,.45);superAccelerate(unit);
+  }
   // イゾルデのショットスキル（v64）：触れた味方の毒・猛毒を解除。解除できた時だけ自身がアイテム「剣」の効果を獲得（そのキャラの次の手番が終わるまで）
   if(ultimateSkillOn(unit,'isolde')&&ally.poisonTurns>0){
     ally.poisonTurns=0;ally.poisonDamage=ALLY_POISON_DAMAGE;floatingText(ally.x,ally.y-ally.r-28,'毒 解除','#3f9e6a',14);ring(ally.x,ally.y,'#8fe0b0',ally.r+18,.45);
@@ -417,7 +451,7 @@ function ultimateDirectMultiplier(unit){
   let m=(unit.ultAtkUp||1)+(unit.ultKillAtk||0); // ultKillAtk：プルメリアのサポート（加算）
   if(supportActive('aegisblade')&&supportTarget(unit))m*=ULTIMATE_AEGIS.support;
   if(supportActive('eru')&&supportTarget(unit)){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_ERU.atk)/a;}
-  if(ultimateSkillOn(unit,'nostradamus')&&state.ult?.nosAtk&&unit===activeMover()){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_NOSTRA.atk)/a;} // ノストラダムス（v33）：最初の壁で攻撃力+200（そのショット） // エルのサポート（v26b）：攻撃力＋250（直殴りのみ）
+  if(ultimateSkillOn(unit,'nostradamus')&&state.ult?.nosAtk===true&&unit===activeMover()){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_NOSTRA.atk)/a;} // ノストラダムス（v33）：最初の壁で攻撃力+200（そのショット） // エルのサポート（v26b）：攻撃力＋250（直殴りのみ）
   if(supportActive('kamui')&&supportTarget(unit))m*=ULTIMATE_KAMUI.support; // カムイのサポート（v37）：攻撃力+10%
   if(ultimateSkillOn(unit,'kamui')&&state.ult?.kamuiWalls&&unit===activeMover()){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_KAMUI.atk*state.ult.kamuiWalls)/a;} // カムイ（v37）：壁に触れる度に攻撃力+50
   if(ultimateSkillOn(unit,'bigcrunch')&&state.ult?.crunchTouches&&unit===activeMover()){const a=effectiveAttack(unit);if(a>0)m*=(a+ULTIMATE_BIGCRUNCH.atk*state.ult.crunchTouches)/a;} // ビッグクランチ（v45）：敵に触れる度に攻撃力+50

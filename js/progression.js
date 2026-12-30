@@ -1,7 +1,7 @@
 'use strict';
 // Clear flags and first-clear rewards share one save with the inventory so they
 // cannot be persisted separately (and grant a reward twice after a reload).
-const CHARACTER_UNLOCKS = {eclipse:'5-EX', blossom:'6-EX', sonata:'7-EX', aegisblade:'8-EX', omega:'9-EX', neo:'10-EX', maestro:'S-1', philosophia:'S-2', arcana:'S-3', plumeria:'10', fujin:'S-4', anemone:'20', alpha:'S-5', bigcrunch:'30', caesar:'S-6', isolde:'40', enma:'S-???'}; // plumeria：ディープ第10層（id '10'）の初クリア報酬。anemone：ディープ第20層（id '20'）の初クリア報酬（v35）。bigcrunch：ディープ第30層（id '30'）の初クリア報酬（v45）。isolde：ディープ第40層（id '40'）の初クリア報酬（v64）
+const CHARACTER_UNLOCKS = {eclipse:'5-EX', blossom:'6-EX', sonata:'7-EX', aegisblade:'8-EX', omega:'9-EX', neo:'10-EX', maestro:'S-1', philosophia:'S-2', arcana:'S-3', plumeria:'10', fujin:'S-4', anemone:'20', alpha:'S-5', bigcrunch:'30', caesar:'S-6', isolde:'40', tekira:'50', enma:'S-???'}; // plumeria：ディープ第10層（id '10'）の初クリア報酬。anemone：ディープ第20層（id '20'）の初クリア報酬（v35）。bigcrunch：ディープ第30層（id '30'）の初クリア報酬（v45）。isolde：ディープ第40層（id '40'）の初クリア報酬（v64）。tekira：ディープ第50層（id '50'）の初クリア報酬
 MY_CHARACTER_IDS.forEach((id,i)=>CHARACTER_UNLOCKS[id]=(i+1)+'-EX');
 const savedClears = chipSave.progress?.cleared;
 const savedPhiloBonus = chipSave.progress?.specialWeakL === true;
@@ -44,7 +44,8 @@ function stageReward(id) {
   if(id==='S-2'&&STAGE_BY_ID[id])return {expansions:0,character:'philosophia',chips:{'weak:2':3}};
   if(id==='S-1'&&STAGE_BY_ID[id])return {expansions:0,character:'maestro',chips:{'friend:2':3}};
   // v34：報酬欄に medals:n を書くと初クリアでメダルn枚（クリア済みでもガチャ画面の「ストーンを一括習得」で受け取れる）
-  if(['5','15','25','35'].includes(id)&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,medals:3}; // v42（12/16 ユーザー指定）：ディープ第5・15・25層の初クリアでメダル×3。第35層は12/23追加（クリア済みは一括習得で受け取り）
+  if(['5','15','25','35','45'].includes(id)&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,medals:3}; // v42（12/16 ユーザー指定）：ディープ第5・15・25層の初クリアでメダル×3。第35層は12/23、第45層は12/28追加（クリア済みは一括習得で受け取り）
+  if(id==='50'&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,character:'tekira'}; // テキーラ
   if(id==='40'&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,character:'isolde'}; // v64：イゾルデ
   if(id==='30'&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,character:'bigcrunch'}; // v45：ビッグクランチ
   if(id==='20'&&STAGE_BY_ID[id]?.category==='deep')return {expansions:0,character:'anemone'}; // v35：アネモネ
@@ -73,23 +74,23 @@ function grantSpecialClearBonus(id='S-1') {
 for(const id of Object.keys(SPECIAL_CLEAR_BONUSES))grantSpecialClearBonus(id);
 // units：クリアした編成（state.units）。メダルのドロップ（採掘補正）とミッションの判定に使う（v34）
 function recordStageClear(stage,units=[]) {
- if(stage.maker||!isStageUnlocked(stage.id))return {first:false,saved:true,stones:0,shards:0,medals:0};
- const stones=stageClearStones(stage),shards=rollClearShards(stage),medals=rollClearMedals(stage,units); // shards：クリアごとのチップの欠片（v26。gacha.js）／medals：メダル（v34。gacha.js）
+ if(stage.maker||!isStageUnlocked(stage.id))return {first:false,saved:true,stones:0,shards:0,medals:0,orbs:{}};
+ const stones=stageClearStones(stage),shards=rollClearShards(stage),medals=rollClearMedals(stage,units),orbs=rollClearOrbs(stage,units),previousGrowth=structuredClone(chipSave.growth); // orbs：経験値オーブ（chips.js）／shards：クリアごとのチップの欠片（v26。gacha.js）／medals：メダル（v34。gacha.js）
  if(isStageCleared(stage.id)){
   const previousMissions=structuredClone(chipSave.progress.missions);
   const marked=!chipSave.gacha.firstShards.includes(stage.id);if(marked)chipSave.gacha.firstShards.push(stage.id); // 一括入手（chip-forge.js）の対象から外す
-  chipSave.gacha.stones+=stones;chipSave.gacha.shards+=shards;chipSave.gacha.medals+=medals;noteMissionClear(stage,units);
-  if(!saveChips()){chipSave.gacha.stones-=stones;chipSave.gacha.shards-=shards;chipSave.gacha.medals-=medals;chipSave.progress.missions=previousMissions;if(marked)chipSave.gacha.firstShards.pop();return {first:false,saved:false,stones:0,shards:0,medals:0};}
-  return {first:false,saved:grantSpecialClearBonus(stage.id),stones,shards,medals};
+  chipSave.gacha.stones+=stones;chipSave.gacha.shards+=shards;chipSave.gacha.medals+=medals;addOrbs(orbs);noteMissionClear(stage,units);
+  if(!saveChips()){chipSave.gacha.stones-=stones;chipSave.gacha.shards-=shards;chipSave.gacha.medals-=medals;chipSave.progress.missions=previousMissions;chipSave.growth=previousGrowth;if(marked)chipSave.gacha.firstShards.pop();return {first:false,saved:false,stones:0,shards:0,medals:0,orbs:{}};}
+  return {first:false,saved:grantSpecialClearBonus(stage.id),stones,shards,medals,orbs};
  }
  const previousBag={...chipSave.bag},previousProgress=structuredClone(chipSave.progress),previousGacha=structuredClone(chipSave.gacha),reward=stageReward(stage.id);
- chipSave.progress.cleared.push(stage.id);noteMissionClear(stage,units);
+ chipSave.progress.cleared.push(stage.id);addOrbs(orbs);noteMissionClear(stage,units);
  const rewardStones=reward?.stones||0,rewardShards=reward?.shards||0,rewardMedals=reward?.medals||0,firstStones=firstClearStones(stage);
  chipSave.gacha.firstStones.push(stage.id);chipSave.gacha.firstShards.push(stage.id);chipSave.gacha.stonePaid[stage.id]=firstStones+rewardStones;if(rewardShards)chipSave.gacha.rewardShards.push(stage.id);if(rewardMedals)chipSave.gacha.rewardMedals.push(stage.id);chipSave.gacha.stones+=firstStones+stones+rewardStones;chipSave.gacha.shards+=shards+rewardShards;chipSave.gacha.medals+=medals+rewardMedals;
  if(reward?.expansions)chipSave.bag.expand=(chipSave.bag.expand||0)+reward.expansions;
  if(reward?.chips){for(const [key,n] of Object.entries(reward.chips))chipSave.bag[key]=(chipSave.bag[key]||0)+n;chipSave.progress[SPECIAL_CLEAR_BONUSES[stage.id].marker]=true;}
- if(!saveChips()){chipSave.bag=previousBag;chipSave.progress=previousProgress;chipSave.gacha=previousGacha;return {first:false,saved:false,stones:0,shards:0,medals:0};}
- return {first:true,saved:true,stones:firstStones+stones+rewardStones,shards:shards+rewardShards,medals:medals+rewardMedals};
+ if(!saveChips()){chipSave.bag=previousBag;chipSave.progress=previousProgress;chipSave.gacha=previousGacha;chipSave.growth=previousGrowth;return {first:false,saved:false,stones:0,shards:0,medals:0,orbs:{}};}
+ return {first:true,saved:true,stones:firstStones+stones+rewardStones,shards:shards+rewardShards,medals:medals+rewardMedals,orbs};
 }
 
 loadMyCharacters();
